@@ -2743,6 +2743,24 @@
       return all;
     }
 
+    function parseSbUserRolesList_(rawRoleInput) {
+      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Viewer (Read-Only)'];
+      const parts = Array.isArray(rawRoleInput)
+        ? rawRoleInput
+        : String(rawRoleInput || '').split(/[,;/|+]+/);
+      const seen = {};
+      parts.forEach(function(item) {
+        const s = String(item || '').trim().toLowerCase();
+        if (!s) return;
+        if (s === 'super admin' || s === 'superadmin' || s === 'admin') seen['Super Admin'] = true;
+        else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
+        else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
+        else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
+      });
+      const out = canonical.filter(function(r) { return Boolean(seen[r]); });
+      return out.length > 0 ? out : ['Viewer (Read-Only)'];
+    }
+
     // 1. Login Cepat via Supabase
     async function sbLoginUser(username, password) {
       const u = String(username || '').trim();
@@ -2759,13 +2777,55 @@
       if (!data || data.length === 0 || String(data[0].password) !== p) {
         return { success: false, message: 'Username atau Password salah!' };
       }
+      const roles = parseSbUserRolesList_(data[0].role);
       return {
         success: true,
         username: data[0].username,
-        role: data[0].role,
+        role: roles[0],
+        roles: roles,
+        assignedRolesString: roles.join(', '),
         nama: data[0].nama_lengkap || data[0].username
       };
     }
+
+    window.sbUpsertUserAccount = async function(oldUsername, userObj) {
+      try {
+        if (!window.db || !userObj || !userObj.username) return false;
+        const cleanOld = String(oldUsername || '').trim();
+        const cleanNew = String(userObj.username || '').trim();
+        if (cleanOld && cleanOld.toLowerCase() !== cleanNew.toLowerCase()) {
+          await window.db.from('users').delete().ilike('username', cleanOld);
+        }
+        const rowPayload = {
+          username: cleanNew,
+          role: String(userObj.role || 'Viewer (Read-Only)'),
+          nama_lengkap: String(userObj.nama || cleanNew)
+        };
+        if (userObj.password) {
+          rowPayload.password = String(userObj.password);
+          await window.db.from('users').upsert([rowPayload], { onConflict: 'username' });
+        } else {
+          await window.db.from('users').update({
+            role: rowPayload.role,
+            nama_lengkap: rowPayload.nama_lengkap
+          }).ilike('username', cleanNew);
+        }
+        return true;
+      } catch (eSbUser) {
+        console.warn('Supabase user sync warning:', eSbUser);
+        return false;
+      }
+    };
+
+    window.sbDeleteUserAccount = async function(username) {
+      try {
+        if (!window.db || !username) return false;
+        await window.db.from('users').delete().ilike('username', String(username).trim());
+        return true;
+      } catch (eSbDel) {
+        return false;
+      }
+    };
 
     function sanitizeSbTimelineTime_(val) {
       const s = String(val || '').trim();
@@ -3522,7 +3582,12 @@
             </div>
             <div>
               <div class="fw-bold text-dark" style="font-size: 0.86rem; line-height: 1.2;" id="nav-nama">User</div>
-              <div class="text-muted" style="font-size: 0.72rem;" id="nav-role">Role</div>
+              <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                <div class="text-muted" style="font-size: 0.72rem;" id="nav-role">Role</div>
+                <button type="button" id="btn-switch-role-header" class="btn btn-sm py-0 px-1.5 fw-bold d-none" style="font-size:0.63rem; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; line-height:1.35;" onclick="bukaModalPilihRoleSesi(false)" title="Akun Anda memiliki Rangkap Role — Klik untuk mengganti Role aktif tanpa perlu logout">
+                  <i class="fa-solid fa-repeat me-1"></i>Ganti Role
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -5179,26 +5244,44 @@
             </div>
 
             <div class="row g-2">
-              <div class="col-md-3">
+              <div class="col-md-4">
                 <label class="form-label fw-bold">Username *</label>
-                <input type="text" id="manage_username" class="form-control form-control-sm" placeholder="mis: viewer01" required>
+                <input type="text" id="manage_username" class="form-control form-control-sm" placeholder="mis: petugas01" required>
               </div>
-              <div class="col-md-3">
+              <div class="col-md-4">
                 <label class="form-label fw-bold">Nama Lengkap *</label>
                 <input type="text" id="manage_nama" class="form-control form-control-sm" placeholder="Nama Petugas / Pengawas" required>
               </div>
-              <div class="col-md-3">
-                <label class="form-label fw-bold">Role Hak Akses *</label>
-                <select id="manage_role" class="form-select form-select-sm fw-semibold" required>
-                  <option value="Viewer (Read-Only)">Viewer (Read-Only)</option>
-                  <option value="Coder">Coder</option>
-                  <option value="Admin Berkas">Admin Berkas</option>
-                  <option value="Super Admin">Super Admin</option>
-                </select>
-              </div>
-              <div class="col-md-3">
+              <div class="col-md-4">
                 <label class="form-label fw-bold" id="manage_password_label">Password *</label>
                 <input type="password" id="manage_password" class="form-control form-control-sm" placeholder="Min. 4 karakter" required>
+              </div>
+              <div class="col-12 mt-2">
+                <label class="form-label fw-bold mb-1">
+                  <i class="fa-solid fa-user-shield text-success me-1"></i>Role Hak Akses (Khusus Super Admin: Centang 1 atau Lebih untuk Rangkap Role) *
+                </label>
+                <input type="hidden" id="manage_role" value="Viewer (Read-Only)">
+                <div class="d-flex flex-wrap gap-2 p-2 rounded-3" style="background:#f8fafc; border:1px solid #cbd5e1;">
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Super Admin" onchange="syncManageRoleHiddenInput_()">
+                    <span class="text-success fw-bold">Super Admin</span>
+                  </label>
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Admin Berkas" onchange="syncManageRoleHiddenInput_()">
+                    <span style="color:#047857;" class="fw-bold">Admin Berkas</span>
+                  </label>
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Coder" onchange="syncManageRoleHiddenInput_()">
+                    <span class="text-primary fw-bold">Coder</span>
+                  </label>
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Viewer (Read-Only)" checked onchange="syncManageRoleHiddenInput_()">
+                    <span class="text-secondary fw-semibold">Viewer (Read-Only)</span>
+                  </label>
+                </div>
+                <div class="text-muted mt-1" style="font-size:0.69rem;">
+                  <i class="fa-solid fa-circle-info text-success me-1"></i>Jika sebuah akun diberikan <b>lebih dari 1 role (Rangkap Role)</b>, saat pengguna tersebut login akan muncul <b>Pop-up Pilih Role Akses</b> serta tombol <b>Ganti Role</b> di bagian atas halaman.
+                </div>
               </div>
             </div>
 
@@ -5227,7 +5310,7 @@
                   <tr>
                     <th>Username</th>
                     <th>Nama Lengkap</th>
-                    <th>Role</th>
+                    <th>Role / Rangkap Role</th>
                     <th class="text-center">Aksi</th>
                   </tr>
                 </thead>
@@ -5238,6 +5321,32 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL POP-UP PILIH ROLE AKSES SETELAH LOGIN / GANTI ROLE CEPAT (KHUSUS AKUN RANGKAP ROLE) -->
+<div class="modal fade" id="modalPilihRoleLogin" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2.5">
+        <div class="d-flex align-items-center gap-2">
+          <span class="kpi-icon-sq me-1" style="background:rgba(255,255,255,0.16); color:#86efac; border-radius:50%; width:36px; height:36px;">
+            <i class="fa-solid fa-user-check"></i>
+          </span>
+          <div>
+            <h6 class="modal-title fw-bold mb-0" style="font-size:0.96rem;" id="modalPilihRoleTitle">Pilih Role Akses Sesi Ini</h6>
+            <div style="font-size:0.71rem; color:#bbf7d0;" id="modalPilihRoleSubtitle">Akun Anda memiliki akses Rangkap Role</div>
+          </div>
+        </div>
+        <button type="button" id="btnCloseModalPilihRole" class="btn-close btn-close-white d-none" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small">
+        <div class="modal-bento-banner-mint mb-2.5 py-2 px-3" style="font-size:0.75rem;">
+          Halo <b id="pilihRoleNamaUser">Pengguna</b>, silakan pilih Anda ingin masuk dan bekerja menggunakan hak akses <b>Role</b> apa pada sesi ini. Anda tetap dapat berpindah role kapan saja melalui tombol <b>Ganti Role</b> di kanan atas header.
+        </div>
+        <div id="pilihRoleCardsContainer" class="d-flex flex-column gap-2"></div>
       </div>
     </div>
   </div>
@@ -7099,6 +7208,7 @@
   let modalImportGabungan;
   let modalLaporanPdfJkn;
   let modalCekIsiPdfInstance;
+  let modalPilihRoleLoginInstance;
   let currentPage = 1;
   function getRowsPerPage() {
     return (typeof window !== 'undefined' && window.innerWidth < 992) ? 25 : 50;
@@ -7358,6 +7468,7 @@
       if (!modalImportGabungan) modalImportGabungan = makeModal('modalImportGabungan');
       if (!modalLaporanPdfJkn) modalLaporanPdfJkn = makeModal('modalLaporanPdfJkn');
       if (!modalCekIsiPdfInstance) modalCekIsiPdfInstance = makeModal('modalCekIsiPdf');
+      if (!modalPilihRoleLoginInstance) modalPilihRoleLoginInstance = makeModal('modalPilihRoleLogin');
     } catch (e) {}
   }
 
@@ -7522,6 +7633,13 @@
     if (saved) {
       try {
         currentUser = JSON.parse(saved);
+        if (currentUser) {
+          const parsedRoles = parseUserRolesListUI_(currentUser.roles || currentUser.assignedRolesString || currentUser.role);
+          currentUser.roles = parsedRoles;
+          currentUser.assignedRolesString = parsedRoles.join(', ');
+          const activeSingle = parseUserRolesListUI_(currentUser.role)[0] || parsedRoles[0];
+          currentUser.role = parsedRoles.indexOf(activeSingle) !== -1 ? activeSingle : parsedRoles[0];
+        }
         tampilkanAplikasi();
         return;
       } catch (e) {
@@ -7533,6 +7651,30 @@
 
   document.addEventListener('DOMContentLoaded', initAppClient);
   window.onload = initAppClient;
+
+  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Viewer (Read-Only)'];
+
+  function parseUserRolesListUI_(rawInput) {
+    const parts = Array.isArray(rawInput)
+      ? rawInput
+      : String(rawInput || '').split(/[,;/|+]+/);
+    const seen = {};
+    parts.forEach(function(item) {
+      const s = String(item || '').trim().toLowerCase();
+      if (!s) return;
+      if (s === 'super admin' || s === 'superadmin' || s === 'admin') seen['Super Admin'] = true;
+      else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
+      else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
+      else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
+    });
+    const out = CANONICAL_ROLES_UI_.filter(function(r) { return Boolean(seen[r]); });
+    return out.length > 0 ? out : ['Viewer (Read-Only)'];
+  }
+
+  function getCurrentUserRolesList_() {
+    if (!currentUser) return ['Viewer (Read-Only)'];
+    return parseUserRolesListUI_(currentUser.roles || currentUser.assignedRolesString || currentUser.role);
+  }
 
   function isViewerUser_() {
     if (!currentUser || !currentUser.role) return false;
@@ -7564,8 +7706,134 @@
     });
     const navRoleEl = document.getElementById('nav-role');
     if (navRoleEl && currentUser) {
-      navRoleEl.innerText = isViewer ? 'Viewer (Read-Only · Lihat & Export)' : (currentUser.role || 'Role');
+      navRoleEl.innerText = isViewer ? 'Viewer (Read-Only)' : (currentUser.role || 'Role');
     }
+    const btnSwitchRole = document.getElementById('btn-switch-role-header');
+    if (btnSwitchRole) {
+      const rolesList = getCurrentUserRolesList_();
+      if (rolesList.length > 1) {
+        btnSwitchRole.classList.remove('d-none');
+        btnSwitchRole.title = 'Rangkap Role (' + rolesList.join(' + ') + ') — Klik untuk ganti Role aktif';
+      } else {
+        btnSwitchRole.classList.add('d-none');
+      }
+    }
+  }
+
+  function getRoleMetaDescriptionUI_(roleName) {
+    if (roleName === 'Super Admin') {
+      return {
+        icon: 'fa-user-shield',
+        badgeBg: '#dcfce7',
+        badgeColor: '#065f46',
+        borderColor: '#10b981',
+        desc: 'Akses penuh: Kelola Akun Pengguna, Import & Rekonsiliasi Data, Edit Koding & Tarif, Cek Ulang & Validasi Massal Isi PDF, serta Hapus Data.'
+      };
+    }
+    if (roleName === 'Admin Berkas') {
+      return {
+        icon: 'fa-file-circle-check',
+        badgeBg: '#d1fae5',
+        badgeColor: '#047857',
+        borderColor: '#34d399',
+        desc: 'Fokus pemberkasan klaim: Upload File PDF Klaim, Cek Ulang Isi PDF, Tandai Sudah Verifikasi Berkas (Satuan & Massal), dan Input SEP/Tanggal.'
+      };
+    }
+    if (roleName === 'Coder') {
+      return {
+        icon: 'fa-stethoscope',
+        badgeBg: '#e0e7ff',
+        badgeColor: '#3730a3',
+        borderColor: '#818cf8',
+        desc: 'Fokus koding klinis & INA-CBGs: Input/Edit Diagnosa ICD-10, Prosedur ICD-9-CM, Tarif Klaim, Konsul Internal, dan Revisi Kasus Pending.'
+      };
+    }
+    return {
+      icon: 'fa-eye',
+      badgeBg: '#f1f5f9',
+      badgeColor: '#475569',
+      borderColor: '#cbd5e1',
+      desc: 'Mode Lihat & Monitoring (Read-Only): Melihat Dashboard Analitik, Tabel Monitoring, Membuka PDF Drive, dan Export Laporan Excel/PDF.'
+    };
+  }
+
+  function bukaModalPilihRoleSesi(isPostLogin) {
+    if (!currentUser) return;
+    initAllModalsSafely();
+    const rolesList = getCurrentUserRolesList_();
+    if (rolesList.length <= 1) return;
+
+    const namaEl = document.getElementById('pilihRoleNamaUser');
+    if (namaEl) namaEl.innerText = currentUser.nama || currentUser.username || 'Pengguna';
+
+    const subtitleEl = document.getElementById('modalPilihRoleSubtitle');
+    if (subtitleEl) subtitleEl.innerText = 'Rangkap Role Terdaftar: ' + rolesList.join(' · ');
+
+    const closeBtn = document.getElementById('btnCloseModalPilihRole');
+    if (closeBtn) {
+      if (isPostLogin) closeBtn.classList.add('d-none');
+      else closeBtn.classList.remove('d-none');
+    }
+
+    const container = document.getElementById('pilihRoleCardsContainer');
+    if (container) {
+      const curActive = currentUser.role || rolesList[0];
+      container.innerHTML = rolesList.map(function(roleName) {
+        const meta = getRoleMetaDescriptionUI_(roleName);
+        const isCurrent = (roleName === curActive);
+        return (
+          '<button type="button" class="text-start p-3 rounded-3 w-100 d-flex align-items-start justify-content-between gap-3 transition-all" ' +
+            'style="background:' + (isCurrent ? '#f0fdf4' : '#ffffff') + '; border:2px solid ' + (isCurrent ? '#059669' : '#e2e8f0') + '; cursor:pointer;" ' +
+            'onclick="pilihRoleSesiAktif(\'' + escapeHtmlUI(roleName) + '\')">' +
+            '<div class="d-flex align-items-start gap-2.5">' +
+              '<span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0 mt-0.5" style="width:36px; height:36px; background:' + meta.badgeBg + '; color:' + meta.badgeColor + '; border:1px solid ' + meta.borderColor + ';">' +
+                '<i class="fa-solid ' + meta.icon + '"></i>' +
+              '</span>' +
+              '<div>' +
+                '<div class="d-flex align-items-center gap-2 flex-wrap">' +
+                  '<span class="fw-bolder text-dark" style="font-size:0.9rem;">Masuk sebagai ' + escapeHtmlUI(roleName) + '</span>' +
+                  (isCurrent && !isPostLogin ? '<span class="badge" style="background:#059669; color:#fff; font-size:0.63rem;">Role Aktif Saat Ini</span>' : '') +
+                '</div>' +
+                '<div class="text-muted mt-1" style="font-size:0.73rem; line-height:1.35;">' + escapeHtmlUI(meta.desc) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="btn btn-sm fw-bold flex-shrink-0 align-self-center px-2.5 py-1" style="background:#0f5332; color:#ffffff; font-size:0.73rem; border-radius:999px;">' +
+              'Pilih <i class="fa-solid fa-arrow-right ms-1"></i>' +
+            '</span>' +
+          '</button>'
+        );
+      }).join('');
+    }
+
+    const modalEl = document.getElementById('modalPilihRoleLogin');
+    if (typeof bootstrap !== 'undefined' && bootstrap.Modal && modalEl) {
+      modalPilihRoleLoginInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalPilihRoleLoginInstance.show();
+    } else if (modalPilihRoleLoginInstance && typeof modalPilihRoleLoginInstance.show === 'function') {
+      modalPilihRoleLoginInstance.show();
+    }
+  }
+
+  function pilihRoleSesiAktif(roleName) {
+    if (!currentUser) return;
+    const rolesList = getCurrentUserRolesList_();
+    const chosen = rolesList.indexOf(roleName) !== -1 ? roleName : rolesList[0];
+    currentUser.role = chosen;
+    currentUser.roles = rolesList;
+    currentUser.assignedRolesString = rolesList.join(', ');
+    safeSessionSet('casemix_user', JSON.stringify(currentUser));
+
+    const modalEl = document.getElementById('modalPilihRoleLogin');
+    if (typeof bootstrap !== 'undefined' && bootstrap.Modal && modalEl) {
+      const inst = bootstrap.Modal.getInstance(modalEl);
+      if (inst) inst.hide();
+    } else if (modalPilihRoleLoginInstance && typeof modalPilihRoleLoginInstance.hide === 'function') {
+      modalPilihRoleLoginInstance.hide();
+    }
+
+    applyGlobalRolePermissionsUI();
+    aturHakAksesForm(false);
+    renderTable();
   }
 
   function bukaModalMasterIcd() {
@@ -7811,9 +8079,18 @@
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Masuk Dashboard';
         if (res && res.success) {
+          const rolesList = parseUserRolesListUI_(res.roles || res.assignedRolesString || res.role);
+          res.roles = rolesList;
+          res.assignedRolesString = rolesList.join(', ');
+          res.role = rolesList[0];
           currentUser = res;
           safeSessionSet('casemix_user', JSON.stringify(res));
           tampilkanAplikasi();
+          if (rolesList.length > 1) {
+            setTimeout(function() {
+              bukaModalPilihRoleSesi(true);
+            }, 180);
+          }
         } else {
           errBox.innerText = (res && res.message) ? res.message : 'Username atau Password salah!';
           errBox.classList.remove('d-none');
@@ -7832,6 +8109,32 @@
   }
 
   let _cachedAdminUsersList = [];
+
+  function setManageRoleCheckboxes_(rolesInput) {
+    const rolesList = parseUserRolesListUI_(rolesInput);
+    const chks = document.querySelectorAll('.manage-role-checkbox');
+    chks.forEach(function(chk) {
+      chk.checked = rolesList.indexOf(chk.value) !== -1;
+    });
+    syncManageRoleHiddenInput_();
+  }
+
+  function getSelectedManageRoles_() {
+    const chks = document.querySelectorAll('.manage-role-checkbox');
+    const selected = [];
+    chks.forEach(function(chk) {
+      if (chk.checked) selected.push(chk.value);
+    });
+    return selected;
+  }
+
+  function syncManageRoleHiddenInput_() {
+    const selected = getSelectedManageRoles_();
+    const hiddenEl = document.getElementById('manage_role');
+    if (hiddenEl) {
+      hiddenEl.value = selected.length > 0 ? selected.join(', ') : '';
+    }
+  }
 
   function switchAccountModalTab(tabName) {
     const paneMy = document.getElementById('pane-my-account');
@@ -7869,7 +8172,11 @@
       else btnManage.classList.add('d-none');
     }
     if (summaryLbl) {
-      summaryLbl.innerText = currentUser ? ('Aktif: ' + currentUser.nama + ' (' + currentUser.role + ')') : 'Belum Login';
+      const rolesList = getCurrentUserRolesList_();
+      const roleInfo = rolesList.length > 1
+        ? (currentUser.role + ' · Rangkap: ' + rolesList.join(', '))
+        : currentUser.role;
+      summaryLbl.innerText = currentUser ? ('Aktif: ' + currentUser.nama + ' (' + roleInfo + ')') : 'Belum Login';
     }
     resetFormKelolaAkunAdmin();
     switchAccountModalTab(isAdmin ? 'MANAGE_USERS' : 'MY_ACCOUNT');
@@ -7893,7 +8200,7 @@
     if (f) f.reset();
     if (document.getElementById('manage_mode')) document.getElementById('manage_mode').value = 'create';
     if (document.getElementById('manage_target_username')) document.getElementById('manage_target_username').value = '';
-    if (document.getElementById('manage_role')) document.getElementById('manage_role').value = 'Viewer (Read-Only)';
+    setManageRoleCheckboxes_(['Viewer (Read-Only)']);
     if (document.getElementById('manage_form_title')) document.getElementById('manage_form_title').innerText = 'Buat Akun Pengguna Baru';
     if (document.getElementById('manage_password_label')) document.getElementById('manage_password_label').innerText = 'Password *';
     if (document.getElementById('manage_password')) {
@@ -7941,9 +8248,17 @@
     const curUserLower = currentUser && currentUser.username ? currentUser.username.toLowerCase() : '';
     tbody.innerHTML = _cachedAdminUsersList.map(function(u, idx) {
       const isSelf = u.username.toLowerCase() === curUserLower;
-      const roleCls = u.role === 'Super Admin'
-        ? 'text-success fw-bold'
-        : (u.role === 'Viewer (Read-Only)' ? 'text-secondary fw-semibold' : 'text-primary fw-semibold');
+      const rolesList = parseUserRolesListUI_(u.roles || u.role);
+      const roleBadgesHtml = rolesList.map(function(rName) {
+        const bg = rName === 'Super Admin'
+          ? 'background:#dcfce7; color:#065f46; border:1px solid #86efac;'
+          : (rName === 'Admin Berkas'
+              ? 'background:#d1fae5; color:#047857; border:1px solid #6ee7b7;'
+              : (rName === 'Coder'
+                  ? 'background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc;'
+                  : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;'));
+        return '<span class="badge me-1 mb-0.5 fw-bold" style="font-size:0.68rem; ' + bg + '">' + escapeHtmlUI(rName) + '</span>';
+      }).join('');
       const deleteBtn = isSelf
         ? '<span class="text-muted small">Akun Aktif</span>'
         : '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="hapusAkunAdmin(' + idx + ')" title="Hapus Akun"><i class="fa-solid fa-trash-can"></i></button>';
@@ -7951,10 +8266,10 @@
         '<tr>' +
           '<td class="mono-num fw-bold">' + escapeHtmlUI(u.username) + (isSelf ? ' <span class="text-success small">(Anda)</span>' : '') + '</td>' +
           '<td>' + escapeHtmlUI(u.nama) + '</td>' +
-          '<td class="' + roleCls + '">' + escapeHtmlUI(u.role) + '</td>' +
+          '<td>' + roleBadgesHtml + (rolesList.length > 1 ? '<div class="text-muted" style="font-size:0.65rem;"><i class="fa-solid fa-layer-group me-1"></i>Rangkap ' + rolesList.length + ' Role</div>' : '') + '</td>' +
           '<td class="text-center">' +
             '<div class="d-inline-flex gap-1">' +
-              '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="editAkunAdmin(' + idx + ')" title="Ubah Role / Nama / Reset Password"><i class="fa-solid fa-pen-to-square"></i> Edit</button>' +
+              '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="editAkunAdmin(' + idx + ')" title="Ubah Kombinasi Role / Nama / Reset Password"><i class="fa-solid fa-pen-to-square"></i> Edit</button>' +
               deleteBtn +
             '</div>' +
           '</td>' +
@@ -7970,12 +8285,12 @@
     document.getElementById('manage_target_username').value = u.username;
     document.getElementById('manage_username').value = u.username;
     document.getElementById('manage_nama').value = u.nama || '';
-    document.getElementById('manage_role').value = u.role || 'Viewer (Read-Only)';
+    setManageRoleCheckboxes_(u.roles || u.role || 'Viewer (Read-Only)');
     document.getElementById('manage_password').value = '';
     document.getElementById('manage_password').required = false;
     document.getElementById('manage_password').placeholder = 'Kosongkan jika tetap';
     document.getElementById('manage_password_label').innerText = 'Reset Password (Opsional)';
-    document.getElementById('manage_form_title').innerText = 'Edit Akun: ' + u.username;
+    document.getElementById('manage_form_title').innerText = 'Edit Akun & Rangkap Role: ' + u.username;
     document.getElementById('btnSimpanKelolaAkun').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Perubahan';
     document.getElementById('btnCancelEditUser').classList.remove('d-none');
     showManageUserMsg_('', false);
@@ -7984,14 +8299,20 @@
   function simpanKelolaAkunAdmin(e) {
     e.preventDefault();
     if (!isSuperAdminUser_()) {
-      showManageUserMsg_('Hanya Super Admin yang berhak mengelola akun.', true);
+      showManageUserMsg_('Hanya Super Admin yang berhak mengelola akun dan menentukan kombinasi role.', true);
       return;
     }
     const mode = document.getElementById('manage_mode').value;
     const targetUsername = document.getElementById('manage_target_username').value.trim();
     const username = document.getElementById('manage_username').value.trim();
     const nama = document.getElementById('manage_nama').value.trim();
-    const role = document.getElementById('manage_role').value;
+    const selectedRoles = getSelectedManageRoles_();
+    if (selectedRoles.length === 0) {
+      showManageUserMsg_('Pilih (centang) minimal 1 Role Hak Akses untuk akun ini!', true);
+      return;
+    }
+    const rolesNormalized = parseUserRolesListUI_(selectedRoles);
+    const role = rolesNormalized.join(', ');
     const password = document.getElementById('manage_password').value.trim();
     const btn = document.getElementById('btnSimpanKelolaAkun');
 
@@ -8008,13 +8329,26 @@
     const onSuccess = function(res) {
       btn.disabled = false;
       if (res && res.success) {
+        if (typeof window.sbUpsertUserAccount === 'function') {
+          window.sbUpsertUserAccount(mode === 'edit' ? targetUsername : username, {
+            username: username,
+            nama: nama,
+            role: role,
+            password: password
+          });
+        }
         if (mode === 'edit' && currentUser && targetUsername.toLowerCase() === currentUser.username.toLowerCase()) {
           currentUser.username = username;
           currentUser.nama = nama;
-          currentUser.role = role;
+          currentUser.roles = rolesNormalized;
+          currentUser.assignedRolesString = role;
+          if (rolesNormalized.indexOf(currentUser.role) === -1) {
+            currentUser.role = rolesNormalized[0];
+          }
           safeSessionSet('casemix_user', JSON.stringify(currentUser));
           document.getElementById('nav-nama').innerText = currentUser.nama;
           applyGlobalRolePermissionsUI();
+          renderTable();
         }
         resetFormKelolaAkunAdmin();
         showManageUserMsg_(res.message, false);
@@ -8032,12 +8366,12 @@
 
     if (mode === 'edit') {
       google.script.run.withSuccessHandler(onSuccess).withFailureHandler(onFail).updateUserAccount(
-        { targetUsername: targetUsername, username: username, nama: nama, role: role, password: password },
+        { targetUsername: targetUsername, username: username, nama: nama, role: role, roles: rolesNormalized, password: password },
         actor
       );
     } else {
       google.script.run.withSuccessHandler(onSuccess).withFailureHandler(onFail).createUserAccount(
-        { username: username, nama: nama, role: role, password: password },
+        { username: username, nama: nama, role: role, roles: rolesNormalized, password: password },
         actor
       );
     }
@@ -8052,6 +8386,9 @@
         google.script.run
           .withSuccessHandler(function(res) {
             if (res && res.success) {
+              if (typeof window.sbDeleteUserAccount === 'function') {
+                window.sbDeleteUserAccount(u.username);
+              }
               showManageUserMsg_(res.message, false);
               muatDaftarAkunAdmin();
             } else {
@@ -8105,6 +8442,14 @@
           msgBox.classList.remove('d-none');
           msgBox.classList.add('alert-success');
           if (currentUser) {
+            if (typeof window.sbUpsertUserAccount === 'function') {
+              window.sbUpsertUserAccount(oldUsername, {
+                username: res.username,
+                password: newPassword,
+                role: currentUser.assignedRolesString || currentUser.role,
+                nama: currentUser.nama
+              });
+            }
             currentUser.username = res.username;
             safeSessionSet('casemix_user', JSON.stringify(currentUser));
           }
