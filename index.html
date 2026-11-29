@@ -3064,6 +3064,44 @@
       }
     };
 
+    window.sbSyncBatchClaimPdfVerification = async function(itemsList) {
+      try {
+        if (!db || !Array.isArray(itemsList) || itemsList.length === 0) return false;
+        const sepsInap = [];
+        const sepsJalan = [];
+        const singleItems = [];
+        itemsList.forEach(function(info) {
+          if (!info) return;
+          const cleanSep = String(info.noSep || '').trim();
+          if (info.sheetTarget === 'Rawat_Inap' && cleanSep && cleanSep !== '-') {
+            sepsInap.push(cleanSep);
+          } else if (info.sheetTarget === 'Rawat_Jalan' && cleanSep && cleanSep !== '-') {
+            sepsJalan.push(cleanSep);
+          } else {
+            singleItems.push(info);
+          }
+        });
+        const chunkSize = 100;
+        for (let i = 0; i < sepsInap.length; i += chunkSize) {
+          await db.from('rawat_inap')
+            .update({ alasan_pending: '[SUDAH VERIFIKASI BERKAS]', status_akhir: 'LENGKAP' })
+            .in('no_sep', sepsInap.slice(i, i + chunkSize));
+        }
+        for (let i = 0; i < sepsJalan.length; i += chunkSize) {
+          await db.from('rawat_jalan')
+            .update({ ket_tidak_lengkap: '[SUDAH VERIFIKASI BERKAS]', status_akhir: 'LENGKAP' })
+            .in('no_sep', sepsJalan.slice(i, i + chunkSize));
+        }
+        for (let i = 0; i < singleItems.length; i++) {
+          await window.sbSyncClaimPdfVerification(singleItems[i]);
+        }
+        return true;
+      } catch (eSbBatch) {
+        console.warn('Supabase batch PDF verification sync warning:', eSbBatch);
+        return false;
+      }
+    };
+
     // Pemetaan fungsi yang ditangani langsung oleh Supabase (sisanya otomatis ke Apps Script)
     const SUPABASE_HANDLERS = {
       pingServerHealth: async function() {
@@ -4501,6 +4539,13 @@
                 <option value="PENDING">Pending BPJS (Perlu Revisi)</option>
                 <option value="REVISED_PENDING">Eks-Pending (Sudah Dikoreksi di Klaim_Pending)</option>
               </select>
+              <select id="filterVerifikasiPdf" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
+                <option value="ALL">Semua Verifikasi Berkas</option>
+                <option value="BELUM_VERIFIKASI">Belum Verifikasi Berkas (Sudah Ada PDF)</option>
+                <option value="SUDAH_VERIFIKASI">Sudah Verifikasi Berkas</option>
+                <option value="PERLU_REVISI">Berkas PDF Tidak Sesuai / Perlu Revisi</option>
+                <option value="TANPA_PDF">Belum Upload File PDF</option>
+              </select>
               <select id="filterRsRujukan" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="onChangeFilterRsRujukan()">
                 <option value="ALL">Semua RS Rujukan</option>
                 <option value="ONLY_RUJUK">Semua Pasien Rujuk Eksternal</option>
@@ -4552,22 +4597,28 @@
             <span class="text-secondary"><i class="fa-solid fa-arrows-up-down me-1"></i>Sudut kanan-bawah tabel juga dapat ditarik untuk mengubah tinggi area tabel.</span>
           </div>
 
-          <!-- SUPER ADMIN BULK SELECTION ACTION BAR -->
+          <!-- ADMIN BERKAS & SUPER ADMIN BULK SELECTION ACTION BAR -->
           <div id="bulk-selection-action-bar" class="d-none mb-2 px-3 py-2 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background:#ecfdf5; border:1px solid #6ee7b7;">
             <div class="d-flex flex-wrap align-items-center gap-2 small">
               <span class="badge rounded-pill px-2.5 py-1.5 fw-bold mono-num" style="background:#0b4127; color:#ffffff; font-size:0.76rem;">
                 <i class="fa-solid fa-check-double me-1"></i><span id="bulk-selected-count">0</span> baris dipilih
+              </span>
+              <span id="bulk-eligible-verify-badge" class="badge rounded-pill px-2.5 py-1.5 fw-bold mono-num" style="background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; font-size:0.73rem;">
+                <i class="fa-solid fa-file-circle-check me-1"></i>Siap Validasi Berkas: <span id="bulk-eligible-verify-count">0</span>
               </span>
               <button type="button" id="btn-select-all-filtered" class="btn btn-sm fw-bold py-0.5 px-2.5 d-none" style="background:#ffffff; border:1px solid #10b981; color:#065f46; font-size:0.74rem;" onclick="selectAllFilteredBulk()">
                 Pilih semua baris hasil filter
               </button>
               <span id="lbl-all-filtered-selected" class="fw-bold d-none" style="color:#065f46; font-size:0.74rem;"></span>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" id="btn-bulk-verify-selected" class="btn btn-sm fw-bold px-3 py-1" style="background:#059669; color:#ffffff; border:1px solid #047857; font-size:0.75rem;" onclick="validasiMassalBarisTerpilih()" title="Tandai Sudah Verifikasi Berkas untuk semua baris terpilih yang sudah ada PDF &amp; Siap Klaim">
+                <i class="fa-solid fa-circle-check me-1"></i>Validasi Berkas Terpilih (<span id="bulk-verify-btn-count">0</span>)
+              </button>
               <button type="button" class="btn btn-sm btn-light border fw-bold px-2.5 py-1" style="font-size:0.75rem;" onclick="clearSelectionBulk()">
                 <i class="fa-solid fa-xmark me-1"></i>Bersihkan Pilihan
               </button>
-              <button type="button" class="btn btn-sm btn-danger fw-bold px-3 py-1" style="font-size:0.75rem;" onclick="hapusMassalBarisTerpilih()">
+              <button type="button" id="btn-bulk-delete-selected" class="btn btn-sm btn-danger fw-bold px-3 py-1" style="font-size:0.75rem;" onclick="hapusMassalBarisTerpilih()">
                 <i class="fa-solid fa-trash-can me-1"></i>Hapus Terpilih (<span id="bulk-delete-btn-count">0</span>)
               </button>
             </div>
@@ -6557,12 +6608,15 @@
                 </div>
               </div>
 
+              <div id="cekPdfSummaryCounters" class="d-flex flex-wrap align-items-center gap-1.5 mb-2"></div>
+
               <div class="row g-1.5 mb-2">
                 <div class="col-sm-7">
                   <select id="cekPdfFilterMode" class="form-select form-select-sm fw-semibold" style="font-size:0.73rem;" onchange="bangunAntreanCekPdf_(null, true)">
-                    <option value="FILTER_AKTIF_ADA_PDF" selected>Sesuai Filter Periode · Sudah Ada PDF</option>
-                    <option value="LENGKAP_CEK_ULANG">Khusus Status LENGKAP (Cek Ulang Isi PDF)</option>
-                    <option value="BELUM_LENGKAP_ADA_PDF">Belum Lengkap / Ada Catatan (Sudah Ada PDF)</option>
+                    <option value="BELUM_VERIFIKASI_ADA_PDF" selected>Belum Verifikasi Berkas · Sudah Ada PDF (Lewati yang Sudah)</option>
+                    <option value="SUDAH_VERIFIKASI_BERKAS">Khusus Sudah Verifikasi Berkas</option>
+                    <option value="BELUM_LENGKAP_ADA_PDF">Berkas PDF Tidak Sesuai / Ada Catatan (Sudah Ada PDF)</option>
+                    <option value="FILTER_AKTIF_ADA_PDF">Semua yang Sudah Ada PDF (Belum + Sudah Verifikasi)</option>
                     <option value="KHUSUS_PENDING">Khusus Kasus Pending (Klaim_Pending)</option>
                     <option value="FILTER_AKTIF_SEMUA">Semua Berkas Periode Ini (Termasuk Tanpa PDF)</option>
                   </select>
@@ -6661,7 +6715,7 @@
               <div class="row g-2">
                 <div class="col-6">
                   <button type="button" id="btnCekPdfSesuai" class="btn btn-sm btn-success w-100 fw-bold py-2" onclick="simpanHasilCekIsiPdf('SESUAI')">
-                    <i class="fa-solid fa-circle-check me-1"></i>PDF Sesuai (Lengkap)
+                    <i class="fa-solid fa-circle-check me-1"></i>PDF Sesuai (Sudah Verifikasi Berkas)
                   </button>
                 </div>
                 <div class="col-6">
@@ -11472,9 +11526,48 @@
     return !s || s === '-' || s.startsWith('RB_');
   }
 
+  function isPdfContentVerifiedUI(dOrStr) {
+    if (!dOrStr) return false;
+    if (typeof dOrStr === 'string') {
+      return /\[(?:SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)\]/i.test(dOrStr);
+    }
+    if (Boolean(dOrStr.pdf_verified_berkas)) return true;
+    return (
+      /\[(?:SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)\]/i.test(String(dOrStr.ket_tidak_lengkap || '')) ||
+      /\[(?:SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)\]/i.test(String(dOrStr.alasan_pending || ''))
+    );
+  }
+
+  function stripPdfVerifiedTagUI(ket) {
+    let s = String(ket || '').trim();
+    if (!s || s === '-') return '';
+    s = s.replace(/\[(?:SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)\]\s*(?:·|\||-)?\s*/ig, '').trim();
+    return s;
+  }
+
+  function getPdfVerificationCategoryUI(d) {
+    if (!d) return 'TANPA_PDF';
+    const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
+    if (!hasPdf) return 'TANPA_PDF';
+    const isPend = Boolean(d.is_pending_sheet || d.sheetTarget === 'Klaim_Pending' || d.status_pending === 'Ya');
+    if (isPend && /^\[CEK\s+PDF\]/i.test(String(d.alasan_pending || ''))) {
+      return 'PERLU_REVISI';
+    }
+    const rawKet = stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(d.ket_tidak_lengkap || ''));
+    const hasManualDeficiency = Boolean(!isPend && rawKet && !isSystemPlaceholderDeficiencyUI(rawKet));
+    if (hasManualDeficiency) {
+      return 'PERLU_REVISI';
+    }
+    if (isPdfContentVerifiedUI(d)) {
+      return 'SUDAH_VERIFIKASI';
+    }
+    return 'BELUM_VERIFIKASI';
+  }
+
   function isSystemPlaceholderDeficiencyUI(ket) {
     const s = String(ket || '').trim().toLowerCase();
     if (!s || s === '-') return true;
+    if (isPdfContentVerifiedUI(s)) return false;
     return (
       s.includes('menunggu koding') ||
       s.includes('belum ada no. sep bpjs') ||
@@ -11538,18 +11631,27 @@
   function buildDynamicVerificationNoteUI(d) {
     if (!d) return '';
     const rawKet = String(d.ket_tidak_lengkap || '').trim();
+    if (isPdfContentVerifiedUI(rawKet) || isPdfContentVerifiedUI(d.alasan_pending)) {
+      d.pdf_verified_berkas = true;
+    }
     if (String(d.status_pending || '').trim().toLowerCase() === 'ya') {
       return stripSystemDeficiencySuffixUI(rawKet);
     }
     const dynamicMissingText = formatMissingItemsNoteUI(getMissingClaimItemsUI(d));
-    const cleanedManual = isSystemPlaceholderDeficiencyUI(rawKet)
+    const withoutVerifiedTag = stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(rawKet));
+    const cleanedManual = isSystemPlaceholderDeficiencyUI(withoutVerifiedTag)
       ? ''
-      : stripSystemDeficiencySuffixUI(rawKet);
+      : withoutVerifiedTag;
 
     if (cleanedManual) {
       return dynamicMissingText
         ? (cleanedManual + ' · (' + dynamicMissingText + ')')
         : cleanedManual;
+    }
+    if (Boolean(d.pdf_verified_berkas)) {
+      return dynamicMissingText
+        ? ('[SUDAH VERIFIKASI BERKAS] · (' + dynamicMissingText + ')')
+        : '[SUDAH VERIFIKASI BERKAS]';
     }
     return dynamicMissingText;
   }
@@ -11663,6 +11765,9 @@
       } else if (r.nama_ruangan && r.nama_ruangan !== '-') {
         r.nama_ruangan = resolveRuanganOrPoliUI(r.jenis_rawat, r.nama_ruangan, r.dpjp, r.nomor_kamar, r.nama_pasien);
       }
+      if (isPdfContentVerifiedUI(r.ket_tidak_lengkap) || isPdfContentVerifiedUI(r.alasan_pending)) {
+        r.pdf_verified_berkas = true;
+      }
       if (Boolean(r.is_pending_sheet) || r.sheetTarget === 'Klaim_Pending') {
         const isBayiPendUI = Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien, r.tindak_lanjut);
         const isKonsulPendUI = !isBayiPendUI && isKonsulRow(r.no_sep, r.nama_pasien, r.jenis_rawat);
@@ -11693,7 +11798,7 @@
           }
         }
       } else if (r.status_pending !== 'Ya') {
-        const rawManualKetUI = String(r.ket_tidak_lengkap || '').trim();
+        const rawManualKetUI = stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(r.ket_tidak_lengkap || ''));
         if (rawManualKetUI && !isSystemPlaceholderDeficiencyUI(rawManualKetUI)) {
           r.status_akhir = 'BELUM LENGKAP';
         }
@@ -13024,6 +13129,14 @@
     bangunAntreanCekPdf_(null, false);
   }
 
+  function setModeFilterCekPdf_(newMode) {
+    const modeEl = document.getElementById('cekPdfFilterMode');
+    if (modeEl) {
+      modeEl.value = newMode;
+      bangunAntreanCekPdf_(null, false);
+    }
+  }
+
   function bukaModalCekIsiPdf(initialClaimObj) {
     if (!canAccessPdfReview_()) {
       showInfoDialog('Fitur Cek Ulang Isi PDF khusus untuk akun dengan role Admin Berkas dan Super Admin.', 'Akses Dibatasi');
@@ -13032,12 +13145,22 @@
     initAllModalsSafely();
     initAndSyncFilterPeriodeCekPdf_(initialClaimObj);
     const filterEl = document.getElementById('cekPdfFilterMode');
-    if (initialClaimObj && filterEl) {
-      const hasLink = Boolean(initialClaimObj.link && String(initialClaimObj.link).trim() !== '' && String(initialClaimObj.link).trim() !== '-');
-      if (!hasLink) {
-        filterEl.value = 'FILTER_AKTIF_SEMUA';
-      } else if (filterEl.value === 'KHUSUS_PENDING' && !(initialClaimObj.is_pending_sheet || initialClaimObj.sheetTarget === 'Klaim_Pending' || initialClaimObj.status_pending === 'Ya')) {
-        filterEl.value = 'FILTER_AKTIF_ADA_PDF';
+    if (filterEl) {
+      if (!initialClaimObj) {
+        // Default: otomatis lewati berkas yang sudah diverifikasi agar fokus ke yang belum dicek
+        filterEl.value = 'BELUM_VERIFIKASI_ADA_PDF';
+      } else {
+        const hasLink = Boolean(initialClaimObj.link && String(initialClaimObj.link).trim() !== '' && String(initialClaimObj.link).trim() !== '-');
+        const verifCat = getPdfVerificationCategoryUI(initialClaimObj);
+        if (!hasLink) {
+          filterEl.value = 'FILTER_AKTIF_SEMUA';
+        } else if (verifCat === 'SUDAH_VERIFIKASI' && filterEl.value === 'BELUM_VERIFIKASI_ADA_PDF') {
+          filterEl.value = 'FILTER_AKTIF_ADA_PDF';
+        } else if (verifCat === 'PERLU_REVISI' && filterEl.value === 'BELUM_VERIFIKASI_ADA_PDF') {
+          filterEl.value = 'BELUM_LENGKAP_ADA_PDF';
+        } else if (filterEl.value === 'KHUSUS_PENDING' && !(initialClaimObj.is_pending_sheet || initialClaimObj.sheetTarget === 'Klaim_Pending' || initialClaimObj.status_pending === 'Ya')) {
+          filterEl.value = 'BELUM_VERIFIKASI_ADA_PDF';
+        }
       }
     }
     const searchEl = document.getElementById('cekPdfSearchInput');
@@ -13057,7 +13180,7 @@
 
   function bangunAntreanCekPdf_(targetClaimToSelect, preserveCurrentSelection) {
     const modeEl = document.getElementById('cekPdfFilterMode');
-    const mode = modeEl ? modeEl.value : 'FILTER_AKTIF_ADA_PDF';
+    const mode = modeEl ? modeEl.value : 'BELUM_VERIFIKASI_ADA_PDF';
     const qRaw = String((document.getElementById('cekPdfSearchInput') || {}).value || '').trim().toLowerCase();
 
     const fHari = String((document.getElementById('cekPdfFilterHari') || {}).value || '').trim();
@@ -13070,8 +13193,11 @@
       : targetClaimToSelect;
 
     const basePool = Array.isArray(allData) ? allData : [];
+    let countBelumVerif = 0;
+    let countSudahVerif = 0;
+    let countPerluRevisi = 0;
 
-    _cekPdfQueue = basePool.filter(function(d) {
+    const periodPool = basePool.filter(function(d) {
       if (!d) return false;
       const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut);
       if (isBayi) return false;
@@ -13087,16 +13213,52 @@
         if (fHari && dt.day !== fHari) return false;
       }
 
+      const cat = getPdfVerificationCategoryUI(d);
+      if (cat === 'BELUM_VERIFIKASI') countBelumVerif++;
+      else if (cat === 'SUDAH_VERIFIKASI') countSudahVerif++;
+      else if (cat === 'PERLU_REVISI') countPerluRevisi++;
+      return true;
+    });
+
+    const eligibleInPeriodCount = periodPool.filter(function(d) {
+      return isEligibleAndUnverifiedForBulkPdfVerifyUI_(d);
+    }).length;
+
+    const summaryEl = document.getElementById('cekPdfSummaryCounters');
+    if (summaryEl) {
+      summaryEl.innerHTML =
+        '<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold" style="font-size:0.67rem; border-radius:999px; ' +
+          (mode === 'BELUM_VERIFIKASI_ADA_PDF' ? 'background:#0f5332; color:#fff; border:1px solid #0f5332;' : 'background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;') +
+          '" onclick="setModeFilterCekPdf_(\'BELUM_VERIFIKASI_ADA_PDF\')" title="Tampilkan berkas PDF yang belum diverifikasi">' +
+          '<i class="fa-regular fa-clock me-1"></i>Belum Verifikasi: <span class="mono-num">' + countBelumVerif + '</span>' +
+        '</button>' +
+        '<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold" style="font-size:0.67rem; border-radius:999px; ' +
+          (mode === 'SUDAH_VERIFIKASI_BERKAS' ? 'background:#059669; color:#fff; border:1px solid #047857;' : 'background:#ecfdf5; color:#047857; border:1px solid #6ee7b7;') +
+          '" onclick="setModeFilterCekPdf_(\'SUDAH_VERIFIKASI_BERKAS\')" title="Tampilkan berkas PDF yang sudah ditandai Sudah Verifikasi Berkas">' +
+          '<i class="fa-solid fa-circle-check me-1"></i>Sudah Verifikasi Berkas: <span class="mono-num">' + countSudahVerif + '</span>' +
+        '</button>' +
+        '<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold" style="font-size:0.67rem; border-radius:999px; ' +
+          (mode === 'BELUM_LENGKAP_ADA_PDF' ? 'background:#dc2626; color:#fff; border:1px solid #b91c1c;' : 'background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;') +
+          '" onclick="setModeFilterCekPdf_(\'BELUM_LENGKAP_ADA_PDF\')" title="Tampilkan berkas PDF yang ditandai Tidak Sesuai / Perlu Revisi">' +
+          '<i class="fa-solid fa-triangle-exclamation me-1"></i>Perlu Revisi: <span class="mono-num">' + countPerluRevisi + '</span>' +
+        '</button>' +
+        '<button type="button" id="btnCekPdfBulkVerifyQueue" class="btn btn-sm py-0.5 px-2.5 fw-bold ms-auto" style="font-size:0.67rem; border-radius:999px; background:#059669; color:#ffffff; border:1px solid #047857;" ' +
+          (eligibleInPeriodCount === 0 ? 'disabled ' : '') +
+          'onclick="validasiMassalAntreanCekPdf()" title="Validasi sekaligus semua berkas pada filter Tanggal/Bulan/Tahun/Layanan ini yang sudah Ada PDF &amp; Siap Klaim">' +
+          '<i class="fa-solid fa-check-double me-1"></i>Validasi Semua Siap Klaim (<span class="mono-num">' + eligibleInPeriodCount + '</span>)' +
+        '</button>';
+    }
+
+    _cekPdfQueue = periodPool.filter(function(d) {
       const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
       const isPend = Boolean(d.is_pending_sheet || d.sheetTarget === 'Klaim_Pending' || d.status_pending === 'Ya');
+      const verifCat = getPdfVerificationCategoryUI(d);
 
+      if (mode === 'BELUM_VERIFIKASI_ADA_PDF' && verifCat !== 'BELUM_VERIFIKASI') return false;
+      if (mode === 'SUDAH_VERIFIKASI_BERKAS' && verifCat !== 'SUDAH_VERIFIKASI') return false;
       if (mode === 'FILTER_AKTIF_ADA_PDF' && !hasPdf) return false;
       if (mode === 'LENGKAP_CEK_ULANG' && (!hasPdf || d.status_akhir !== 'LENGKAP')) return false;
-      if (mode === 'BELUM_LENGKAP_ADA_PDF') {
-        const rawKet = String(d.ket_tidak_lengkap || '').trim();
-        const hasManualKet = Boolean(rawKet && !isSystemPlaceholderDeficiencyUI(rawKet));
-        if (!hasPdf || (d.status_akhir === 'LENGKAP' && !hasManualKet)) return false;
-      }
+      if (mode === 'BELUM_LENGKAP_ADA_PDF' && verifCat !== 'PERLU_REVISI') return false;
       if (mode === 'KHUSUS_PENDING' && !isPend) return false;
 
       if (qRaw) {
@@ -13125,7 +13287,7 @@
         _cekPdfQueue.unshift(targetClaimToSelect);
         _cekPdfIndex = 0;
       } else {
-        _cekPdfIndex = 0;
+        _cekPdfIndex = Math.min(_cekPdfIndex, Math.max(0, _cekPdfQueue.length - 1));
       }
     } else if (prevSelected) {
       _cekPdfIndex = Math.max(0, _cekPdfQueue.indexOf(prevSelected));
@@ -13147,9 +13309,14 @@
       return;
     }
     const opts = _cekPdfQueue.map(function(d, idx) {
-      const stIcon = d.status_akhir === 'LENGKAP' ? '[LENGKAP]' : (d.status_akhir === 'PENDING' ? '[PENDING]' : '[BELUM LENGKAP]');
+      const verifCat = getPdfVerificationCategoryUI(d);
+      const stIcon = verifCat === 'SUDAH_VERIFIKASI'
+        ? '[✔ SUDAH VERIFIKASI BERKAS]'
+        : (verifCat === 'PERLU_REVISI'
+            ? '[⚠ REVISI PDF]'
+            : (d.status_akhir === 'LENGKAP' ? '[BELUM VERIFIKASI]' : (d.status_akhir === 'PENDING' ? '[PENDING]' : '[BELUM LENGKAP]')));
       const sepTxt = (d.no_sep && d.no_sep !== '-') ? d.no_sep : ('RM:' + (d.no_rm || '-'));
-      const namaShort = String(d.nama_pasien || '-').slice(0, 24);
+      const namaShort = String(d.nama_pasien || '-').slice(0, 22);
       return '<option value="' + idx + '"' + (idx === _cekPdfIndex ? ' selected' : '') + '>' +
         (idx + 1) + '. ' + escapeHtmlUI(sepTxt) + ' — ' + escapeHtmlUI(namaShort) + ' ' + stIcon +
       '</option>';
@@ -13246,19 +13413,26 @@
     document.getElementById('cekPdfInfoIcd9').innerText = (d.icd_9 && d.icd_9 !== '-') ? d.icd_9 : '-';
 
     const statusBadgeEl = document.getElementById('cekPdfCurrentStatusBadge');
+    const verifCat = getPdfVerificationCategoryUI(d);
     if (statusBadgeEl) {
+      const verifBadgeHtml = verifCat === 'SUDAH_VERIFIKASI'
+        ? '<span class="badge ms-1" style="background:#059669;color:#fff;"><i class="fa-solid fa-circle-check me-1"></i>SUDAH VERIFIKASI BERKAS</span>'
+        : (verifCat === 'PERLU_REVISI'
+            ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>PERLU REVISI PDF</span>'
+            : '<span class="badge bg-secondary-subtle text-secondary border ms-1"><i class="fa-regular fa-clock me-1"></i>Belum Verifikasi Berkas</span>');
       if (d.status_akhir === 'LENGKAP') {
-        statusBadgeEl.innerHTML = '<span class="badge bg-success"><i class="fa-solid fa-check-circle me-1"></i>LENGKAP (Siap Klaim)</span>';
+        statusBadgeEl.innerHTML = '<span class="badge bg-success"><i class="fa-solid fa-check-circle me-1"></i>LENGKAP (Siap Klaim)</span>' + verifBadgeHtml;
       } else if (d.status_akhir === 'PENDING') {
-        statusBadgeEl.innerHTML = '<span class="badge bg-warning text-dark"><i class="fa-solid fa-clock me-1"></i>KASUS PENDING</span>';
+        statusBadgeEl.innerHTML = '<span class="badge bg-warning text-dark"><i class="fa-solid fa-clock me-1"></i>KASUS PENDING</span>' + verifBadgeHtml;
       } else {
-        statusBadgeEl.innerHTML = '<span class="badge bg-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>BELUM LENGKAP</span>';
+        statusBadgeEl.innerHTML = '<span class="badge bg-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>BELUM LENGKAP</span>' + verifBadgeHtml;
       }
     }
 
     const rawKet = String(d.ket_tidak_lengkap || '').trim();
-    const cleanManualKet = isSystemPlaceholderDeficiencyUI(rawKet) ? '' : stripSystemDeficiencySuffixUI(rawKet);
-    const pendingReasonClean = isPend ? String(d.alasan_pending || '').replace(/^\[(?:CEK\s+PDF|SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)[^\]]*\]\s*/i, '').trim() : '';
+    const cleanManualKet = (isSystemPlaceholderDeficiencyUI(rawKet) || isPdfContentVerifiedUI(rawKet))
+      ? ''
+      : stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(rawKet));
     const catatanInputEl = document.getElementById('cekPdfCatatanInput');
     if (catatanInputEl) {
       catatanInputEl.value = cleanManualKet || '';
@@ -13266,9 +13440,17 @@
 
     const infoCatatanEl = document.getElementById('cekPdfInfoCatatanSaatIni');
     if (infoCatatanEl) {
-      const noteText = isPend
-        ? (d.alasan_pending || d.ket_tidak_lengkap || 'Kasus Pending BPJS')
-        : (buildDynamicVerificationNoteUI(d) || 'Seluruh syarat koding, tarif, dan berkas PDF sudah terpenuhi.');
+      let noteText = '';
+      if (isPend) {
+        noteText = d.alasan_pending || d.ket_tidak_lengkap || 'Kasus Pending BPJS';
+      } else if (verifCat === 'SUDAH_VERIFIKASI') {
+        const missingNote = formatMissingItemsNoteUI(getMissingClaimItemsUI(d));
+        noteText = missingNote
+          ? ('Sudah Verifikasi Berkas · (' + missingNote + ')')
+          : 'Sudah Verifikasi Berkas — Isi PDF telah diperiksa dan sesuai dengan SEP & identitas pasien.';
+      } else {
+        noteText = stripPdfVerifiedTagUI(buildDynamicVerificationNoteUI(d)) || 'Seluruh syarat koding, tarif, dan berkas PDF sudah terpenuhi (Belum Verifikasi Berkas).';
+      }
       infoCatatanEl.innerHTML = '<b>Keterangan Saat Ini:</b> ' + escapeHtmlUI(noteText);
     }
 
@@ -13338,6 +13520,177 @@
     el.innerHTML = (isError ? '<i class="fa-solid fa-circle-exclamation me-1"></i>' : '<i class="fa-solid fa-circle-check me-1"></i>') + escapeHtmlUI(msg);
   }
 
+  function isEligibleForBulkPdfVerifyUI_(d) {
+    if (!d) return false;
+    const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
+    const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
+    if (isBayi || isKonsul) return false;
+    const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
+    if (!hasPdf) return false;
+    return String(d.status_akhir || '').toUpperCase() === 'LENGKAP';
+  }
+
+  function isEligibleAndUnverifiedForBulkPdfVerifyUI_(d) {
+    return isEligibleForBulkPdfVerifyUI_(d) && getPdfVerificationCategoryUI(d) !== 'SUDAH_VERIFIKASI';
+  }
+
+  function eksekusiValidasiMassalBerkasUI_(candidateRows, onFinishedCallback) {
+    if (!canAccessPdfReview_()) {
+      showInfoDialog('Akses ditolak: Fitur Validasi Massal Berkas PDF khusus untuk akun Admin Berkas dan Super Admin.', 'Akses Dibatasi');
+      return;
+    }
+    const list = Array.isArray(candidateRows) ? candidateRows : [];
+    const eligibleToVerify = [];
+    let alreadyVerifiedCount = 0;
+    let skippedNotReadyCount = 0;
+
+    list.forEach(function(d) {
+      if (!d) return;
+      if (!isEligibleForBulkPdfVerifyUI_(d)) {
+        skippedNotReadyCount++;
+        return;
+      }
+      if (getPdfVerificationCategoryUI(d) === 'SUDAH_VERIFIKASI') {
+        alreadyVerifiedCount++;
+        return;
+      }
+      eligibleToVerify.push(d);
+    });
+
+    if (eligibleToVerify.length === 0) {
+      let infoMsg = 'Tidak ada berkas baru yang dapat divalidasi menjadi "Sudah Verifikasi Berkas".';
+      if (alreadyVerifiedCount > 0) {
+        infoMsg += ' (' + alreadyVerifiedCount + ' berkas sudah berstatus Sudah Verifikasi Berkas';
+        if (skippedNotReadyCount > 0) infoMsg += ', dan ' + skippedNotReadyCount + ' berkas belum memiliki PDF atau belum Siap Klaim';
+        infoMsg += ').';
+      } else if (skippedNotReadyCount > 0) {
+        infoMsg += ' (' + skippedNotReadyCount + ' berkas yang dipilih belum memiliki file PDF atau belum berstatus Siap Klaim).';
+      }
+      showInfoDialog(infoMsg, 'Informasi Validasi Massal');
+      return;
+    }
+
+    let confirmMsg = 'Apakah Anda yakin ingin memvalidasi sekaligus ' + eligibleToVerify.length + ' berkas yang sudah memiliki PDF & berstatus Siap Klaim menjadi "Sudah Verifikasi Berkas"?';
+    if (alreadyVerifiedCount > 0 || skippedNotReadyCount > 0) {
+      const notes = [];
+      if (alreadyVerifiedCount > 0) notes.push(alreadyVerifiedCount + ' berkas sudah terverifikasi sebelumnya');
+      if (skippedNotReadyCount > 0) notes.push(skippedNotReadyCount + ' berkas belum ada PDF / belum Siap Klaim akan dilewati otomatis');
+      confirmMsg += ' (' + notes.join(', ') + ').';
+    }
+
+    showConfirmDialog(confirmMsg, function() {
+      const sbBatchList = [];
+      const gasPayloadItems = [];
+
+      eligibleToVerify.forEach(function(d) {
+        const isPend = Boolean(d.is_pending_sheet || d.sheetTarget === 'Klaim_Pending' || d.status_pending === 'Ya');
+        const resolvedSheet = isPend ? 'Klaim_Pending' : (d.sheetTarget || (d.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan'));
+        d.pdf_verified_berkas = true;
+        if (isPend) {
+          const cleanBaseReason = String(d.alasan_pending || '')
+            .replace(/^\[(?:CEK\s+PDF|SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI|SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)[^\]]*\]\s*/ig, '')
+            .trim() || 'Pending Verifikasi BPJS';
+          d.status_pending = 'Tidak';
+          d.is_revised_pending = true;
+          d.alasan_pending = '[SELESAI REVISI] [SUDAH VERIFIKASI BERKAS] ' + cleanBaseReason;
+          d.ket_tidak_lengkap = '[SUDAH VERIFIKASI BERKAS]';
+          d.status_akhir = 'LENGKAP';
+        } else {
+          d.ket_tidak_lengkap = '[SUDAH VERIFIKASI BERKAS]';
+          d.status_akhir = 'LENGKAP';
+          d.ket_tidak_lengkap = buildDynamicVerificationNoteUI(d);
+        }
+
+        sbBatchList.push({
+          sheetTarget: resolvedSheet,
+          rowNumber: d.rowNumber,
+          noSep: d.no_sep,
+          noRm: d.no_rm,
+          statusPending: d.status_pending,
+          alasanPending: d.alasan_pending,
+          ketTidakLengkap: '[SUDAH VERIFIKASI BERKAS]',
+          statusAkhir: 'LENGKAP'
+        });
+
+        gasPayloadItems.push({
+          sheetTarget: resolvedSheet,
+          isPendingSheet: isPend,
+          jenisRawat: d.jenis_rawat,
+          rowNumber: d.rowNumber,
+          noSep: d.no_sep,
+          noRm: d.no_rm
+        });
+      });
+
+      if (typeof window.sbSyncBatchClaimPdfVerification === 'function') {
+        window.sbSyncBatchClaimPdfVerification(sbBatchList);
+      }
+      idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+      updateDashboard();
+      if (typeof onFinishedCallback === 'function') {
+        onFinishedCallback(eligibleToVerify.length, alreadyVerifiedCount, skippedNotReadyCount);
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+            updateDashboard();
+          }
+        })
+        .withFailureHandler(function(err) {
+          console.warn('Sinkronisasi Spreadsheet validasi massal PDF:', err);
+        })
+        .verifikasiMassalIsiPdfKlaim({
+          actorRole: currentUser ? currentUser.role : 'Super Admin',
+          items: gasPayloadItems
+        });
+    });
+  }
+
+  function validasiMassalAntreanCekPdf() {
+    if (_cekPdfBusy) return;
+    if (!canAccessPdfReview_()) {
+      showInfoDialog('Fitur Validasi Massal Berkas PDF khusus untuk akun Admin Berkas dan Super Admin.', 'Akses Dibatasi');
+      return;
+    }
+    const fHari = String((document.getElementById('cekPdfFilterHari') || {}).value || '').trim();
+    const fBulan = String((document.getElementById('cekPdfFilterBulan') || {}).value || '').trim();
+    const fTahun = String((document.getElementById('cekPdfFilterTahun') || {}).value || '').trim();
+    const fLayanan = String((document.getElementById('cekPdfFilterLayanan') || {}).value || 'Semua').trim();
+    const qRaw = String((document.getElementById('cekPdfSearchInput') || {}).value || '').trim().toLowerCase();
+
+    const candidates = (allData || []).filter(function(d) {
+      if (!d) return false;
+      if (!isEligibleAndUnverifiedForBulkPdfVerifyUI_(d)) return false;
+      if (fLayanan && fLayanan !== 'Semua') {
+        if (String(d.jenis_rawat || '').trim() !== fLayanan) return false;
+      }
+      if (fTahun || fBulan || fHari) {
+        const dt = extractDatePartsUI(d);
+        if (fTahun && dt.year !== fTahun) return false;
+        if (fBulan && dt.month !== fBulan) return false;
+        if (fHari && dt.day !== fHari) return false;
+      }
+      if (qRaw) {
+        const hay = (
+          String(d.no_sep || '') + ' ' +
+          String(d.nama_pasien || '') + ' ' +
+          String(d.no_rm || '') + ' ' +
+          String(d.dpjp || '') + ' ' +
+          String(d.nama_ruangan || '')
+        ).toLowerCase();
+        if (hay.indexOf(qRaw) === -1) return false;
+      }
+      return true;
+    });
+
+    eksekusiValidasiMassalBerkasUI_(candidates, function(verifiedCount) {
+      bangunAntreanCekPdf_(null, true);
+      showCekPdfStatusMsg_('Berhasil memvalidasi ' + verifiedCount + ' berkas Siap Klaim pada filter ini menjadi "Sudah Verifikasi Berkas".', false);
+    });
+  }
+
   function simpanHasilCekIsiPdf(modeVerifikasi) {
     if (_cekPdfBusy) return;
     if (!canAccessPdfReview_()) {
@@ -13365,33 +13718,39 @@
 
     // Optimistic UI update
     if (isPend) {
-      const cleanBaseReason = String(d.alasan_pending || '').replace(/^\[(?:CEK\s+PDF|SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)[^\]]*\]\s*/i, '').trim() || 'Pending Verifikasi BPJS';
+      const cleanBaseReason = String(d.alasan_pending || '')
+        .replace(/^\[(?:CEK\s+PDF|SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI|SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)[^\]]*\]\s*/ig, '')
+        .trim() || 'Pending Verifikasi BPJS';
       if (modeVerifikasi === 'TIDAK_SESUAI') {
+        d.pdf_verified_berkas = false;
         d.status_pending = 'Ya';
         d.is_revised_pending = false;
         d.alasan_pending = '[CEK PDF] ' + catatanVal + (cleanBaseReason && cleanBaseReason !== catatanVal ? (' · ' + cleanBaseReason) : '');
         d.ket_tidak_lengkap = d.alasan_pending;
         d.status_akhir = 'PENDING';
       } else {
+        d.pdf_verified_berkas = true;
         if (hasLink && hasKoding && hasTarif) {
           d.status_pending = 'Tidak';
           d.is_revised_pending = true;
-          d.alasan_pending = '[SELESAI REVISI] ' + cleanBaseReason;
-          d.ket_tidak_lengkap = '';
+          d.alasan_pending = '[SELESAI REVISI] [SUDAH VERIFIKASI BERKAS] ' + cleanBaseReason;
+          d.ket_tidak_lengkap = '[SUDAH VERIFIKASI BERKAS]';
           d.status_akhir = 'LENGKAP';
         } else {
           d.status_pending = 'Ya';
-          d.alasan_pending = cleanBaseReason;
-          d.ket_tidak_lengkap = cleanBaseReason;
+          d.alasan_pending = '[SUDAH VERIFIKASI BERKAS] ' + cleanBaseReason;
+          d.ket_tidak_lengkap = d.alasan_pending;
           d.status_akhir = 'PENDING';
         }
       }
     } else {
       if (modeVerifikasi === 'TIDAK_SESUAI') {
+        d.pdf_verified_berkas = false;
         d.ket_tidak_lengkap = catatanVal;
         d.status_akhir = 'BELUM LENGKAP';
       } else {
-        d.ket_tidak_lengkap = '';
+        d.pdf_verified_berkas = true;
+        d.ket_tidak_lengkap = '[SUDAH VERIFIKASI BERKAS]';
         d.status_akhir = (hasSep && hasTgl && hasKoding && hasTarif && hasLink) ? 'LENGKAP' : 'BELUM LENGKAP';
         d.ket_tidak_lengkap = buildDynamicVerificationNoteUI(d);
       }
@@ -13407,13 +13766,12 @@
         link: d.link,
         statusPending: d.status_pending,
         alasanPending: d.alasan_pending,
-        ketTidakLengkap: modeVerifikasi === 'TIDAK_SESUAI' ? catatanVal : '',
+        ketTidakLengkap: modeVerifikasi === 'TIDAK_SESUAI' ? catatanVal : '[SUDAH VERIFIKASI BERKAS]',
         statusAkhir: d.status_akhir
       });
     }
     idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
     updateDashboard();
-    renderQueueDropdownCekPdf_();
 
     const payload = {
       actorRole: currentUser ? currentUser.role : 'Super Admin',
@@ -13427,12 +13785,10 @@
       noRm: d.no_rm
     };
 
-    showCekPdfStatusMsg_(
-      modeVerifikasi === 'TIDAK_SESUAI'
-        ? ('Dituliskan Tidak Sesuai (' + d.no_sep + '): ' + catatanVal)
-        : ('Diverifikasi PDF Sesuai (' + d.no_sep + ') → Status: ' + d.status_akhir),
-      modeVerifikasi === 'TIDAK_SESUAI'
-    );
+    const feedbackMsg = modeVerifikasi === 'TIDAK_SESUAI'
+      ? ('Ditandai Tidak Sesuai (' + d.no_sep + '): ' + catatanVal)
+      : ('Sudah Verifikasi Berkas (' + d.no_sep + ') → Status: ' + d.status_akhir);
+    showCekPdfStatusMsg_(feedbackMsg, modeVerifikasi === 'TIDAK_SESUAI');
 
     google.script.run
       .withSuccessHandler(function(res) {
@@ -13449,12 +13805,24 @@
       .verifikasiUlangIsiPdfKlaim(payload);
 
     const autoNextEl = document.getElementById('cekPdfAutoNext');
-    if (autoNextEl && autoNextEl.checked && _cekPdfIndex < _cekPdfQueue.length - 1) {
+    const modeEl = document.getElementById('cekPdfFilterMode');
+    const currentMode = modeEl ? modeEl.value : 'BELUM_VERIFIKASI_ADA_PDF';
+    if (autoNextEl && autoNextEl.checked) {
       setTimeout(function() {
-        pilihBerkasCekPdf(_cekPdfIndex + 1);
+        if (currentMode === 'BELUM_VERIFIKASI_ADA_PDF' || currentMode === 'SUDAH_VERIFIKASI_BERKAS' || currentMode === 'BELUM_LENGKAP_ADA_PDF') {
+          bangunAntreanCekPdf_(null, false);
+          showCekPdfStatusMsg_(feedbackMsg, modeVerifikasi === 'TIDAK_SESUAI');
+        } else if (_cekPdfIndex < _cekPdfQueue.length - 1) {
+          bangunAntreanCekPdf_(_cekPdfQueue[_cekPdfIndex + 1], false);
+          showCekPdfStatusMsg_(feedbackMsg, modeVerifikasi === 'TIDAK_SESUAI');
+        } else {
+          bangunAntreanCekPdf_(d, true);
+          showCekPdfStatusMsg_(feedbackMsg, modeVerifikasi === 'TIDAK_SESUAI');
+        }
       }, 220);
     } else {
-      pilihBerkasCekPdf(_cekPdfIndex);
+      bangunAntreanCekPdf_(d, true);
+      showCekPdfStatusMsg_(feedbackMsg, modeVerifikasi === 'TIDAK_SESUAI');
     }
   }
 
@@ -13518,7 +13886,8 @@
           if (res.statusAkhir) d.status_akhir = res.statusAkhir;
           if (res.statusPending) d.status_pending = res.statusPending;
           if (res.alasanPending !== undefined && isPend) d.alasan_pending = res.alasanPending;
-          d.ket_tidak_lengkap = isPend ? (d.alasan_pending || '') : buildDynamicVerificationNoteUI(d);
+          d.pdf_verified_berkas = true;
+          d.ket_tidak_lengkap = isPend ? (d.alasan_pending || '[SUDAH VERIFIKASI BERKAS]') : buildDynamicVerificationNoteUI(d);
 
           if (typeof window.sbSyncClaimPdfVerification === 'function') {
             window.sbSyncClaimPdfVerification({
@@ -13529,16 +13898,15 @@
               link: d.link,
               statusPending: d.status_pending,
               alasanPending: d.alasan_pending,
-              ketTidakLengkap: '',
+              ketTidakLengkap: '[SUDAH VERIFIKASI BERKAS]',
               statusAkhir: d.status_akhir
             });
           }
 
           idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
           updateDashboard();
-          renderQueueDropdownCekPdf_();
-          pilihBerkasCekPdf(_cekPdfIndex);
-          showCekPdfStatusMsg_(res.message || 'Berkas PDF berhasil diganti & diperbarui.', false);
+          bangunAntreanCekPdf_(d, true);
+          showCekPdfStatusMsg_(res.message || 'Berkas PDF berhasil diganti & ditandai Sudah Verifikasi Berkas.', false);
         })
         .withFailureHandler(function(err) {
           _cekPdfBusy = false;
@@ -14512,6 +14880,9 @@
     document.getElementById('filterDpjp').value = 'ALL';
     document.getElementById('filterKoding').value = 'ALL';
     document.getElementById('filterStatus').value = 'ALL';
+    if (document.getElementById('filterVerifikasiPdf')) {
+      document.getElementById('filterVerifikasiPdf').value = 'ALL';
+    }
     filterRujukStatus = 'ALL';
     filterSelectedRsRujukan = '';
     filterSelectedAlasanPending = '';
@@ -15871,6 +16242,7 @@
   function renderTable() {
     const keyword = String(getElVal_("searchInput", "")).toLowerCase();
     const statusFilter = getElVal_("filterStatus", "ALL") || "ALL";
+    const verifPdfFilter = getElVal_("filterVerifikasiPdf", "ALL") || "ALL";
     const kodingFilter = getElVal_("filterKoding", "ALL") || "ALL";
     const tipeBarisFilter = document.getElementById("filterTipeBaris") ? document.getElementById("filterTipeBaris").value : "ALL";
     const tbody = document.getElementById("tabel-sep");
@@ -15927,12 +16299,15 @@
           : (statusFilter === "LENGKAP" && tipeBarisFilter !== "KONSUL" && tipeBarisFilter !== "BAYI_SEHAT"
               ? (d.status_akhir === "LENGKAP" && !isKonsul && !isBayiSehat)
               : (d.status_akhir === statusFilter)));
+      const matchVerifPdf =
+        (verifPdfFilter === "ALL") ||
+        (!isBayiSehat && getPdfVerificationCategoryUI(d) === verifPdfFilter);
       const matchKoding = (kodingFilter === "ALL") || (d.koding === kodingFilter);
       const matchAlasanPending =
         !filterSelectedAlasanPending ||
         ((d.status_akhir === "PENDING" || d.status_pending === "Ya") &&
           getNormalizedAlasanPendingKeyUI(d.alasan_pending) === filterSelectedAlasanPending);
-      return matchTipe && matchRujuk && matchSearch && matchStatus && matchKoding && matchAlasanPending;
+      return matchTipe && matchRujuk && matchSearch && matchStatus && matchVerifPdf && matchKoding && matchAlasanPending;
     });
 
     const pageLimit = getRowsPerPage();
@@ -15942,16 +16317,16 @@
 
     const startIdx = (currentPage - 1) * pageLimit;
     const paginatedData = currentTableFiltered.slice(startIdx, startIdx + pageLimit);
-    const isSuper = isSuperAdminUser_();
+    const canBulkSelect = typeof canAccessPdfReview_ === 'function' ? canAccessPdfReview_() : isSuperAdminUser_();
     const thBulk = document.getElementById("th-bulk-select");
     if (thBulk) {
-      if (isSuper) thBulk.classList.remove("d-none");
+      if (canBulkSelect) thBulk.classList.remove("d-none");
       else thBulk.classList.add("d-none");
     }
     pruneSelectedBulkKeys_();
 
     if (paginatedData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="' + (isSuper ? 11 : 10) + '" class="text-center py-4 text-muted">Tidak ada data ditemukan untuk filter ini.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="' + (canBulkSelect ? 11 : 10) + '" class="text-center py-4 text-muted">Tidak ada data ditemukan untuk filter ini.</td></tr>';
       document.getElementById("info-halaman").innerText = "Menampilkan 0 dari 0 data";
       document.getElementById("pagination-nav").innerHTML = "";
       syncBulkSelectionBarUI_(paginatedData);
@@ -15962,7 +16337,7 @@
     paginatedData.forEach((d, localIdx) => {
       const filteredIdx = startIdx + localIdx;
       const rowBulkKey = getRowUniqueBulkKey_(d);
-      const isRowChecked = isSuper && Boolean(selectedBulkRowKeys[rowBulkKey]);
+      const isRowChecked = canBulkSelect && Boolean(selectedBulkRowKeys[rowBulkKey]);
       const isBayiSehat = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
       const isKonsul = !isBayiSehat && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       const isPendingSheetRow = (d.sheetTarget === "Klaim_Pending" || Boolean(d.is_pending_sheet));
@@ -15976,22 +16351,30 @@
       }
       if (d.status_akhir === "PENDING") badgeStatus = '<span class="badge-pending">PENDING</span>';
 
+      const rowPdfVerifCat = getPdfVerificationCategoryUI(d);
+      const verifiedBadgePill = '<div class="mt-0.5"><span class="badge" style="background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; font-size:0.61rem;"><i class="fa-solid fa-circle-check me-1"></i>SUDAH VERIFIKASI BERKAS</span></div>';
+
       let ketKolom = "-";
       if (d.status_pending === "Ya") {
-        ketKolom = '<div class="text-warning fw-bold mb-1"><i class="fa-solid fa-clock me-1"></i>Pending: ' + (d.alasan_pending || "-") + '</div>' +
-                   (isViewerUser_() ? '' : '<button class="btn btn-sm btn-warning fw-bold py-0 px-2" onclick="revisiPendingByFilteredIndex(' + filteredIdx + ')"><i class="fa-solid fa-rotate me-1"></i>Revisi & Klaimkan</button>');
+        ketKolom = '<div class="text-warning fw-bold mb-1"><i class="fa-solid fa-clock me-1"></i>Pending: ' + escapeHtmlUI(stripPdfVerifiedTagUI(d.alasan_pending || "-")) + '</div>' +
+                   (rowPdfVerifCat === 'SUDAH_VERIFIKASI' ? verifiedBadgePill : '') +
+                   (isViewerUser_() ? '' : '<button class="btn btn-sm btn-warning fw-bold py-0 px-2 mt-1" onclick="revisiPendingByFilteredIndex(' + filteredIdx + ')"><i class="fa-solid fa-rotate me-1"></i>Revisi & Klaimkan</button>');
       } else if (isRevisedPendingRow) {
         ketKolom = '<div class="text-success small fw-bold"><i class="fa-solid fa-clipboard-check me-1"></i>Selesai Koreksi Pending (Tersimpan di Sheet Klaim_Pending)</div>' +
-                   '<div class="text-muted small" style="font-size:0.71rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>' + (d.alasan_pending || "Telah direvisi & siap klaim") + '</div>';
+                   '<div class="text-muted small" style="font-size:0.71rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>' + escapeHtmlUI(stripPdfVerifiedTagUI(d.alasan_pending || "Telah direvisi & siap klaim")) + '</div>' +
+                   (rowPdfVerifCat === 'SUDAH_VERIFIKASI' ? verifiedBadgePill : '');
       } else if (d.status_akhir === "BELUM LENGKAP") {
-        const dynamicKetText = buildDynamicVerificationNoteUI(d) || "Belum memenuhi syarat lengkap";
-        ketKolom = '<span class="text-danger fw-semibold"><i class="fa-solid fa-circle-exclamation me-1"></i>' + escapeHtmlUI(dynamicKetText) + '</span>';
+        const dynamicKetText = stripPdfVerifiedTagUI(buildDynamicVerificationNoteUI(d)) || "Belum memenuhi syarat lengkap";
+        ketKolom = '<span class="text-danger fw-semibold"><i class="fa-solid fa-circle-exclamation me-1"></i>' + escapeHtmlUI(dynamicKetText) + '</span>' +
+                   (rowPdfVerifCat === 'SUDAH_VERIFIKASI' ? verifiedBadgePill : '');
       } else if (d.status_akhir === "LENGKAP") {
         ketKolom = isKonsul
           ? '<span class="text-primary small fw-bold"><i class="fa-solid fa-check-double me-1"></i>Koding Konsul Selesai (Menginduk SEP Utama)</span>'
           : (isBayiSehat
               ? '<span class="text-success small fw-semibold"><i class="fa-solid fa-baby me-1"></i>Lengkap (Bayi Sehat - Cukup Koding Tanpa PDF)</span>'
-              : '<span class="text-success small fw-semibold"><i class="fa-solid fa-check-double me-1"></i>Lengkap & Tervalidasi</span>');
+              : (rowPdfVerifCat === 'SUDAH_VERIFIKASI'
+                  ? '<div class="d-flex flex-column gap-0.5"><span class="text-success small fw-bold"><i class="fa-solid fa-check-double me-1"></i>Lengkap &amp; Sudah Verifikasi Berkas</span>' + verifiedBadgePill + '</div>'
+                  : '<div class="d-flex flex-column gap-0.5"><span class="text-success small fw-semibold"><i class="fa-solid fa-check me-1"></i>Lengkap &amp; Tervalidasi</span><div><span class="badge" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:0.6rem;"><i class="fa-regular fa-clock me-1"></i>Belum Verifikasi Berkas</span></div></div>'));
       }
 
       let infoLayanan = '<span class="fw-bold text-dark">' + (d.jenis_rawat || "-") + '</span>';
@@ -16036,7 +16419,11 @@
       const isPendingPdfRow = isPendingSheetRow || d.status_pending === 'Ya';
       const canReviewPdfRow = typeof canAccessPdfReview_ === 'function' && canAccessPdfReview_();
       const btnQuickReviewPdf = (canReviewPdfRow && !isBayiSehat && d.link)
-        ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-bold" style="background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; font-size:0.68rem;" onclick="bukaModalCekIsiPdfByFilteredIndex(' + filteredIdx + ')" title="Cek Ulang Isi PDF, Tandai Sesuai / Tidak Sesuai, atau Ganti File PDF"><i class="fa-solid fa-file-circle-check"></i> Cek Isi</button>'
+        ? (rowPdfVerifCat === 'SUDAH_VERIFIKASI'
+            ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-bold" style="background:#059669; color:#ffffff; border:1px solid #047857; font-size:0.66rem;" onclick="bukaModalCekIsiPdfByFilteredIndex(' + filteredIdx + ')" title="Sudah Verifikasi Berkas — Klik untuk melihat kembali isi PDF"><i class="fa-solid fa-circle-check me-1"></i>Sudah Verifikasi Berkas</button>'
+            : (rowPdfVerifCat === 'PERLU_REVISI'
+                ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-bold" style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; font-size:0.67rem;" onclick="bukaModalCekIsiPdfByFilteredIndex(' + filteredIdx + ')" title="Isi PDF Tidak Sesuai / Perlu Revisi — Klik untuk cek ulang atau ganti file PDF"><i class="fa-solid fa-triangle-exclamation me-1"></i>Revisi PDF</button>'
+                : '<button type="button" class="btn btn-sm py-0 px-1.5 fw-bold" style="background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; font-size:0.68rem;" onclick="bukaModalCekIsiPdfByFilteredIndex(' + filteredIdx + ')" title="Belum Verifikasi Berkas — Klik untuk Cek Ulang Isi PDF, Tandai Sesuai / Tidak Sesuai, atau Ganti File PDF"><i class="fa-solid fa-file-circle-check me-1"></i>Cek Isi</button>'))
         : '';
       const btnFile = d.link
         ? '<div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-center"><a href="' + d.link + '" target="_blank" class="btn btn-sm btn-outline-success py-0 px-2 fw-semibold"><i class="fa-solid fa-file-pdf me-1"></i>' + (isKonsul ? "PDF Induk" : "Lihat PDF") + '</a>' + btnQuickReviewPdf + '</div>'
@@ -16058,7 +16445,7 @@
             : '<div class="mt-1"><span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d; font-size:0.63rem;"><i class="fa-solid fa-table me-1"></i>Sheet: Klaim_Pending</span></div>')
         : '';
 
-      const chkCellHtml = isSuper
+      const chkCellHtml = canBulkSelect
         ? '<td class="text-center"><input type="checkbox" class="form-check-input m-0" style="cursor:pointer;" ' + (isRowChecked ? 'checked ' : '') + 'onchange="toggleSelectOneBulk(' + filteredIdx + ', this.checked)"></td>'
         : '';
 
@@ -16368,9 +16755,9 @@
 
     document.getElementById('opsi_kelengkapan').value = (isRevisiPending || item.status_akhir === 'LENGKAP') ? 'LENGKAP' : 'BELUM LENGKAP';
     const rawItemKet = String(item.ket_tidak_lengkap || '').trim();
-    document.getElementById('ket_tidak_lengkap').value = isSystemPlaceholderDeficiencyUI(rawItemKet)
+    document.getElementById('ket_tidak_lengkap').value = (isSystemPlaceholderDeficiencyUI(rawItemKet) || isPdfContentVerifiedUI(rawItemKet))
       ? ''
-      : stripSystemDeficiencySuffixUI(rawItemKet);
+      : stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(rawItemKet));
     if (document.getElementById('drive_kategori')) {
       document.getElementById('drive_kategori').value = (isRevisiPending || item.status_pending === 'Ya' || item.sheetTarget === 'Klaim_Pending') ? 'PENDING' : 'AUTO';
     }
@@ -16426,8 +16813,12 @@
     return String(d.sheetTarget || 'Reguler') + '::' + String(d.rowNumber || '') + '::' + String(d.no_sep || '');
   }
 
+  function canBulkSelectMonitoringRows_() {
+    return typeof canAccessPdfReview_ === 'function' ? canAccessPdfReview_() : isSuperAdminUser_();
+  }
+
   function pruneSelectedBulkKeys_() {
-    if (!isSuperAdminUser_()) {
+    if (!canBulkSelectMonitoringRows_()) {
       selectedBulkRowKeys = {};
       return;
     }
@@ -16443,7 +16834,7 @@
   function syncBulkSelectionBarUI_(paginatedData) {
     const bar = document.getElementById('bulk-selection-action-bar');
     const chkPage = document.getElementById('chk-select-page');
-    if (!isSuperAdminUser_()) {
+    if (!canBulkSelectMonitoringRows_()) {
       if (bar) bar.classList.add('d-none');
       if (chkPage) {
         chkPage.checked = false;
@@ -16465,7 +16856,8 @@
       chkPage.indeterminate = somePageChecked;
     }
 
-    const totalSelected = Object.keys(selectedBulkRowKeys).length;
+    const selectedKeys = Object.keys(selectedBulkRowKeys);
+    const totalSelected = selectedKeys.length;
     if (!bar) return;
     if (totalSelected === 0) {
       bar.classList.add('d-none');
@@ -16473,10 +16865,37 @@
     }
     bar.classList.remove('d-none');
 
+    // Hitung berapa baris terpilih yang memenuhi syarat (Ada PDF + Siap Klaim + Belum Verifikasi)
+    const rowLookup = {};
+    (allData || []).forEach(function(item) {
+      rowLookup[getRowUniqueBulkKey_(item)] = item;
+    });
+    let eligibleVerifyCount = 0;
+    selectedKeys.forEach(function(k) {
+      const rowObj = rowLookup[k];
+      if (rowObj && isEligibleAndUnverifiedForBulkPdfVerifyUI_(rowObj)) {
+        eligibleVerifyCount++;
+      }
+    });
+
     const lblCount = document.getElementById('bulk-selected-count');
     const lblBtnCount = document.getElementById('bulk-delete-btn-count');
+    const lblVerifyCount = document.getElementById('bulk-verify-btn-count');
+    const lblEligibleVerify = document.getElementById('bulk-eligible-verify-count');
+    const btnVerifySelected = document.getElementById('btn-bulk-verify-selected');
+    const btnDeleteSelected = document.getElementById('btn-bulk-delete-selected');
+
     if (lblCount) lblCount.innerText = String(totalSelected);
     if (lblBtnCount) lblBtnCount.innerText = String(totalSelected);
+    if (lblVerifyCount) lblVerifyCount.innerText = String(eligibleVerifyCount);
+    if (lblEligibleVerify) lblEligibleVerify.innerText = String(eligibleVerifyCount);
+    if (btnVerifySelected) {
+      btnVerifySelected.disabled = (eligibleVerifyCount === 0);
+    }
+    if (btnDeleteSelected) {
+      if (isSuperAdminUser_()) btnDeleteSelected.classList.remove('d-none');
+      else btnDeleteSelected.classList.add('d-none');
+    }
 
     const allFiltered = currentTableFiltered || [];
     const allFilteredChecked = allFiltered.length > 0 && allFiltered.every(function(r) {
@@ -16504,33 +16923,33 @@
   }
 
   function toggleSelectOneBulk(filteredIdx, isChecked) {
-    if (!isSuperAdminUser_()) return;
+    if (!canBulkSelectMonitoringRows_()) return;
     const item = (currentTableFiltered || [])[filteredIdx];
     if (!item) return;
     const k = getRowUniqueBulkKey_(item);
-    if (isChecked) selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien };
+    if (isChecked) selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien, no_sep: item.no_sep, no_rm: item.no_rm };
     else delete selectedBulkRowKeys[k];
     renderTable();
   }
 
   function toggleSelectPageBulk(isChecked) {
-    if (!isSuperAdminUser_()) return;
+    if (!canBulkSelectMonitoringRows_()) return;
     const pageLimit = getRowsPerPage();
     const startIdx = (currentPage - 1) * pageLimit;
     const pageRows = (currentTableFiltered || []).slice(startIdx, startIdx + pageLimit);
     pageRows.forEach(function(item) {
       const k = getRowUniqueBulkKey_(item);
-      if (isChecked) selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien };
+      if (isChecked) selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien, no_sep: item.no_sep, no_rm: item.no_rm };
       else delete selectedBulkRowKeys[k];
     });
     renderTable();
   }
 
   function selectAllFilteredBulk() {
-    if (!isSuperAdminUser_()) return;
+    if (!canBulkSelectMonitoringRows_()) return;
     (currentTableFiltered || []).forEach(function(item) {
       const k = getRowUniqueBulkKey_(item);
-      selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien };
+      selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien, no_sep: item.no_sep, no_rm: item.no_rm };
     });
     renderTable();
   }
@@ -16538,6 +16957,31 @@
   function clearSelectionBulk() {
     selectedBulkRowKeys = {};
     renderTable();
+  }
+
+  function validasiMassalBarisTerpilih() {
+    if (!canBulkSelectMonitoringRows_()) {
+      showInfoDialog('Akses ditolak: Hanya Admin Berkas dan Super Admin yang dapat melakukan Validasi Massal Berkas.', 'Akses Dibatasi');
+      return;
+    }
+    const keys = Object.keys(selectedBulkRowKeys);
+    if (keys.length === 0) return;
+
+    const rowLookup = {};
+    (allData || []).forEach(function(item) {
+      rowLookup[getRowUniqueBulkKey_(item)] = item;
+    });
+    const selectedRows = keys.map(function(k) { return rowLookup[k]; }).filter(Boolean);
+    if (selectedRows.length === 0) return;
+
+    eksekusiValidasiMassalBerkasUI_(selectedRows, function(verifiedCount, alreadyVerifiedCount, skippedNotReadyCount) {
+      selectedBulkRowKeys = {};
+      renderTable();
+      let summary = 'Berhasil memvalidasi ' + verifiedCount + ' berkas terpilih menjadi "Sudah Verifikasi Berkas".';
+      if (alreadyVerifiedCount > 0) summary += ' (' + alreadyVerifiedCount + ' berkas sudah terverifikasi sebelumnya).';
+      if (skippedNotReadyCount > 0) summary += ' (' + skippedNotReadyCount + ' berkas dilewati karena belum memiliki PDF atau belum Siap Klaim).';
+      showInfoDialog(summary, 'Validasi Massal Berhasil');
+    });
   }
 
   function hapusMassalBarisTerpilih() {
