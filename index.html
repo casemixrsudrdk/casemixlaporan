@@ -19025,6 +19025,23 @@
       bayiSehatByMonth[m] = { rajal: 0, ranap: 0, total: 0 };
     });
 
+    // Indeks pengajuan unik pada sheet reguler (Rawat_Inap / Rawat_Jalan) agar baris salinan di Sheet Klaim_Pending tidak terhitung ganda
+    const regulerSepKeysReport = new Set();
+    const regulerRmDateKeysReport = new Set();
+    for (let i = 0; i < allData.length; i++) {
+      const rReg = allData[i];
+      if (rReg.sheetTarget === 'Klaim_Pending' || Boolean(rReg.is_pending_sheet)) continue;
+      const isBayiR = Boolean(rReg.is_bayi_sehat) || isBayiSehatBySepAndNameUI(rReg.no_sep, rReg.nama_pasien, rReg.tindak_lanjut);
+      const isKonsulR = !isBayiR && isKonsulRow(rReg.no_sep, rReg.nama_pasien);
+      if (isBayiR || isKonsulR) continue;
+      const scopePfx = (rReg.jenis_rawat === 'Rawat Inap' ? 'INAP|' : 'JALAN|');
+      const cSepR = extractCanonicalBpjsSepUI(rReg.no_sep);
+      if (cSepR) regulerSepKeysReport.add(scopePfx + cSepR);
+      const rmNR = normalizeRmKeyUI(rReg.no_rm);
+      const dtNR = extractDatePartsUI(rReg).full;
+      if (rmNR && dtNR) regulerRmDateKeysReport.add(scopePfx + rmNR + '|' + dtNR);
+    }
+
     for (let i = 0; i < allData.length; i++) {
       const d = allData[i];
       const dt = extractDatePartsUI(d);
@@ -19032,6 +19049,15 @@
 
       const isBayiSehat = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut);
       const isKonsul = !isBayiSehat && isKonsulRow(d.no_sep, d.nama_pasien);
+      const isPendingSheetRow = (d.sheetTarget === 'Klaim_Pending' || Boolean(d.is_pending_sheet));
+      if (isPendingSheetRow && !isBayiSehat && !isKonsul) {
+        const scopePfx = (d.jenis_rawat === 'Rawat Inap' ? 'INAP|' : 'JALAN|');
+        const cSepD = extractCanonicalBpjsSepUI(d.no_sep);
+        const rmND = normalizeRmKeyUI(d.no_rm);
+        if ((cSepD && regulerSepKeysReport.has(scopePfx + cSepD)) || (rmND && dt.full && regulerRmDateKeysReport.has(scopePfx + rmND + '|' + dt.full))) {
+          continue;
+        }
+      }
 
       // Hitung tren 12 bulan untuk tahun target
       if (dt.year === targetYear && yearlyTrend12M[dt.month]) {
@@ -19394,15 +19420,17 @@
       targetRuangMap[namaRuang].biaya += tarif;
       targetRuangMap[namaRuang].byMonth[m]++;
 
-      const dpjpName = String(r.dpjp || 'Belum Diisi').trim() || 'Belum Diisi';
-      const dpjpKey = dpjpName + '||' + namaRuang + '||' + (isRanap ? 'Rawat Inap' : 'Rawat Jalan');
-      if (!dpjpMap[dpjpKey]) {
-        dpjpMap[dpjpKey] = { dpjp: dpjpName, ruangan: namaRuang, layanan: isRanap ? 'Rawat Inap' : 'Rawat Jalan', total: 0, biaya: 0, byMonth: {} };
-        targetMonths.forEach(mo => { dpjpMap[dpjpKey].byMonth[mo] = 0; });
+      if (!isBulananMode || !activeBulanUtama || m === activeBulanUtama) {
+        const dpjpName = String(r.dpjp || 'Belum Diisi').trim() || 'Belum Diisi';
+        const dpjpKey = dpjpName + '||' + namaRuang + '||' + (isRanap ? 'Rawat Inap' : 'Rawat Jalan');
+        if (!dpjpMap[dpjpKey]) {
+          dpjpMap[dpjpKey] = { dpjp: dpjpName, ruangan: namaRuang, layanan: isRanap ? 'Rawat Inap' : 'Rawat Jalan', total: 0, biaya: 0, byMonth: {} };
+          targetMonths.forEach(mo => { dpjpMap[dpjpKey].byMonth[mo] = 0; });
+        }
+        dpjpMap[dpjpKey].total++;
+        dpjpMap[dpjpKey].biaya += tarif;
+        dpjpMap[dpjpKey].byMonth[m]++;
       }
-      dpjpMap[dpjpKey].total++;
-      dpjpMap[dpjpKey].biaya += tarif;
-      dpjpMap[dpjpKey].byMonth[m]++;
 
       const cmgInfo = classifyCmgFromIcd10UI(r.icd_10);
       const cmgKey = cmgInfo.code + ' - ' + cmgInfo.name;
@@ -20568,6 +20596,18 @@
     const sortedDpjp = Object.values(dpjpMap).sort((a, b) => (b.total - a.total) || (b.biaya - a.biaya));
     const sortedDpjpRajal = sortedDpjp.filter(item => item.layanan !== 'Rawat Inap');
     const sortedDpjpRanap = sortedDpjp.filter(item => item.layanan === 'Rawat Inap');
+    const dpjpActiveMonths = (isBulananMode && activeBulanUtama) ? [activeBulanUtama] : targetMonths;
+    const dpjpMonthLabels = dpjpActiveMonths.map(m => {
+      if (m === '12_PREV') return isWideMonths ? ('Des ' + String(prevBulanYear).slice(-2)) : ('Desember ' + prevBulanYear);
+      if (isWideMonths) return NAMA_BULAN_SINGKAT_JKN[m] || m;
+      return NAMA_BULAN_LAPORAN_JKN[m] || ('Bulan ' + m);
+    });
+    const dpjpHeaderKolomBulan = dpjpMonthLabels.map(lbl => '<th' + (isWideMonths ? ' style="width:36px;"' : '') + '>' + lbl + '</th>').join('');
+    const dpjpTotVisitRajal = (isBulananMode && activeBulanUtama && visitByMonth[activeBulanUtama]) ? visitByMonth[activeBulanUtama].rajal : totVisitRajal;
+    const dpjpTotVisitRanap = (isBulananMode && activeBulanUtama && visitByMonth[activeBulanUtama]) ? visitByMonth[activeBulanUtama].ranap : totVisitRanap;
+    const dpjpPeriodeLabel = (isBulananMode && activeBulanUtama)
+      ? ('Bulan ' + (NAMA_BULAN_LAPORAN_JKN[activeBulanUtama] || activeBulanUtama) + ' ' + targetYear)
+      : subJudulPeriode;
 
     const buildLampiranDpjpTable = function(listObj, labelUnitHeader, grandTotService) {
       if (!listObj || listObj.length === 0) {
@@ -20576,7 +20616,7 @@
       let sumTot = 0;
       let sumBiaya = 0;
       const sumByM = {};
-      targetMonths.forEach(m => { sumByM[m] = 0; });
+      dpjpActiveMonths.forEach(m => { sumByM[m] = 0; });
       const rowsHtml = listObj.map((item, idx) => {
         sumTot += (Number(item.total) || 0);
         sumBiaya += (Number(item.biaya) || 0);
@@ -20585,7 +20625,7 @@
             '<td class="text-center">' + (idx + 1) + '</td>' +
             '<td class="fw-bold">' + escapeHtmlUI(item.dpjp) + '</td>' +
             '<td><span class="fw-semibold">' + escapeHtmlUI(item.ruangan) + '</span> <span class="badge bg-light text-dark border">' + escapeHtmlUI(item.layanan) + '</span></td>' +
-            targetMonths.map(m => {
+            dpjpActiveMonths.map(m => {
               const v = Number(item.byMonth[m]) || 0;
               sumByM[m] += v;
               return '<td class="text-end mono-num">' + fNum(v) + '</td>';
@@ -20599,14 +20639,14 @@
       const totalRowHtml =
         '<tr class="row-total">' +
           '<td colspan="3" class="text-center">TOTAL (' + escapeHtmlUI(labelUnitHeader.toUpperCase()) + ')</td>' +
-          targetMonths.map(m => '<td class="text-end mono-num">' + fNum(sumByM[m]) + '</td>').join('') +
+          dpjpActiveMonths.map(m => '<td class="text-end mono-num">' + fNum(sumByM[m]) + '</td>').join('') +
           '<td class="text-end mono-num">' + fNum(sumTot) + '</td>' +
           '<td class="text-end mono-num">' + fRpMatrixCell(sumBiaya) + '</td>' +
           '<td class="text-end mono-num">' + (sumTot > 0 ? '100.00%' : '0.00%') + '</td>' +
         '</tr>';
       return (
         '<table class="' + wideTableClass + '">' +
-          '<thead><tr><th style="width:22px;">No</th><th style="width:' + (isWideMonths ? '80px' : '125px') + ';">Nama Dokter DPJP</th><th style="width:' + (isWideMonths ? '72px' : '115px') + ';">' + escapeHtmlUI(labelUnitHeader) + '</th>' + headerKolomBulan + '<th style="width:40px;">Kasus</th><th style="width:' + (isWideMonths ? '58px' : '90px') + ';">Tarif CBG (Rp)</th><th style="width:36px;">%</th></tr></thead>' +
+          '<thead><tr><th style="width:22px;">No</th><th style="width:' + (isWideMonths ? '80px' : '125px') + ';">Nama Dokter DPJP</th><th style="width:' + (isWideMonths ? '72px' : '115px') + ';">' + escapeHtmlUI(labelUnitHeader) + '</th>' + dpjpHeaderKolomBulan + '<th style="width:40px;">Kasus</th><th style="width:' + (isWideMonths ? '58px' : '90px') + ';">Tarif CBG (Rp)</th><th style="width:36px;">%</th></tr></thead>' +
           '<tbody>' + rowsHtml + totalRowHtml + '</tbody>' +
         '</table>'
       );
@@ -20655,13 +20695,13 @@
     // HALAMAN 19: LAMPIRAN j (DISTRIBUSI DOKTER DPJP RAWAT JALAN & RAWAT INAP TERPISAH)
     const page19LampiranJ =
       '<div class="jkn-report-page">' +
-        '<div class="jkn-sec-banner"><span>LAMPIRAN j. DISTRIBUSI KUNJUNGAN & NILAI KLAIM BERDASARKAN DOKTER DPJP (RAJAL & RANAP)</span><span>' + escapeHtmlUI(subJudulPeriode) + '</span></div>' +
+        '<div class="jkn-sec-banner"><span>LAMPIRAN j. DISTRIBUSI KUNJUNGAN & NILAI KLAIM BERDASARKAN DOKTER DPJP (RAJAL & RANAP)</span><span>' + escapeHtmlUI(dpjpPeriodeLabel) + '</span></div>' +
 
-        '<div class="jkn-subsec-title">Lampiran j.1. Rekapitulasi Berkas Klaim & Tarif INA-CBG Dokter DPJP — Rawat Jalan & IGD</div>' +
-        buildLampiranDpjpTable(sortedDpjpRajal, 'Poliklinik / Unit Rawat Jalan', totVisitRajal) +
+        '<div class="jkn-subsec-title">Lampiran j.1. Rekapitulasi Berkas Klaim & Tarif INA-CBG Dokter DPJP — Rawat Jalan & IGD (' + escapeHtmlUI(dpjpPeriodeLabel) + ')</div>' +
+        buildLampiranDpjpTable(sortedDpjpRajal, 'Poliklinik / Unit Rawat Jalan', dpjpTotVisitRajal) +
 
-        '<div class="jkn-subsec-title">Lampiran j.2. Rekapitulasi Berkas Klaim & Tarif INA-CBG Dokter DPJP — Rawat Inap</div>' +
-        buildLampiranDpjpTable(sortedDpjpRanap, 'Ruangan / Bangsal Rawat Inap', totVisitRanap) +
+        '<div class="jkn-subsec-title">Lampiran j.2. Rekapitulasi Berkas Klaim & Tarif INA-CBG Dokter DPJP — Rawat Inap (' + escapeHtmlUI(dpjpPeriodeLabel) + ')</div>' +
+        buildLampiranDpjpTable(sortedDpjpRanap, 'Ruangan / Bangsal Rawat Inap', dpjpTotVisitRanap) +
 
         '<div class="jkn-page-footer"><span>Lampiran j (Dokter DPJP Rajal & Ranap) — ' + escapeHtmlUI(namaUnit) + ' ' + escapeHtmlUI(namaRs) + '</span><span>Halaman 19</span></div>' +
       '</div>';
@@ -20953,15 +20993,15 @@
       const slide6RekapDpjpSplit =
         '<div class="jkn-ppt-slide">' +
           pptTopbarHtml(cutoffDateStr) +
-          '<div class="jkn-ppt-pill-banner">05. REKAPITULASI KLAIM & DISTRIBUSI DOKTER DPJP RAWAT JALAN DAN RAWAT INAP</div>' +
+          '<div class="jkn-ppt-pill-banner">05. REKAPITULASI KLAIM & DISTRIBUSI DOKTER DPJP RAWAT JALAN DAN RAWAT INAP — ' + escapeHtmlUI(dpjpPeriodeLabel.toUpperCase()) + '</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">' +
             '<div>' +
-              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:2px 0 3px 0;">A. Rekapitulasi Klaim & Poliklinik Dokter DPJP — Rawat Jalan & IGD</div>' +
-              buildSlideDpjpSplitTable(sortedDpjpRajal, 'Poliklinik / Unit', 'Rawat Jalan', totVisitRajal, 'Belum ada data DPJP Rawat Jalan pada periode ini.') +
+              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:2px 0 3px 0;">A. Rekapitulasi Klaim & Poliklinik Dokter DPJP — Rawat Jalan & IGD (' + escapeHtmlUI(dpjpPeriodeLabel) + ')</div>' +
+              buildSlideDpjpSplitTable(sortedDpjpRajal, 'Poliklinik / Unit', 'Rawat Jalan', dpjpTotVisitRajal, 'Belum ada data DPJP Rawat Jalan pada periode ini.') +
             '</div>' +
             '<div>' +
-              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:2px 0 3px 0;">B. Rekapitulasi Klaim & Ruangan Dokter DPJP — Rawat Inap</div>' +
-              buildSlideDpjpSplitTable(sortedDpjpRanap, 'Ruangan / Bangsal', 'Rawat Inap', totVisitRanap, 'Belum ada data DPJP Rawat Inap pada periode ini.') +
+              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:2px 0 3px 0;">B. Rekapitulasi Klaim & Ruangan Dokter DPJP — Rawat Inap (' + escapeHtmlUI(dpjpPeriodeLabel) + ')</div>' +
+              buildSlideDpjpSplitTable(sortedDpjpRanap, 'Ruangan / Bangsal', 'Rawat Inap', dpjpTotVisitRanap, 'Belum ada data DPJP Rawat Inap pada periode ini.') +
             '</div>' +
           '</div>' +
           pptFooterHtml('06') +
