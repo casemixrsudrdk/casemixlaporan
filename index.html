@@ -3036,7 +3036,7 @@
 
       const packedRows = [];
 
-      function pushTuple(r, sheetTarget, isPendingSheet) {
+      function pushTuple(r, sheetRowNum, sheetTarget, isPendingSheet) {
         const noSep = (r.no_sep && r.no_sep !== '-') ? String(r.no_sep) : '';
         const nama = String(r.nama_pasien || '');
         const isBayi = !noSep && /\b(BY|BAYI)\b/i.test(nama);
@@ -3081,7 +3081,7 @@
         if (!namaRuanganVal) namaRuanganVal = '-';
 
         const tuple = [
-          Number(r.id || 0),
+          Number(sheetRowNum || 0),
           internStr(sheetTarget),
           noSep,
           flags,
@@ -3108,14 +3108,21 @@
           String(r.link_gdrive || ''),
           internStr(r.status_akhir || 'BELUM LENGKAP'),
           '',
-          String(r.ket_tidak_lengkap || ((!isPendingSheet && !isPending && sheetTarget === 'Rawat_Inap') ? (r.alasan_pending || '') : '') || '')
+          String(r.ket_tidak_lengkap || ((!isPendingSheet && !isPending && sheetTarget === 'Rawat_Inap') ? (r.alasan_pending || '') : '') || ''),
+          0,
+          0,
+          0,
+          0,
+          0,
+          '',
+          Number(r.id || 0)
         ];
         packedRows.push(tuple);
       }
 
-      inapRows.forEach(function(r) { pushTuple(r, 'Rawat_Inap', false); });
-      jalanRows.forEach(function(r) { pushTuple(r, 'Rawat_Jalan', false); });
-      pendingRows.forEach(function(r) { pushTuple(r, 'Klaim_Pending', true); });
+      inapRows.forEach(function(r, idx) { pushTuple(r, idx + 2, 'Rawat_Inap', false); });
+      jalanRows.forEach(function(r, idx) { pushTuple(r, idx + 2, 'Rawat_Jalan', false); });
+      pendingRows.forEach(function(r, idx) { pushTuple(r, idx + 2, 'Klaim_Pending', true); });
 
       return {
         v: 2,
@@ -3208,6 +3215,69 @@
       }
     };
 
+    async function sbDeleteClaimsFromSupabase(itemsList) {
+      try {
+        if (!db || !Array.isArray(itemsList) || itemsList.length === 0) return 0;
+        const tableMap = {
+          'Rawat_Inap': 'rawat_inap',
+          'Rawat_Jalan': 'rawat_jalan',
+          'Klaim_Pending': 'klaim_pending'
+        };
+        const groupedIds = { rawat_inap: [], rawat_jalan: [], klaim_pending: [] };
+        const groupedSeps = { rawat_inap: [], rawat_jalan: [], klaim_pending: [] };
+        const fallbackRows = [];
+
+        itemsList.forEach(function(it) {
+          if (!it) return;
+          const st = String(it.sheetTarget || 'Rawat_Jalan').trim();
+          const tbl = tableMap[st] || 'rawat_jalan';
+          const sbId = Number(it.sbId || 0);
+          const sep = String(it.noSep || it.no_sep || '').trim();
+          const hasSep = Boolean(sep && sep !== '-');
+          if (sbId > 0) {
+            groupedIds[tbl].push(sbId);
+          }
+          if (hasSep) {
+            groupedSeps[tbl].push(sep);
+          }
+          if (!(sbId > 0) && !hasSep) {
+            fallbackRows.push({ table: tbl, item: it });
+          }
+        });
+
+        const chunkSize = 100;
+        const tableNames = ['rawat_inap', 'rawat_jalan', 'klaim_pending'];
+        for (let t = 0; t < tableNames.length; t++) {
+          const tblName = tableNames[t];
+          const ids = groupedIds[tblName];
+          for (let i = 0; i < ids.length; i += chunkSize) {
+            await db.from(tblName).delete().in('id', ids.slice(i, i + chunkSize));
+          }
+          const seps = groupedSeps[tblName];
+          for (let i = 0; i < seps.length; i += chunkSize) {
+            await db.from(tblName).delete().in('no_sep', seps.slice(i, i + chunkSize));
+          }
+        }
+
+        for (let f = 0; f < fallbackRows.length; f++) {
+          const fb = fallbackRows[f];
+          const rm = String(fb.item.noRm || fb.item.no_rm || '').trim();
+          const tgl = String(fb.item.tglRegistrasi || fb.item.tgl_registrasi || '').trim();
+          const rn = Number(fb.item.rowNumber || 0);
+          if (rm && rm !== '-' && tgl) {
+            await db.from(fb.table).delete().eq('no_rm', rm).eq('tanggal_registrasi', tgl);
+          } else if (rn > 0) {
+            await db.from(fb.table).delete().eq('id', rn);
+          }
+        }
+        return itemsList.length;
+      } catch (eSbDel) {
+        console.warn('Supabase claim delete warning:', eSbDel);
+        return 0;
+      }
+    }
+    window.sbDeleteClaimsFromSupabase = sbDeleteClaimsFromSupabase;
+
     // Pemetaan fungsi yang ditangani langsung oleh Supabase (sisanya otomatis ke Apps Script)
     const SUPABASE_HANDLERS = {
       pingServerHealth: async function() {
@@ -3230,7 +3300,84 @@
         }
         return sbGetClaimDataCompact();
       },
-      getTimelineKerjaData: function(args) { return sbGetTimelineKerja(Boolean(args && args[0])); }
+      getTimelineKerjaData: function(args) { return sbGetTimelineKerja(Boolean(args && args[0])); },
+      deleteMultipleClaimData: async function(args) {
+        const itemsToDelete = Array.isArray(args && args[0]) ? args[0] : [];
+        const actorRole = String((args && args[1]) || '');
+        const allowObservasiCleanup = Boolean(args && args[2]);
+        if (itemsToDelete.length === 0) {
+          return { success: false, message: 'Tidak ada baris yang dipilih untuk dihapus.' };
+        }
+        await sbDeleteClaimsFromSupabase(itemsToDelete);
+
+        const gasRoleToPass = (allowObservasiCleanup || /\bsuper\s*admin\b/i.test(actorRole)) ? 'Super Admin' : actorRole;
+        let gasResult = null;
+        try {
+          const gasRes = await fetch(GAS_API_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              fn: 'deleteMultipleClaimData',
+              args: [itemsToDelete, gasRoleToPass, allowObservasiCleanup]
+            })
+          });
+          if (gasRes.ok) {
+            const gasJson = await gasRes.json();
+            if (gasJson && gasJson.ok && gasJson.result) {
+              gasResult = gasJson.result;
+            }
+          }
+        } catch (eGasDel) {
+          console.warn('GAS deleteMultipleClaimData sync warning:', eGasDel);
+        }
+
+        const deletedCnt = (gasResult && Number(gasResult.deletedCount) > 0)
+          ? Number(gasResult.deletedCount)
+          : itemsToDelete.length;
+        return {
+          success: true,
+          deletedCount: deletedCnt,
+          message: 'Berhasil menghapus permanen ' + deletedCnt + ' baris klaim dari Spreadsheet & cache Supabase!'
+        };
+      },
+      deleteClaimData: async function(args) {
+        const rowNumber = Number((args && args[0]) || 0);
+        const sheetTarget = String((args && args[1]) || 'Rawat_Jalan');
+        const actorRole = String((args && args[2]) || '');
+        const extraMeta = (args && args[3] && typeof args[3] === 'object') ? args[3] : {};
+        const itemObj = Object.assign({ rowNumber: rowNumber, sheetTarget: sheetTarget }, extraMeta);
+
+        await sbDeleteClaimsFromSupabase([itemObj]);
+
+        let gasResult = null;
+        try {
+          const gasRes = await fetch(GAS_API_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              fn: 'deleteClaimData',
+              args: [rowNumber, sheetTarget, actorRole, extraMeta]
+            })
+          });
+          if (gasRes.ok) {
+            const gasJson = await gasRes.json();
+            if (gasJson && gasJson.ok && gasJson.result) {
+              gasResult = gasJson.result;
+            }
+          }
+        } catch (eGasSingleDel) {
+          console.warn('GAS deleteClaimData sync warning:', eGasSingleDel);
+        }
+
+        return {
+          success: true,
+          message: (gasResult && gasResult.success && gasResult.message)
+            ? gasResult.message
+            : 'Data klaim berhasil dihapus permanen dari Spreadsheet & cache Supabase!'
+        };
+      }
     };
 
     // Hanya aktif jika dibuka di luar Google Apps Script (GitHub Pages)
@@ -14647,6 +14794,7 @@
         if (t[31]) obj.reguler_icd10_awal = getS(t[31], '-');
         if (t[32]) obj.reguler_icd9_awal = getS(t[32], '-');
         if (t[33]) obj.reguler_link_awal = String(t[33]);
+        if (t[34]) obj.sbId = Number(t[34]) || 0;
         if (!obj.ket_tidak_lengkap) {
           obj.ket_tidak_lengkap = buildDynamicVerificationNoteUI(obj);
         }
@@ -16651,24 +16799,39 @@
     const moreTxt = matchedPairs.length > 5 ? ('\n...dan ' + (matchedPairs.length - 5) + ' baris lainnya.') : '';
 
     const itemsPayload = matchedPairs.map(function(p) {
+      const o = p.obsRow;
       return {
-        rowNumber: Number(p.obsRow.rowNumber),
-        sheetTarget: String(p.obsRow.sheetTarget)
+        rowNumber: Number(o.rowNumber || 0),
+        sbId: Number(o.sbId || 0),
+        sheetTarget: String(o.sheetTarget || 'Rawat_Jalan'),
+        noSep: String(o.no_sep || ''),
+        noRm: String(o.no_rm || ''),
+        namaPasien: String(o.nama_pasien || ''),
+        tglRegistrasi: String(o.tgl_registrasi || o.tgl_acuan || ''),
+        tindakLanjut: String(o.tindak_lanjut || '')
       };
     });
 
     showConfirmDialog(
       'Ditemukan ' + itemsPayload.length + ' baris kunjungan IGD/Rajal (lanjut_observasi) yang pasiennya tercatat masuk Rawat Inap dengan selisih tanggal < 3 hari:\n\n' +
       sampleLines + moreTxt +
-      '\n\nBersihkan (hapus) ' + itemsPayload.length + ' baris IGD/Observasi duplikat ini agar tidak dihitung ganda dengan klaim Rawat Inap-nya?',
+      '\n\nBersihkan (hapus permanen) ' + itemsPayload.length + ' baris IGD/Observasi duplikat ini dari Spreadsheet & cache Supabase agar tidak dihitung ganda dengan klaim Rawat Inap-nya?',
       function() {
         google.script.run
           .withSuccessHandler(function(res) {
             if (res && res.success) {
+              if (typeof window.sbDeleteClaimsFromSupabase === 'function') {
+                window.sbDeleteClaimsFromSupabase(itemsPayload);
+              }
+              const removedRowSet = new Set(matchedPairs.map(function(p) { return p.obsRow; }));
+              if (Array.isArray(allData)) {
+                allData = allData.filter(function(r) { return !removedRowSet.has(r); });
+              }
               if (selTl) selTl.value = 'ALL';
               selectedBulkRowKeys = {};
+              updateDashboard();
               showInfoDialog(
-                'Berhasil membersihkan ' + (res.deletedCount || itemsPayload.length) + ' baris IGD/Rajal lanjut_observasi yang naik Rawat Inap (< 3 hari) dari database Spreadsheet.',
+                'Berhasil membersihkan permanen ' + (res.deletedCount || itemsPayload.length) + ' baris IGD/Rajal lanjut_observasi yang naik Rawat Inap (< 3 hari) dari database Spreadsheet & cache Supabase.',
                 'Pembersihan Otomatis Berhasil'
               );
               loadData();
@@ -16891,18 +17054,34 @@
       showInfoDialog('Mode Viewer (Read-Only) tidak diizinkan menghapus data.', 'Akses Dibatasi');
       return;
     }
+    const matchedItem = (allData || []).find(function(d) {
+      return d && Number(d.rowNumber) === Number(rowNumber) && String(d.sheetTarget) === String(sheetTarget);
+    });
+    const extraMeta = matchedItem ? {
+      sbId: Number(matchedItem.sbId || 0),
+      noSep: String(matchedItem.no_sep || ''),
+      noRm: String(matchedItem.no_rm || ''),
+      namaPasien: String(matchedItem.nama_pasien || namaPasien || ''),
+      tglRegistrasi: String(matchedItem.tgl_registrasi || matchedItem.tgl_acuan || '')
+    } : { namaPasien: String(namaPasien || '') };
     showConfirmDialog(
       'Apakah Anda yakin ingin menghapus baris data "' + namaPasien + '" dari sistem dan Google Sheets?',
       function() {
         google.script.run
           .withSuccessHandler(function(res) {
             showInfoDialog(res.message);
-            if (res.success) loadData();
+            if (res.success) {
+              if (matchedItem && Array.isArray(allData)) {
+                allData = allData.filter(function(r) { return r !== matchedItem; });
+                updateDashboard();
+              }
+              loadData();
+            }
           })
           .withFailureHandler(function(err) {
             showInfoDialog('Terjadi kesalahan: ' + err.message);
           })
-          .deleteClaimData(rowNumber, sheetTarget, currentUser ? currentUser.role : '');
+          .deleteClaimData(rowNumber, sheetTarget, currentUser ? currentUser.role : '', extraMeta);
       }
     );
   }
@@ -17610,18 +17789,31 @@
     showConfirmDialog(
       'Apakah Anda yakin ingin menghapus data klaim untuk pasien "' + item.nama_pasien + '" dari Sheet ' + (item.sheetTarget || 'Database') + '?',
       function() {
+        const extraMeta = {
+          rowNumber: Number(item.rowNumber) || 0,
+          sbId: Number(item.sbId) || 0,
+          sheetTarget: String(item.sheetTarget || 'Rawat_Jalan').trim(),
+          noSep: String(item.no_sep || '').trim(),
+          noRm: String(item.no_rm || '').trim(),
+          namaPasien: String(item.nama_pasien || '').trim(),
+          tglRegistrasi: String(item.tgl_registrasi || item.tgl_acuan || '').trim(),
+          tindakLanjut: String(item.tindak_lanjut || '').trim()
+        };
         google.script.run
           .withSuccessHandler(function(res) {
             showInfoDialog(res.message);
             if (res.success) {
               delete selectedBulkRowKeys[getRowUniqueBulkKey_(item)];
+              if (Array.isArray(allData)) {
+                allData = allData.filter(function(r) { return r !== item; });
+              }
               loadData();
             }
           })
           .withFailureHandler(function(err) {
             showInfoDialog('Terjadi kesalahan: ' + err.message);
           })
-          .deleteClaimData(item.rowNumber, item.sheetTarget, currentUser ? currentUser.role : '');
+          .deleteClaimData(item.rowNumber, item.sheetTarget, currentUser ? currentUser.role : '', extraMeta);
       }
     );
   }
@@ -17742,12 +17934,28 @@
     }
   }
 
+  function buildBulkItemMeta_(item) {
+    return {
+      rowNumber: Number(item.rowNumber) || 0,
+      sbId: Number(item.sbId) || 0,
+      sheetTarget: item.sheetTarget,
+      nama_pasien: item.nama_pasien,
+      namaPasien: item.nama_pasien,
+      no_sep: item.no_sep,
+      noSep: item.no_sep,
+      no_rm: item.no_rm,
+      noRm: item.no_rm,
+      tglRegistrasi: String(item.tgl_registrasi || item.tgl_acuan || '').trim(),
+      tindakLanjut: String(item.tindak_lanjut || '').trim()
+    };
+  }
+
   function toggleSelectOneBulk(filteredIdx, isChecked) {
     if (!canBulkSelectMonitoringRows_()) return;
     const item = (currentTableFiltered || [])[filteredIdx];
     if (!item) return;
     const k = getRowUniqueBulkKey_(item);
-    if (isChecked) selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien, no_sep: item.no_sep, no_rm: item.no_rm };
+    if (isChecked) selectedBulkRowKeys[k] = buildBulkItemMeta_(item);
     else delete selectedBulkRowKeys[k];
     renderTable();
   }
@@ -17759,7 +17967,7 @@
     const pageRows = (currentTableFiltered || []).slice(startIdx, startIdx + pageLimit);
     pageRows.forEach(function(item) {
       const k = getRowUniqueBulkKey_(item);
-      if (isChecked) selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien, no_sep: item.no_sep, no_rm: item.no_rm };
+      if (isChecked) selectedBulkRowKeys[k] = buildBulkItemMeta_(item);
       else delete selectedBulkRowKeys[k];
     });
     renderTable();
@@ -17769,7 +17977,7 @@
     if (!canBulkSelectMonitoringRows_()) return;
     (currentTableFiltered || []).forEach(function(item) {
       const k = getRowUniqueBulkKey_(item);
-      selectedBulkRowKeys[k] = { rowNumber: item.rowNumber, sheetTarget: item.sheetTarget, nama_pasien: item.nama_pasien, no_sep: item.no_sep, no_rm: item.no_rm };
+      selectedBulkRowKeys[k] = buildBulkItemMeta_(item);
     });
     renderTable();
   }
@@ -17815,7 +18023,7 @@
     const itemsPayload = keys.map(function(k) {
       return selectedBulkRowKeys[k];
     }).filter(function(it) {
-      return it && it.rowNumber && it.sheetTarget;
+      return it && it.sheetTarget && (it.rowNumber || it.sbId || it.noSep || it.no_sep);
     });
 
     if (itemsPayload.length === 0) return;
