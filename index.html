@@ -571,6 +571,52 @@
       gap: 14px;
     }
 
+    /* SHOW / HIDE PASSWORD INLINE EYE TOGGLE */
+    .password-toggle-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+    .password-toggle-wrap > .form-control {
+      padding-right: 2.55rem !important;
+    }
+    .password-toggle-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: #64748b;
+      width: 32px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      z-index: 4;
+      transition: color 0.16s ease, background-color 0.16s ease;
+    }
+    .password-toggle-btn:hover {
+      color: #15803d;
+      background: rgba(21, 128, 61, 0.08);
+    }
+    .password-toggle-btn.is-visible {
+      color: #15803d;
+      background: rgba(16, 185, 129, 0.12);
+    }
+    [data-theme="dark"] .password-toggle-btn {
+      color: #94a3b8;
+    }
+    [data-theme="dark"] .password-toggle-btn:hover,
+    [data-theme="dark"] .password-toggle-btn.is-visible {
+      color: #34d399;
+      background: rgba(52, 211, 153, 0.15);
+    }
+
     /* LEFT SIDEBAR — RINGKAS (HAMBURGER & IKON MENU SAJA) DI DESKTOP, KLIK HAMBURGER UNTUK PERBESAR/PERKECIL */
     .donezo-sidebar {
       width: 274px;
@@ -3387,7 +3433,12 @@
       </div>
       <div class="mb-3">
         <label class="form-label-xs">Password</label>
-        <input type="password" id="login_pass" class="form-control" style="border-radius: 12px;" autocomplete="current-password" required placeholder="Masukkan password">
+        <div class="password-toggle-wrap">
+          <input type="password" id="login_pass" class="form-control" style="border-radius: 12px;" autocomplete="current-password" required placeholder="Masukkan password">
+          <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('login_pass', this)" title="Lihat Password" aria-label="Lihat Password">
+            <i class="fa-solid fa-eye"></i>
+          </button>
+        </div>
       </div>
       <div id="login_error" class="alert alert-danger py-2 small d-none"></div>
       <button type="submit" id="btnLogin" class="btn-donezo-primary w-100 justify-content-center py-2.5 mb-2">
@@ -5196,7 +5247,12 @@
                   </div>
                   <div>
                     <label class="form-label fw-bold">Password Lama *</label>
-                    <input type="password" id="old_password" class="form-control form-control-sm" required>
+                    <div class="password-toggle-wrap">
+                      <input type="password" id="old_password" class="form-control form-control-sm" required>
+                      <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('old_password', this)" title="Lihat Password Lama" aria-label="Lihat Password Lama">
+                        <i class="fa-solid fa-eye"></i>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -5209,11 +5265,21 @@
                   </div>
                   <div class="mb-2">
                     <label class="form-label fw-bold text-primary">Password Baru *</label>
-                    <input type="password" id="new_password" class="form-control form-control-sm" required>
+                    <div class="password-toggle-wrap">
+                      <input type="password" id="new_password" class="form-control form-control-sm" required>
+                      <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('new_password', this)" title="Lihat Password Baru" aria-label="Lihat Password Baru">
+                        <i class="fa-solid fa-eye"></i>
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label class="form-label fw-bold text-primary">Konfirmasi Password Baru *</label>
-                    <input type="password" id="confirm_password" class="form-control form-control-sm" required>
+                    <div class="password-toggle-wrap">
+                      <input type="password" id="confirm_password" class="form-control form-control-sm" required>
+                      <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('confirm_password', this)" title="Lihat Konfirmasi Password Baru" aria-label="Lihat Konfirmasi Password Baru">
+                        <i class="fa-solid fa-eye"></i>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -5254,7 +5320,12 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label fw-bold" id="manage_password_label">Password *</label>
-                <input type="password" id="manage_password" class="form-control form-control-sm" placeholder="Min. 4 karakter" required>
+                <div class="password-toggle-wrap">
+                  <input type="password" id="manage_password" class="form-control form-control-sm" placeholder="Min. 4 karakter" required>
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('manage_password', this)" title="Lihat Password Akun" aria-label="Lihat Password Akun">
+                    <i class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
               </div>
               <div class="col-12 mt-2">
                 <label class="form-label fw-bold mb-1">
@@ -8042,10 +8113,48 @@
     };
   }
 
+  function togglePasswordVisibility(inputId, btnEl) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const isNowText = input.type === 'password';
+    input.type = isNowText ? 'text' : 'password';
+    const btn = btnEl || (input.parentElement ? input.parentElement.querySelector('.password-toggle-btn') : null);
+    if (btn) {
+      btn.classList.toggle('is-visible', isNowText);
+      btn.title = isNowText ? 'Sembunyikan Password' : 'Lihat Password';
+      btn.setAttribute('aria-label', isNowText ? 'Sembunyikan Password' : 'Lihat Password');
+      const icon = btn.querySelector('i');
+      if (icon) {
+        icon.className = isNowText ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+      }
+    }
+    try {
+      input.focus();
+    } catch (e) {}
+  }
+
+  function resetAllPasswordVisibility_() {
+    const ids = ['login_pass', 'old_password', 'new_password', 'confirm_password', 'manage_password'];
+    ids.forEach(function(id) {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.type = 'password';
+      const btn = input.parentElement ? input.parentElement.querySelector('.password-toggle-btn') : null;
+      if (btn) {
+        btn.classList.remove('is-visible');
+        btn.title = 'Lihat Password';
+        btn.setAttribute('aria-label', 'Lihat Password');
+        const icon = btn.querySelector('i');
+        if (icon) icon.className = 'fa-solid fa-eye';
+      }
+    });
+  }
+
   function prosesLogin(e) {
     e.preventDefault();
     const u = document.getElementById('login_user').value;
     const p = document.getElementById('login_pass').value;
+    resetAllPasswordVisibility_();
     const btn = document.getElementById('btnLogin');
     const errBox = document.getElementById('login_error');
 
@@ -8158,6 +8267,7 @@
   function openModalAccount() {
     initAllModalsSafely();
     document.getElementById('formAccount').reset();
+    resetAllPasswordVisibility_();
     document.getElementById('account_msg').classList.add('d-none');
     if (currentUser && currentUser.username) {
       document.getElementById('old_username').value = currentUser.username;
@@ -8198,6 +8308,7 @@
   function resetFormKelolaAkunAdmin() {
     const f = document.getElementById('formManageUser');
     if (f) f.reset();
+    resetAllPasswordVisibility_();
     if (document.getElementById('manage_mode')) document.getElementById('manage_mode').value = 'create';
     if (document.getElementById('manage_target_username')) document.getElementById('manage_target_username').value = '';
     setManageRoleCheckboxes_(['Viewer (Read-Only)']);
