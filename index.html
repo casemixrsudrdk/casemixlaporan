@@ -20565,20 +20565,52 @@
       );
     };
 
-    const sortedDpjp = Object.values(dpjpMap).sort((a, b) => b.total - a.total);
-    const rowsDpjpHtml = sortedDpjp.length > 0
-      ? sortedDpjp.map((item, idx) => (
+    const sortedDpjp = Object.values(dpjpMap).sort((a, b) => (b.total - a.total) || (b.biaya - a.biaya));
+    const sortedDpjpRajal = sortedDpjp.filter(item => item.layanan !== 'Rawat Inap');
+    const sortedDpjpRanap = sortedDpjp.filter(item => item.layanan === 'Rawat Inap');
+
+    const buildLampiranDpjpTable = function(listObj, labelUnitHeader, grandTotService) {
+      if (!listObj || listObj.length === 0) {
+        return '<div class="text-muted small fst-italic mb-2">Belum ada data Dokter DPJP pada layanan ini.</div>';
+      }
+      let sumTot = 0;
+      let sumBiaya = 0;
+      const sumByM = {};
+      targetMonths.forEach(m => { sumByM[m] = 0; });
+      const rowsHtml = listObj.map((item, idx) => {
+        sumTot += (Number(item.total) || 0);
+        sumBiaya += (Number(item.biaya) || 0);
+        return (
           '<tr>' +
             '<td class="text-center">' + (idx + 1) + '</td>' +
             '<td class="fw-bold">' + escapeHtmlUI(item.dpjp) + '</td>' +
             '<td><span class="fw-semibold">' + escapeHtmlUI(item.ruangan) + '</span> <span class="badge bg-light text-dark border">' + escapeHtmlUI(item.layanan) + '</span></td>' +
-            targetMonths.map(m => '<td class="text-end mono-num">' + fNum(item.byMonth[m] || 0) + '</td>').join('') +
+            targetMonths.map(m => {
+              const v = Number(item.byMonth[m]) || 0;
+              sumByM[m] += v;
+              return '<td class="text-end mono-num">' + fNum(v) + '</td>';
+            }).join('') +
             '<td class="text-end fw-bold mono-num">' + fNum(item.total) + '</td>' +
             '<td class="text-end mono-num">' + fRpMatrixCell(item.biaya) + '</td>' +
-            '<td class="text-end fw-bold mono-num">' + fPct(item.total, grandTotalVisits) + '</td>' +
+            '<td class="text-end fw-bold mono-num">' + fPct(item.total, grandTotService || sumTot) + '</td>' +
           '</tr>'
-        )).join('')
-      : '<tr><td colspan="' + (6 + targetMonths.length) + '" class="text-center text-muted">Belum ada data DPJP pada periode ini.</td></tr>';
+        );
+      }).join('');
+      const totalRowHtml =
+        '<tr class="row-total">' +
+          '<td colspan="3" class="text-center">TOTAL (' + escapeHtmlUI(labelUnitHeader.toUpperCase()) + ')</td>' +
+          targetMonths.map(m => '<td class="text-end mono-num">' + fNum(sumByM[m]) + '</td>').join('') +
+          '<td class="text-end mono-num">' + fNum(sumTot) + '</td>' +
+          '<td class="text-end mono-num">' + fRpMatrixCell(sumBiaya) + '</td>' +
+          '<td class="text-end mono-num">' + (sumTot > 0 ? '100.00%' : '0.00%') + '</td>' +
+        '</tr>';
+      return (
+        '<table class="' + wideTableClass + '">' +
+          '<thead><tr><th style="width:22px;">No</th><th style="width:' + (isWideMonths ? '80px' : '125px') + ';">Nama Dokter DPJP</th><th style="width:' + (isWideMonths ? '72px' : '115px') + ';">' + escapeHtmlUI(labelUnitHeader) + '</th>' + headerKolomBulan + '<th style="width:40px;">Kasus</th><th style="width:' + (isWideMonths ? '58px' : '90px') + ';">Tarif CBG (Rp)</th><th style="width:36px;">%</th></tr></thead>' +
+          '<tbody>' + rowsHtml + totalRowHtml + '</tbody>' +
+        '</table>'
+      );
+    };
 
     const buildCmgTable = function(mapObj, grandTot) {
       const sorted = Object.keys(mapObj).sort((a, b) => mapObj[b].total - mapObj[a].total);
@@ -20620,18 +20652,18 @@
         '<div class="jkn-page-footer"><span>Lampiran i (Poliklinik & Ruangan) — ' + escapeHtmlUI(namaUnit) + ' ' + escapeHtmlUI(namaRs) + '</span><span>Halaman 18</span></div>' +
       '</div>';
 
-    // HALAMAN 19: LAMPIRAN j (DISTRIBUSI DOKTER DPJP)
+    // HALAMAN 19: LAMPIRAN j (DISTRIBUSI DOKTER DPJP RAWAT JALAN & RAWAT INAP TERPISAH)
     const page19LampiranJ =
       '<div class="jkn-report-page">' +
-        '<div class="jkn-sec-banner"><span>LAMPIRAN j. DISTRIBUSI KUNJUNGAN & NILAI KLAIM BERDASARKAN DOKTER DPJP</span><span>' + escapeHtmlUI(subJudulPeriode) + '</span></div>' +
+        '<div class="jkn-sec-banner"><span>LAMPIRAN j. DISTRIBUSI KUNJUNGAN & NILAI KLAIM BERDASARKAN DOKTER DPJP (RAJAL & RANAP)</span><span>' + escapeHtmlUI(subJudulPeriode) + '</span></div>' +
 
-        '<div class="jkn-subsec-title">Lampiran j. Rekapitulasi Berkas Klaim & Tarif INA-CBG Per Dokter DPJP</div>' +
-        '<table class="' + wideTableClass + '">' +
-          '<thead><tr><th style="width:22px;">No</th><th style="width:' + (isWideMonths ? '80px' : '125px') + ';">Nama Dokter DPJP</th><th style="width:' + (isWideMonths ? '72px' : '115px') + ';">Poliklinik / Ruangan</th>' + headerKolomBulan + '<th style="width:40px;">Kasus</th><th style="width:' + (isWideMonths ? '58px' : '90px') + ';">Tarif CBG (Rp)</th><th style="width:36px;">%</th></tr></thead>' +
-          '<tbody>' + rowsDpjpHtml + '</tbody>' +
-        '</table>' +
+        '<div class="jkn-subsec-title">Lampiran j.1. Rekapitulasi Berkas Klaim & Tarif INA-CBG Dokter DPJP — Rawat Jalan & IGD</div>' +
+        buildLampiranDpjpTable(sortedDpjpRajal, 'Poliklinik / Unit Rawat Jalan', totVisitRajal) +
 
-        '<div class="jkn-page-footer"><span>Lampiran j (Dokter DPJP) — ' + escapeHtmlUI(namaUnit) + ' ' + escapeHtmlUI(namaRs) + '</span><span>Halaman 19</span></div>' +
+        '<div class="jkn-subsec-title">Lampiran j.2. Rekapitulasi Berkas Klaim & Tarif INA-CBG Dokter DPJP — Rawat Inap</div>' +
+        buildLampiranDpjpTable(sortedDpjpRanap, 'Ruangan / Bangsal Rawat Inap', totVisitRanap) +
+
+        '<div class="jkn-page-footer"><span>Lampiran j (Dokter DPJP Rajal & Ranap) — ' + escapeHtmlUI(namaUnit) + ' ' + escapeHtmlUI(namaRs) + '</span><span>Halaman 19</span></div>' +
       '</div>';
 
     // HALAMAN 20: LAMPIRAN k (PENGELOMPOKAN CMG / CASE MIX MAIN GROUPS)
@@ -20763,16 +20795,17 @@
             '<div style="background:linear-gradient(145deg,#064e3b 0%,#15803d 65%,#65a30d 100%);color:#fff;border-radius:18px;padding:22px 20px;box-shadow:0 14px 32px rgba(6,78,59,0.22);display:flex;flex-direction:column;justify-content:space-between;min-height:125mm;">' +
               '<div>' +
                 '<div style="font-size:10px;font-weight:800;letter-spacing:1.2px;color:#bbf7d0;text-transform:uppercase;">AGENDA PRESENTASI CASEMIX</div>' +
-                '<div style="font-size:16px;font-weight:900;margin-top:4px;margin-bottom:12px;">DAFTAR ISI MATERI LAPORAN</div>' +
-                '<div style="display:flex;flex-direction:column;gap:6px;font-size:10.5px;">' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>01.</b> Tren & Rekapan Kunjungan Klaim Unit (' + escapeHtmlUI(pptMonthNames.join(' & ') + ' ' + targetYear) + ')</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>02.</b> Tren Klaim Rawat Jalan Per Poliklinik (Sp.PD, Sp.A, Sp.OG, Sp.B, Sp.N)</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>03.</b> Tren Klaim Rawat Inap Per Ruangan, Kelas Rawat & ALOS</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>04.</b> Realisasi Nilai Klaim INA-CBGs & Distribusi DPJP</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>05.</b> Overview Top 10 Diagnosa Utama (ICD-10) Rajal & Ranap</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>06.</b> Overview Top 10 Tindakan Utama (ICD-9-CM) Rajal & Ranap</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>07.</b> Data Pasien Rujuk Eksternal & Rumah Sakit Tujuan</div>' +
-                  '<div style="background:rgba(255,255,255,0.12);padding:5px 10px;border-radius:7px;"><b>08.</b> Evaluasi Klaim Pending, Kendala & Rencana Tindak Lanjut</div>' +
+                '<div style="font-size:16px;font-weight:900;margin-top:4px;margin-bottom:10px;">DAFTAR ISI MATERI LAPORAN</div>' +
+                '<div style="display:flex;flex-direction:column;gap:5px;font-size:10px;">' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>01.</b> Tren & Rekapan Kunjungan Klaim Unit (' + escapeHtmlUI(pptMonthNames.join(' & ') + ' ' + targetYear) + ')</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>02.</b> Tren Klaim Rawat Jalan Per Poliklinik (Sp.PD, Sp.A, Sp.OG, Sp.B, Sp.N)</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>03.</b> Tren Klaim Rawat Inap Per Ruangan, Kelas Rawat & ALOS</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>04.</b> Realisasi Nilai Klaim INA-CBGs Rawat Jalan & Rawat Inap</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>05.</b> Rekapitulasi Klaim Dokter DPJP Terpisah (Rawat Jalan & Rawat Inap)</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>06.</b> Overview Top 10 Diagnosa Utama (ICD-10) Rajal & Ranap</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>07.</b> Overview Top 10 Tindakan Utama (ICD-9-CM) Rajal & Ranap</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>08.</b> Data Pasien Rujuk Eksternal & Rumah Sakit Tujuan</div>' +
+                  '<div style="background:rgba(255,255,255,0.12);padding:4px 10px;border-radius:7px;"><b>09.</b> Evaluasi Klaim Pending, Kendala & Rencana Tindak Lanjut</div>' +
                 '</div>' +
               '</div>' +
               '<div style="border-top:1px solid rgba(255,255,255,0.25);padding-top:8px;font-size:9.5px;color:#dcfce7;display:flex;justify-content:space-between;">' +
@@ -20792,7 +20825,7 @@
           chartPptTrend12Html +
           tablePptRekap12Html +
           (countBayiSehatInPeriod > 0
-            ? '<div class="jkn-analysis-box" style="margin-top:6px;font-size:9.2px;padding:6px 10px;"><b>Catatan Ringkasan Bayi Sehat (Gabung Klaim Ibu):</b> Periode ini mencatat <b>' + fNum(countBayiSehatInPeriod) + ' pasien Bayi Sehat</b> (Rajal &amp; IGD: <b>' + fNum(countBayiSehatRajalInPeriod) + '</b> · Rawat Inap: <b>' + fNum(countBayiSehatRanapInPeriod) + '</b>) yang masuk ke hitungan tabel Cara Pulang pada Slide 07.</div>'
+            ? '<div class="jkn-analysis-box" style="margin-top:6px;font-size:9.2px;padding:6px 10px;"><b>Catatan Ringkasan Bayi Sehat (Gabung Klaim Ibu):</b> Periode ini mencatat <b>' + fNum(countBayiSehatInPeriod) + ' pasien Bayi Sehat</b> (Rajal &amp; IGD: <b>' + fNum(countBayiSehatRajalInPeriod) + '</b> · Rawat Inap: <b>' + fNum(countBayiSehatRanapInPeriod) + '</b>) yang masuk ke hitungan tabel Cara Pulang pada Slide 09.</div>'
             : '') +
           pptFooterHtml('02') +
         '</div>';
@@ -20856,43 +20889,89 @@
           pptFooterHtml('04') +
         '</div>';
 
-      // Slide 5: Realisasi Nilai Klaim INA-CBGs & Distribusi DPJP
-      const rowsDpjpTop10Html = sortedDpjp.slice(0, 10).map((item, idx) => (
-        '<tr>' +
-          '<td class="text-center">' + (idx + 1) + '</td>' +
-          '<td class="fw-bold">' + escapeHtmlUI(item.dpjp) + '</td>' +
-          '<td><span class="fw-semibold">' + escapeHtmlUI(item.ruangan) + '</span> <span class="badge bg-light text-dark border">' + escapeHtmlUI(item.layanan) + '</span></td>' +
-          '<td class="text-end fw-bold mono-num" style="white-space:nowrap;">' + fNum(item.total) + ' SEP</td>' +
-          '<td class="text-end fw-bold text-success mono-num" style="white-space:nowrap;">' + fRp(item.biaya) + '</td>' +
-          '<td class="text-end mono-num" style="white-space:nowrap;">' + fPct(item.total, grandTotalVisits) + '</td>' +
-        '</tr>'
-      )).join('') || '<tr><td colspan="6" class="text-center text-muted">Belum ada data DPJP pada periode ini.</td></tr>';
-
+      // Slide 5: Realisasi Nilai Klaim INA-CBGs Rawat Jalan, Rawat Inap & Akumulasi RS
       const slide5RealisasiDpjp =
         '<div class="jkn-ppt-slide">' +
           pptTopbarHtml(cutoffDateStr) +
-          '<div class="jkn-ppt-pill-banner">04. REALISASI NILAI KLAIM INA-CBGs DAN DISTRIBUSI DOKTER DPJP</div>' +
-          '<div style="display:grid;grid-template-columns:1.05fr 0.95fr;gap:10px;align-items:start;">' +
+          '<div class="jkn-ppt-pill-banner">04. REALISASI NILAI KLAIM INA-CBGs RAWAT JALAN, RAWAT INAP & TOTAL PENGAJUAN RS</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">' +
             '<div>' +
               buildClaimValueTableHtml('A. Realisasi Nilai Klaim Rawat Jalan & IGD', claimRajalByMonth, sumRajal, true) +
               buildClaimValueTableHtml('B. Realisasi Nilai Klaim Rawat Inap', claimRanapByMonth, sumRanap, true) +
             '</div>' +
             '<div>' +
-              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:4px 0 2px 0;">C. Rekapitulasi Klaim & Poliklinik/Ruangan Dokter DPJP</div>' +
-              '<table class="jkn-table" style="font-size:8.6px;">' +
-                '<thead><tr><th style="width:24px;">No</th><th>Nama Dokter DPJP</th><th>Poliklinik / Ruangan</th><th>Total SEP</th><th>Total Tarif CBG</th><th>%</th></tr></thead>' +
-                '<tbody>' + rowsDpjpTop10Html + '</tbody>' +
-              '</table>' +
+              buildClaimValueTableHtml('C. Rekapitulasi Total Realisasi Nilai Klaim Rumah Sakit (Rajal + Ranap)', claimTotalByMonth, sumAll, true) +
+              chartClaimPaymentHtml +
             '</div>' +
           '</div>' +
           pptFooterHtml('05') +
         '</div>';
 
-      // Slide 6: Overview Top 10 Diagnosa Utama (ICD-10) Rawat Jalan & Rawat Inap
+      // Slide 6 (Slide Khusus): Rekapitulasi Klaim & Poliklinik/Ruangan Dokter DPJP Terpisah (Rawat Jalan & Rawat Inap)
+      const buildSlideDpjpSplitTable = function(listObj, unitColLabel, badgeLabel, grandServiceVisits, emptyText) {
+        if (!listObj || listObj.length === 0) {
+          return (
+            '<table class="jkn-table" style="font-size:8.5px;">' +
+              '<thead><tr><th style="width:22px;">No</th><th>Nama Dokter DPJP</th><th>' + escapeHtmlUI(unitColLabel) + '</th><th>Total SEP</th><th>Total Tarif CBG</th><th>%</th></tr></thead>' +
+              '<tbody><tr><td colspan="6" class="text-center text-muted">' + escapeHtmlUI(emptyText) + '</td></tr></tbody>' +
+            '</table>'
+          );
+        }
+        const topSlice = listObj.slice(0, 12);
+        let sumSliceSep = 0;
+        let sumSliceBiaya = 0;
+        listObj.forEach(it => {
+          sumSliceSep += (Number(it.total) || 0);
+          sumSliceBiaya += (Number(it.biaya) || 0);
+        });
+        const denomVisits = grandServiceVisits > 0 ? grandServiceVisits : sumSliceSep;
+        const rowsHtml = topSlice.map((item, idx) => (
+          '<tr>' +
+            '<td class="text-center">' + (idx + 1) + '</td>' +
+            '<td class="fw-bold">' + escapeHtmlUI(item.dpjp) + '</td>' +
+            '<td><span class="fw-semibold">' + escapeHtmlUI(item.ruangan) + '</span> <span class="badge bg-light text-dark border">' + escapeHtmlUI(badgeLabel) + '</span></td>' +
+            '<td class="text-end fw-bold mono-num" style="white-space:nowrap;">' + fNum(item.total) + ' SEP</td>' +
+            '<td class="text-end fw-bold text-success mono-num" style="white-space:nowrap;">' + fRp(item.biaya) + '</td>' +
+            '<td class="text-end mono-num" style="white-space:nowrap;">' + fPct(item.total, denomVisits) + '</td>' +
+          '</tr>'
+        )).join('');
+        const totalRowHtml =
+          '<tr class="row-total">' +
+            '<td colspan="3" class="text-center">TOTAL ' + escapeHtmlUI(badgeLabel.toUpperCase()) + ' (' + fNum(listObj.length) + ' BARIS DPJP/UNIT)</td>' +
+            '<td class="text-end mono-num" style="white-space:nowrap;">' + fNum(sumSliceSep) + ' SEP</td>' +
+            '<td class="text-end mono-num" style="white-space:nowrap;">' + fRp(sumSliceBiaya) + '</td>' +
+            '<td class="text-end mono-num" style="white-space:nowrap;">' + fPct(sumSliceSep, denomVisits) + '</td>' +
+          '</tr>';
+        return (
+          '<table class="jkn-table" style="font-size:8.5px;">' +
+            '<thead><tr><th style="width:22px;">No</th><th>Nama Dokter DPJP</th><th>' + escapeHtmlUI(unitColLabel) + '</th><th>Total SEP</th><th>Total Tarif CBG</th><th>%</th></tr></thead>' +
+            '<tbody>' + rowsHtml + totalRowHtml + '</tbody>' +
+          '</table>'
+        );
+      };
+
+      const slide6RekapDpjpSplit =
+        '<div class="jkn-ppt-slide">' +
+          pptTopbarHtml(cutoffDateStr) +
+          '<div class="jkn-ppt-pill-banner">05. REKAPITULASI KLAIM & DISTRIBUSI DOKTER DPJP RAWAT JALAN DAN RAWAT INAP</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">' +
+            '<div>' +
+              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:2px 0 3px 0;">A. Rekapitulasi Klaim & Poliklinik Dokter DPJP — Rawat Jalan & IGD</div>' +
+              buildSlideDpjpSplitTable(sortedDpjpRajal, 'Poliklinik / Unit', 'Rawat Jalan', totVisitRajal, 'Belum ada data DPJP Rawat Jalan pada periode ini.') +
+            '</div>' +
+            '<div>' +
+              '<div style="font-weight:800;font-size:10px;color:#064e3b;margin:2px 0 3px 0;">B. Rekapitulasi Klaim & Ruangan Dokter DPJP — Rawat Inap</div>' +
+              buildSlideDpjpSplitTable(sortedDpjpRanap, 'Ruangan / Bangsal', 'Rawat Inap', totVisitRanap, 'Belum ada data DPJP Rawat Inap pada periode ini.') +
+            '</div>' +
+          '</div>' +
+          pptFooterHtml('06') +
+        '</div>';
+
+      // Slide 7: Overview Top 10 Diagnosa Utama (ICD-10) Rawat Jalan & Rawat Inap
       const slide6OverviewIcd10 =
         '<div class="jkn-ppt-slide">' +
           pptTopbarHtml(cutoffDateStr) +
-          '<div class="jkn-ppt-pill-banner">05. OVERVIEW TOP 10 DIAGNOSA UTAMA (ICD-10) RAWAT JALAN & RAWAT INAP — 1X PER SEP</div>' +
+          '<div class="jkn-ppt-pill-banner">06. OVERVIEW TOP 10 DIAGNOSA UTAMA (ICD-10) RAWAT JALAN & RAWAT INAP — 1X PER SEP</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">' +
             '<div>' +
               '<div style="font-weight:800;font-size:10px;color:#064e3b;margin-bottom:3px;">A. Top 10 Diagnosa Utama (ICD-10) Rawat Jalan & IGD (' + escapeHtmlUI(pptMonthNames.join(' & ')) + ')</div>' +
@@ -20903,14 +20982,14 @@
               buildTop10IcdTable(icd10RanapMap, 'Belum ada data ICD-10 Rawat Inap.', totVisitRanap) +
             '</div>' +
           '</div>' +
-          pptFooterHtml('06') +
+          pptFooterHtml('07') +
         '</div>';
 
-      // Slide 7: Overview Top 10 Tindakan Utama (ICD-9-CM) Rawat Jalan & Rawat Inap
+      // Slide 8: Overview Top 10 Tindakan Utama (ICD-9-CM) Rawat Jalan & Rawat Inap
       const slide7OverviewIcd9 =
         '<div class="jkn-ppt-slide">' +
           pptTopbarHtml(cutoffDateStr) +
-          '<div class="jkn-ppt-pill-banner">06. OVERVIEW TOP 10 TINDAKAN / PROSEDUR UTAMA (ICD-9-CM) RAWAT JALAN & RAWAT INAP — 1X PER SEP</div>' +
+          '<div class="jkn-ppt-pill-banner">07. OVERVIEW TOP 10 TINDAKAN / PROSEDUR UTAMA (ICD-9-CM) RAWAT JALAN & RAWAT INAP — 1X PER SEP</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">' +
             '<div>' +
               '<div style="font-weight:800;font-size:10px;color:#064e3b;margin-bottom:3px;">A. Top 10 Tindakan Utama (ICD-9-CM) Rawat Jalan & IGD (' + escapeHtmlUI(pptMonthNames.join(' & ')) + ')</div>' +
@@ -20921,14 +21000,14 @@
               buildTop10IcdTable(icd9RanapMap, 'Belum ada data ICD-9-CM Rawat Inap.', totVisitRanap) +
             '</div>' +
           '</div>' +
-          pptFooterHtml('07') +
+          pptFooterHtml('08') +
         '</div>';
 
-      // Slide 8: Cara Pulang & RS Tujuan untuk Rujuk Eksternal
+      // Slide 9: Cara Pulang & RS Tujuan untuk Rujuk Eksternal
       const slide8PasienRujuk =
         '<div class="jkn-ppt-slide">' +
           pptTopbarHtml(cutoffDateStr) +
-          '<div class="jkn-ppt-pill-banner">07. DATA RUJUK EKSTERNAL, CARA PULANG & RS TUJUAN RUJUKAN — ' + escapeHtmlUI(subJudulPeriode.toUpperCase()) + '</div>' +
+          '<div class="jkn-ppt-pill-banner">08. DATA RUJUK EKSTERNAL, CARA PULANG & RS TUJUAN RUJUKAN — ' + escapeHtmlUI(subJudulPeriode.toUpperCase()) + '</div>' +
           '<div style="display:grid;grid-template-columns:0.92fr 1.08fr;gap:10px;align-items:start;">' +
             '<div>' +
               '<div style="font-weight:800;font-size:10px;color:#064e3b;margin-bottom:2px;">A. Cara Pulang Rawat Jalan & IGD</div>' +
@@ -20942,14 +21021,14 @@
               tableRsTujuanRujukHtml +
             '</div>' +
           '</div>' +
-          pptFooterHtml('08') +
+          pptFooterHtml('09') +
         '</div>';
 
-      // Slide 9: Evaluasi Klaim Pending, Kendala & Rencana Tindak Lanjut (Sesuai Slide Temuan & Tindak Lanjut PPT RSUD Rengasdengklok)
+      // Slide 10: Evaluasi Klaim Pending, Kendala & Rencana Tindak Lanjut (Sesuai Slide Temuan & Tindak Lanjut PPT RSUD Rengasdengklok)
       const slide9TemuanPending =
         '<div class="jkn-ppt-slide">' +
           pptTopbarHtml(cutoffDateStr) +
-          '<div class="jkn-ppt-pill-banner">08. EVALUASI KLAIM PENDING, TEMUAN KENDALA & RENCANA TINDAK LANJUT</div>' +
+          '<div class="jkn-ppt-pill-banner">09. EVALUASI KLAIM PENDING, TEMUAN KENDALA & RENCANA TINDAK LANJUT</div>' +
           '<table class="jkn-table">' +
             '<thead>' +
               '<tr>' +
@@ -20976,10 +21055,10 @@
               '<div style="font-weight:900;font-size:11px;text-decoration:underline;margin-top:14px;">' + escapeHtmlUI(pejabatNama) + '</div>' +
             '</div>' +
           '</div>' +
-          pptFooterHtml('09') +
+          pptFooterHtml('10') +
         '</div>';
 
-      container.innerHTML = slide1Cover + slide2RekapUnit + slide3RajalPoli + slide4RanapRuang + slide5RealisasiDpjp + slide6OverviewIcd10 + slide7OverviewIcd9 + slide8PasienRujuk + slide9TemuanPending;
+      container.innerHTML = slide1Cover + slide2RekapUnit + slide3RajalPoli + slide4RanapRuang + slide5RealisasiDpjp + slide6RekapDpjpSplit + slide6OverviewIcd10 + slide7OverviewIcd9 + slide8PasienRujuk + slide9TemuanPending;
       return;
     }
 
