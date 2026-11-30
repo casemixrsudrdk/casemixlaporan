@@ -4669,6 +4669,9 @@
               <select id="filterAlasanPending" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="onChangeFilterAlasanPending()">
                 <option value="ALL">Semua Alasan Pending</option>
               </select>
+              <select id="filterTindakLanjut" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
+                <option value="ALL">Semua Tindak Lanjut</option>
+              </select>
             </div>
 
             <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -15348,6 +15351,9 @@
     if (document.getElementById('filterAlasanPending')) {
       document.getElementById('filterAlasanPending').value = 'ALL';
     }
+    if (document.getElementById('filterTindakLanjut')) {
+      document.getElementById('filterTindakLanjut').value = 'ALL';
+    }
     if (document.getElementById('filterTipeBaris')) {
       document.getElementById('filterTipeBaris').value = 'ALL';
     }
@@ -16168,6 +16174,7 @@
     }
 
     syncAlasanPendingFilterControlsUI();
+    syncTindakLanjutFilterControlsUI();
 
     // RENDER HANYA ELEMEN PADA HALAMAN YANG SEDANG AKTIF (HEMAT >70% DOM & RAM DI IPHONE/TABLET)
     if (activeMainPage === 'DASHBOARD') {
@@ -16325,6 +16332,44 @@
       } else {
         badgeActivePending.classList.add('d-none');
       }
+    }
+  }
+
+  function syncTindakLanjutFilterControlsUI() {
+    const selTl = document.getElementById('filterTindakLanjut');
+    if (!selTl) return;
+    const prevVal = selTl.value || 'ALL';
+    const tlMap = {};
+    const sourceArr = (filteredByPeriod && filteredByPeriod.length > 0) ? filteredByPeriod : allData;
+    sourceArr.forEach(d => {
+      const rawTl = String(d.tindak_lanjut || '').trim();
+      if (!rawTl || rawTl === '-') return;
+      const key = rawTl.toLowerCase();
+      if (!tlMap[key]) tlMap[key] = { key: key, label: rawTl, count: 0 };
+      tlMap[key].count += 1;
+    });
+    if (prevVal !== 'ALL' && !tlMap[prevVal]) {
+      allData.forEach(d => {
+        const rawTl = String(d.tindak_lanjut || '').trim();
+        if (!rawTl || rawTl === '-') return;
+        const key = rawTl.toLowerCase();
+        if (key === prevVal && !tlMap[key]) {
+          tlMap[key] = { key: key, label: rawTl, count: 0 };
+        }
+      });
+    }
+    const sortedTl = Object.values(tlMap).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    selTl.innerHTML = '<option value="ALL">Semua Tindak Lanjut</option>';
+    sortedTl.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.key;
+      opt.textContent = 'Tindak Lanjut: ' + item.label + ' (' + item.count + ')';
+      selTl.appendChild(opt);
+    });
+    if (prevVal !== 'ALL' && tlMap[prevVal]) {
+      selTl.value = prevVal;
+    } else {
+      selTl.value = 'ALL';
     }
   }
 
@@ -16700,6 +16745,7 @@
     const statusFilter = getElVal_("filterStatus", "ALL") || "ALL";
     const verifPdfFilter = getElVal_("filterVerifikasiPdf", "ALL") || "ALL";
     const kodingFilter = getElVal_("filterKoding", "ALL") || "ALL";
+    const tindakLanjutFilter = getElVal_("filterTindakLanjut", "ALL") || "ALL";
     const tipeBarisFilter = document.getElementById("filterTipeBaris") ? document.getElementById("filterTipeBaris").value : "ALL";
     const tbody = document.getElementById("tabel-sep");
     if (!tbody) return;
@@ -16747,6 +16793,7 @@
                           String(d.jenis_kelamin || "").toLowerCase().includes(keyword) ||
                           String(d.usia_pasien || "").toLowerCase().includes(keyword) ||
                           String(d.tgl_lahir || "").toLowerCase().includes(keyword) ||
+                          String(d.tindak_lanjut || "").toLowerCase().includes(keyword) ||
                           dynamicKetSearch.toLowerCase().includes(keyword);
       const matchStatus =
         (statusFilter === "ALL") ||
@@ -16763,7 +16810,11 @@
         !filterSelectedAlasanPending ||
         ((d.status_akhir === "PENDING" || d.status_pending === "Ya") &&
           getNormalizedAlasanPendingKeyUI(d.alasan_pending) === filterSelectedAlasanPending);
-      return matchTipe && matchRujuk && matchSearch && matchStatus && matchVerifPdf && matchKoding && matchAlasanPending;
+      const rowTlKey = String(d.tindak_lanjut || "").trim().toLowerCase();
+      const matchTindakLanjut =
+        (tindakLanjutFilter === "ALL") ||
+        (rowTlKey === tindakLanjutFilter);
+      return matchTipe && matchRujuk && matchSearch && matchStatus && matchVerifPdf && matchKoding && matchAlasanPending && matchTindakLanjut;
     });
 
     const pageLimit = getRowsPerPage();
