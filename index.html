@@ -4819,8 +4819,8 @@
               <select id="filterTindakLanjut" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
                 <option value="ALL">Semua Tindak Lanjut</option>
               </select>
-              <button type="button" id="btn-cleanup-observasi-ranap" class="btn-donezo-soft fw-bold mutasi-only-control d-none" style="background:#fffbeb; border-color:#fcd34d; color:#b45309; padding:0.32rem 0.85rem; font-size:0.74rem;" onclick="bersihkanObservasiNaikRanapOtomatis()" title="Bersihkan otomatis baris IGD/Rajal Lanjut Observasi yang terdeteksi sudah masuk Rawat Inap dengan selisih tanggal < 3 hari">
-                <i class="fa-solid fa-broom text-warning me-1"></i> Bersihkan Observasi Naik Ranap (<span id="count-cleanup-observasi-ranap">0</span>)
+              <button type="button" id="btn-cleanup-observasi-ranap" class="btn-donezo-soft fw-bold mutasi-only-control d-none" style="background:#fffbeb; border-color:#fcd34d; color:#b45309; padding:0.32rem 0.85rem; font-size:0.74rem;" onclick="bersihkanObservasiNaikRanapOtomatis()" title="Bersihkan otomatis baris IGD Observasi (< 3 hari) & Rawat Jalan (> 1 hari) yang terdeteksi masuk Rawat Inap">
+                <i class="fa-solid fa-broom text-warning me-1"></i> Bersihkan Observasi / Rajal Naik Ranap (<span id="count-cleanup-observasi-ranap">0</span>)
               </button>
             </div>
 
@@ -9012,6 +9012,7 @@
   let _hybridMergedReadyList = [];
   let _hybridKonsulBayiList = [];
   let _hybridDiffList = [];
+  let _hybridStaleRajalToDeleteList = [];
 
   function escapeHtml(val) {
     return String(val === null || val === undefined ? '' : val)
@@ -9113,6 +9114,7 @@
     _hybridMergedReadyList = [];
     _hybridKonsulBayiList = [];
     _hybridDiffList = [];
+    _hybridStaleRajalToDeleteList = [];
     const inH = document.getElementById('input_hybrid_histori');
     const inV = document.getElementById('input_hybrid_validasi');
     const inE = document.getElementById('input_hybrid_eklaim');
@@ -9745,10 +9747,17 @@
           sheetExplicitRanap ||
           /rawat[\s_]*inap|^ranap$|^ritl$|^ri$/i.test(cellJenis)
         );
-        const isSameDayNonKelasOrNoRoom = isNonKelasWithoutRoom || isExplicitNonKelas || isIgdContext || Boolean(extraMasukRanapNote && !hasRealBedNumber && !hasRealInpatientWard && !hasValidInpatientKelas) || (!hasMultiDayStay && !isExplicitRanapRow && !hasValidInpatientKelas && (
+        const isOutpatientPoliWithoutRoom = Boolean(
+          (sheetExplicitRajal || hasExplicitOutpatientPoli) &&
+          !sheetExplicitRanap &&
+          ptdVal !== '1' &&
+          !hasRealBedNumber &&
+          !hasRealInpatientWard
+        );
+        const isSameDayNonKelasOrNoRoom = isNonKelasWithoutRoom || isExplicitNonKelas || isIgdContext || isOutpatientPoliWithoutRoom || Boolean(extraMasukRanapNote && !hasRealBedNumber && !hasRealInpatientWard && !hasValidInpatientKelas) || (!hasMultiDayStay && !isExplicitRanapRow && !hasValidInpatientKelas && (
           hasRoomOrKelasColumns && !hasRealBedNumber && !hasRealInpatientWard
         ));
-        // Catatan: Tindak Lanjut = Rawat Inap / Dirawat / MASUK RANAP atau lewat tengah malam pada kunjungan IGD/Rajal (NON KELAS tanpa kamar/bangsal Ranap) TIDAK mengubah jenis layanan menjadi Rawat Inap
+        // Catatan: Tindak Lanjut = Rawat Inap / Dirawat / MASUK RANAP atau perawatan > 1 hari pada file/baris kunjungan IGD/Rajal (tanpa kamar/bangsal Ranap) TIDAK mengubah jenis layanan menjadi Rawat Inap, melainkan ditandai sebagai Masuk Ranap
         const isRanap = isNonKelasWithoutRoom
           ? false
           : (ptdVal === '1')
@@ -9771,6 +9780,10 @@
             tindakLanjut = ketVal;
           } else if (extraMasukRanapNote && !isTindakLanjutRanapUI(tindakLanjut)) {
             tindakLanjut = extraMasukRanapNote;
+          } else if (hasMultiDayStay && !isTindakLanjutRanapUI(tindakLanjut)) {
+            tindakLanjut = (tindakLanjut && tindakLanjut !== '-')
+              ? (tindakLanjut + ' (masuk_ranap > 1 hari)')
+              : 'masuk_ranap (> 1 hari)';
           }
         }
 
@@ -10082,6 +10095,13 @@
     return /observasi/i.test(s);
   }
 
+  function hasMultiDaySpanClientUI_(tglStartRaw, tglEndRaw) {
+    const msStart = parseDateMsClientUI(tglStartRaw);
+    const msEnd = parseDateMsClientUI(tglEndRaw);
+    if (isNaN(msStart) || isNaN(msEnd)) return false;
+    return Math.round((msEnd - msStart) / 86400000) >= 1;
+  }
+
   function getObservasiToRanapDiffDaysUI_(obsDatesRaw, ranapDatesRaw) {
     const obsMsList = (obsDatesRaw || []).map(parseDateMsClientUI).filter(function(ms) { return !isNaN(ms); });
     const ranapMsList = (ranapDatesRaw || []).map(parseDateMsClientUI).filter(function(ms) { return !isNaN(ms); });
@@ -10100,7 +10120,10 @@
     const addEntry_ = function(normRm, coreNama, datesArr, noSep) {
       const validDates = (datesArr || []).filter(function(d) { return !isNaN(parseDateMsClientUI(d)); });
       if (validDates.length === 0) return;
-      const entry = { normRm: normRm, coreNama: coreNama, dates: validDates, noSep: noSep || '-' };
+      const msList = validDates.map(parseDateMsClientUI).filter(function(ms) { return !isNaN(ms); });
+      const minMs = Math.min.apply(null, msList);
+      const maxMs = Math.max.apply(null, msList);
+      const entry = { normRm: normRm, coreNama: coreNama, dates: validDates, minMs: minMs, maxMs: maxMs, noSep: noSep || '-' };
       if (normRm) {
         if (!byRm[normRm]) byRm[normRm] = [];
         byRm[normRm].push(entry);
@@ -10143,34 +10166,56 @@
 
   function findMatchingRanapForObservasiWithin3DaysUI_(rec, ranapLookup) {
     if (!rec || rec.isRanap || !ranapLookup) return null;
-    if (!isObservasiTindakLanjutUI(rec.tindakLanjut)) return null;
+    const isObs = isObservasiTindakLanjutUI(rec.tindakLanjut);
+    const isMultiDayRajal = hasMultiDaySpanClientUI_(rec.tglReg, rec.tglPulang);
+    const isKonsulOrRujukInt = isKonsulInternalRowUI(rec.noSep, rec.namaPasien) || isRujukInternalTindakLanjutUI(rec.tindakLanjut);
+    if (!isObs && isKonsulOrRujukInt) return null;
+
     const normRm = rec.normRm || normalizeRmClientKey(rec.noRm);
     const coreNama = rec.coreNama || normalizeCoreNameClientKey(rec.namaPasien);
     const candidates = (normRm && ranapLookup.byRm[normRm])
       ? ranapLookup.byRm[normRm]
       : ((!normRm && coreNama && ranapLookup.byCoreNama[coreNama]) ? ranapLookup.byCoreNama[coreNama] : []);
+
+    if (isMultiDayRajal && (!candidates || candidates.length === 0)) {
+      return { ranapEntry: { noSep: rec.noSep || '-', dates: [rec.tglReg, rec.tglPulang] }, diffDays: 0, isMultiDayRajal: true };
+    }
     if (!candidates || candidates.length === 0) return null;
+
     const obsDates = [rec.tglReg, rec.tglPulang, rec.tglAcuan, rec.tglPrimary];
+    const oRegMs = parseDateMsClientUI(rec.tglReg || rec.tglPrimary || rec.tglAcuan);
     let bestMatch = null;
     let bestDiff = 9999;
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       const diff = getObservasiToRanapDiffDaysUI_(obsDates, c.dates);
-      if (diff < 3 && diff < bestDiff) {
-        bestDiff = diff;
-        bestMatch = c;
+      if (isObs) {
+        if (diff < 3 && diff < bestDiff) {
+          bestDiff = diff;
+          bestMatch = c;
+        }
+      } else if (isMultiDayRajal) {
+        if (diff < 3 && diff < bestDiff) {
+          bestDiff = diff;
+          bestMatch = c;
+        }
       }
     }
-    return bestMatch ? { ranapEntry: bestMatch, diffDays: bestDiff } : null;
+    if (isMultiDayRajal && !bestMatch) {
+      return { ranapEntry: { noSep: rec.noSep || '-', dates: [rec.tglReg, rec.tglPulang] }, diffDays: 0, isMultiDayRajal: true };
+    }
+    return bestMatch ? { ranapEntry: bestMatch, diffDays: bestDiff, isMultiDayRajal: isMultiDayRajal } : null;
   }
 
   function tagObservasiNaikRanapIfMatchedUI_(rec, ranapLookup) {
     if (!rec || rec.isRanap) return false;
-    if (!isObservasiTindakLanjutUI(rec.tindakLanjut)) return false;
+    const isObs = isObservasiTindakLanjutUI(rec.tindakLanjut);
+    const isMultiDayRajal = hasMultiDaySpanClientUI_(rec.tglReg, rec.tglPulang);
+    if (!isObs && !isMultiDayRajal) return false;
     const matched = findMatchingRanapForObservasiWithin3DaysUI_(rec, ranapLookup);
-    if (!matched) return false;
+    if (!matched && !isMultiDayRajal) return false;
     if (!isTindakLanjutRanapUI(rec.tindakLanjut)) {
-      rec.tindakLanjut = 'lanjut_observasi (masuk_ranap)';
+      rec.tindakLanjut = isObs ? 'lanjut_observasi (masuk_ranap)' : ((rec.tindakLanjut && rec.tindakLanjut !== '-' ? rec.tindakLanjut : 'rajal') + ' (masuk_ranap > 1 hari)');
     }
     rec._autoMovedObservasiToRanap = true;
     rec.includeInImport = false;
@@ -10660,6 +10705,7 @@
     _hybridMergedReadyList = [];
     _hybridKonsulBayiList = [];
     _hybridDiffList = [];
+    _hybridStaleRajalToDeleteList = [];
     let enrichedFromHistoriCount = 0;
     const unsepedValidasiKonsulCandidates = [];
     const hasValidasiSource = _hybridValidasiRecords.length > 0;
@@ -11358,9 +11404,102 @@
     }
     document.getElementById('stat_hybrid_diff').innerText = _hybridDiffList.length;
 
+    _hybridStaleRajalToDeleteList = collectStaleExistingRajalRowsForHybridImport_(
+      _hybridDiffList,
+      _hybridMergedReadyList,
+      hybridRanapLookup,
+      activeYmSet,
+      hasAnyActiveYm
+    );
+
     renderPreviewStandarHybrid();
     renderTabelSelisihHybrid();
     updateHybridFooterSummary();
+  }
+
+  function collectStaleExistingRajalRowsForHybridImport_(diffList, mergedReadyList, hybridRanapLookup, activeYmSet, hasAnyActiveYm) {
+    if (typeof allData === 'undefined' || !Array.isArray(allData) || allData.length === 0) return [];
+    const existingRajalBySep = {};
+    const existingRajalByRmDate = {};
+
+    allData.forEach(function(r) {
+      if (!r || r.is_pending_sheet || String(r.sheetTarget || '') !== 'Rawat_Jalan') return;
+      if (String(r.jenis_rawat || '').trim() === 'Rawat Inap') return;
+      const sep = String(r.no_sep || '').trim().toUpperCase();
+      if (sep && sep !== '-' && sep.indexOf('KONSUL_') !== 0) {
+        if (!existingRajalBySep[sep]) existingRajalBySep[sep] = [];
+        existingRajalBySep[sep].push(r);
+      }
+      const normRm = normalizeRmClientKey(r.no_rm);
+      const tgl = String(r.tgl_registrasi || r.tgl_acuan || '').trim().substring(0, 10);
+      if (normRm && tgl) {
+        const k = normRm + '::' + tgl;
+        if (!existingRajalByRmDate[k]) existingRajalByRmDate[k] = [];
+        existingRajalByRmDate[k].push(r);
+      }
+    });
+
+    const staleMap = {};
+    const addStaleRow_ = function(r, diffRef) {
+      if (!r) return;
+      const key = String(r.sheetTarget || 'Rawat_Jalan') + ':' + String(r.rowNumber || 0) + ':' + String(r.sbId || 0) + ':' + String(r.no_sep || '') + ':' + String(r.no_rm || '');
+      if (diffRef) diffRef._existsInDbRajal = true;
+      if (staleMap[key]) return;
+      staleMap[key] = {
+        rowNumber: Number(r.rowNumber || 0),
+        sbId: Number(r.sbId || 0),
+        sheetTarget: String(r.sheetTarget || 'Rawat_Jalan'),
+        noSep: String(r.no_sep || ''),
+        noRm: String(r.no_rm || ''),
+        namaPasien: String(r.nama_pasien || ''),
+        tglRegistrasi: String(r.tgl_registrasi || r.tgl_acuan || ''),
+        tindakLanjut: String(r.tindak_lanjut || ''),
+        _rawRowRef: r,
+        _diffRef: diffRef || null
+      };
+    };
+
+    // 1. Cek baris di Daftar Selisih (Masuk Ranap / > 1 hari) yang sudah terlanjur terinput di sheet Rawat_Jalan sebelumnya
+    (diffList || []).forEach(function(d) {
+      if (!d || d.isRanap) return;
+      const isRanapDiff = isTindakLanjutRanapUI(d.tindakLanjut) || Boolean(d._autoMovedObservasiToRanap) || hasMultiDaySpanClientUI_(d.tglReg, d.tglPulang);
+      if (!isRanapDiff) return;
+      d._existsInDbRajal = false;
+      const sep = String(d.noSep || '').trim().toUpperCase();
+      if (sep && sep !== '-' && existingRajalBySep[sep]) {
+        existingRajalBySep[sep].forEach(function(exRow) { addStaleRow_(exRow, d); });
+      }
+      const normRm = d.normRm || normalizeRmClientKey(d.noRm);
+      const tgl = String(d.tglReg || d.tglPrimary || d.tglAcuan || '').trim().substring(0, 10);
+      if (normRm && tgl) {
+        const k = normRm + '::' + tgl;
+        if (existingRajalByRmDate[k]) {
+          existingRajalByRmDate[k].forEach(function(exRow) { addStaleRow_(exRow, d); });
+        }
+      }
+    });
+
+    // 2. Cek apabila ada SEP di Klaim Utama Rawat Inap baru yang sebelumnya tercatat di Rawat_Jalan
+    (mergedReadyList || []).forEach(function(m) {
+      if (!m || !m.isRanap || !m.isValidSep) return;
+      const sep = String(m.noSep || '').trim().toUpperCase();
+      if (sep && existingRajalBySep[sep]) {
+        existingRajalBySep[sep].forEach(function(exRow) { addStaleRow_(exRow, null); });
+      }
+    });
+
+    // 3. Cek baris existing Rawat_Jalan pada bulan aktif yang terdeteksi sebagai Observasi Naik Ranap (< 3 hari) atau Rajal > 1 hari Masuk Ranap
+    allData.forEach(function(r) {
+      if (!r || r.is_pending_sheet || String(r.sheetTarget || '') !== 'Rawat_Jalan') return;
+      const dStr = String(r.tgl_acuan || r.tgl_registrasi || '').trim();
+      const ym = dStr.length >= 7 ? dStr.substring(0, 7) : '';
+      if (hasAnyActiveYm && (!ym || !activeYmSet[ym])) return;
+      if (findMatchingRanapForExistingObservasiRowUI(r, hybridRanapLookup)) {
+        addStaleRow_(r, null);
+      }
+    });
+
+    return Object.keys(staleMap).map(function(k) { return staleMap[k]; });
   }
 
   function getActiveHybridFinalRecords_() {
@@ -11620,6 +11759,9 @@
     }
     box.classList.remove('d-none');
     tbody.innerHTML = _hybridDiffList.map(function(d, idx) {
+      const dbStaleBadge = d._existsInDbRajal
+        ? ' <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:0.62rem;" title="Baris ini sudah terlanjur ada di sheet Rawat_Jalan dan akan otomatis dihapus saat Anda menyimpan hasil import"><i class="fa-solid fa-broom me-1"></i>Otomatis Hapus Baris Lama di Rajal</span>'
+        : '';
       return '<tr>' +
         '<td class="text-center"><input type="checkbox" class="form-check-input" ' + (d.includeInImport ? 'checked' : '') + ' onchange="onToggleSingleSelisihHybrid(' + idx + ', this.checked)"></td>' +
         '<td><span class="badge ' + (d.isRanap ? 'bg-primary' : 'bg-success') + '" style="font-size:0.65rem;">' + escapeHtml(d.jenisLayanan) + '</span></td>' +
@@ -11629,7 +11771,7 @@
         '<td class="mono-num">' + escapeHtml(d.noSep) + '</td>' +
         '<td>' + escapeHtml(d.namaRuangan !== '-' ? (d.namaRuangan + (d.nomorBed !== '-' ? ' (' + d.nomorBed + ')' : '')) : '-') + '</td>' +
         '<td>' + escapeHtml(d.dpjp) + '</td>' +
-        '<td>' + escapeHtml(d.tindakLanjut) + '</td>' +
+        '<td>' + escapeHtml(d.tindakLanjut) + dbStaleBadge + '</td>' +
       '</tr>';
     }).join('');
   }
@@ -11649,14 +11791,23 @@
     updateHybridFooterSummary();
   }
 
+  function getActiveStaleRajalToDeleteForHybridSave_() {
+    return (_hybridStaleRajalToDeleteList || []).filter(function(item) {
+      if (!item) return false;
+      if (item._diffRef && item._diffRef.includeInImport) return false;
+      return true;
+    });
+  }
+
   function updateHybridFooterSummary() {
     const includeKonsul = true;
     const selectedDiffCount = _hybridDiffList.filter(function(d) { return d.includeInImport; }).length;
+    const activeStaleDeleteCount = getActiveStaleRajalToDeleteForHybridSave_().length;
     const totalToSave = _hybridMergedReadyList.length + _hybridKonsulBayiList.length + selectedDiffCount;
     const btn = document.getElementById('btnProsesImportGabungan');
     const foot = document.getElementById('footer_hybrid_summary');
     const isValidasiOnlyAcuan = (_hybridEklaimRecords.length === 0 && _hybridValidasiRecords.length > 0);
-    if (btn) btn.disabled = totalToSave === 0;
+    if (btn) btn.disabled = (totalToSave === 0 && activeStaleDeleteCount === 0);
     if (foot) {
       const acuanLabel = isValidasiOnlyAcuan
         ? 'Pasien Validasi Casemix [Jumlah Klaim Sama Persis 100%]'
@@ -11664,7 +11815,8 @@
       foot.innerHTML = 'Siap disimpan ke Database: <b class="text-success">' + _hybridMergedReadyList.length + ' ' + acuanLabel + '</b>' +
         (_hybridKonsulBayiList.length > 0 ? (' + <b class="text-primary">' + _hybridKonsulBayiList.length + ' Konsul Internal (Ketarik ke Kartu Konsul · Tidak Dihitung Klaim)</b>') : '') +
         (selectedDiffCount > 0 ? ' + <span class="text-warning fw-bold">' + selectedDiffCount + ' Selisih Terpilih</span>' : '') +
-        ' · Selisih Disaring: <b>' + (_hybridDiffList.length - selectedDiffCount) + '</b>.';
+        ' · Selisih Disaring: <b>' + (_hybridDiffList.length - selectedDiffCount) + '</b>' +
+        (activeStaleDeleteCount > 0 ? (' · <span class="text-danger fw-bold"><i class="fa-solid fa-broom me-1"></i>' + activeStaleDeleteCount + ' Baris Lama Rajal/IGD (Naik Ranap) Otomatis Dihapus</span>') : '') + '.';
     }
   }
 
@@ -11715,8 +11867,20 @@
     const includeKonsul = true;
     const selectedDiffs = _hybridDiffList.filter(function(d) { return d.includeInImport; });
     const allFinalRecords = getActiveHybridFinalRecords_();
+    const activeStaleToDelete = getActiveStaleRajalToDeleteForHybridSave_().map(function(item) {
+      return {
+        rowNumber: item.rowNumber,
+        sbId: item.sbId,
+        sheetTarget: item.sheetTarget,
+        noSep: item.noSep,
+        noRm: item.noRm,
+        namaPasien: item.namaPasien,
+        tglRegistrasi: item.tglRegistrasi,
+        tindakLanjut: item.tindakLanjut
+      };
+    });
 
-    if (allFinalRecords.length === 0) {
+    if (allFinalRecords.length === 0 && activeStaleToDelete.length === 0) {
       showInfoDialog('Tidak ada baris data valid untuk disimpan.');
       return;
     }
@@ -11756,6 +11920,9 @@
     if (_hybridDiffList.length - selectedDiffs.length > 0) {
       extraSummary.push((_hybridDiffList.length - selectedDiffs.length) + ' baris selisih Histori disaring otomatis');
     }
+    if (activeStaleToDelete.length > 0) {
+      extraSummary.push(activeStaleToDelete.length + ' baris lama di Rawat_Jalan yang berubah status menjadi Masuk Ranap otomatis dihapus dari Spreadsheet & cache Supabase');
+    }
 
     if (typeof google === 'undefined' || !google.script || !google.script.run) {
       resetBtnState();
@@ -11765,6 +11932,7 @@
 
     const payloadHybrid = {
       parsedSheets: parsedSheetsToSave,
+      staleRajalToDelete: activeStaleToDelete,
       exactPopulationSync: false,
       isFromHybridReconciled: true,
       hasHistoriSource: (_hybridHistoriRecords.length > 0),
@@ -11777,7 +11945,8 @@
         konsulBayiIncluded: _hybridKonsulBayiList.length,
         konsulBayiExcluded: 0,
         unvalidatedSkipped: _hybridDiffList.length - selectedDiffs.length,
-        unvalidatedIncluded: selectedDiffs.length
+        unvalidatedIncluded: selectedDiffs.length,
+        staleRajalDeletedCount: activeStaleToDelete.length
       }
     };
 
@@ -11785,6 +11954,9 @@
       .withSuccessHandler(function(res) {
         resetBtnState();
         if (res && res.success) {
+          if (activeStaleToDelete.length > 0 && typeof window.sbDeleteClaimsFromSupabase === 'function') {
+            window.sbDeleteClaimsFromSupabase(activeStaleToDelete);
+          }
           if (modalImportGabungan) modalImportGabungan.hide();
           const suffixMsg = extraSummary.length > 0 ? ('\n\nRincian Rekonsiliasi:\n• ' + extraSummary.join('\n• ')) : '';
           showInfoDialog(res.message + suffixMsg, 'Rekonsiliasi & Import Gabungan Berhasil');
@@ -16666,29 +16838,54 @@
     if (!d) return null;
     const jRawat = String(d.jenis_rawat || '').trim();
     if (jRawat === 'Rawat Inap') return null;
-    if (!isObservasiTindakLanjutUI(d.tindak_lanjut)) return null;
+    const isKonsulRow = Boolean(d.is_konsul_internal) || isKonsulInternalRowUI(d.no_sep, d.nama_pasien) || isRujukInternalTindakLanjutUI(d.tindak_lanjut);
+    if (isKonsulRow) return null;
+
+    const isObs = isObservasiTindakLanjutUI(d.tindak_lanjut);
+    const isExplicitTlRanap = isTindakLanjutRanapUI(d.tindak_lanjut);
+    const isMultiDayRajal = hasMultiDaySpanClientUI_(d.tgl_registrasi, d.tgl_pulang);
+
     const lookup = optionalLookup || getExistingRanapLookupIndexUI_();
     const normRm = normalizeRmClientKey(d.no_rm);
     const coreNama = normalizeCoreNameClientKey(d.nama_pasien);
     const candidates = (normRm && lookup.byRm[normRm])
       ? lookup.byRm[normRm]
       : ((!normRm && coreNama && lookup.byCoreNama[coreNama]) ? lookup.byCoreNama[coreNama] : []);
-    if (!candidates || candidates.length === 0) return null;
 
-    const obsDates = [d.tgl_registrasi, d.tgl_pulang, d.tgl_acuan];
-    let bestMatch = null;
-    let bestDiff = 9999;
-    for (let i = 0; i < candidates.length; i++) {
-      const r = candidates[i];
-      if (!r || r === d) continue;
-      const ranapDates = [r.tgl_registrasi, r.tgl_pulang, r.tgl_acuan];
-      const diff = getObservasiToRanapDiffDaysUI_(obsDates, ranapDates);
-      if (diff < 3 && diff < bestDiff) {
-        bestDiff = diff;
-        bestMatch = r;
+    if (candidates && candidates.length > 0) {
+      const obsDates = [d.tgl_registrasi, d.tgl_pulang, d.tgl_acuan];
+      let bestMatch = null;
+      let bestDiff = 9999;
+      for (let i = 0; i < candidates.length; i++) {
+        const r = candidates[i];
+        if (!r || r === d) continue;
+        const ranapDates = [r.tgl_registrasi, r.tgl_pulang, r.tgl_acuan];
+        const diff = getObservasiToRanapDiffDaysUI_(obsDates, ranapDates);
+        if (isObs || isExplicitTlRanap || isMultiDayRajal) {
+          if (diff < 3 && diff < bestDiff) {
+            bestDiff = diff;
+            bestMatch = r;
+          }
+        }
+      }
+      if (bestMatch) {
+        return { ranapRow: bestMatch, diffDays: bestDiff };
       }
     }
-    return bestMatch ? { ranapRow: bestMatch, diffDays: bestDiff } : null;
+
+    // Jika baris Rawat Jalan / IGD memiliki tindak lanjut masuk_ranap atau durasi tanggal pulang > tanggal registrasi (> 1 hari)
+    if (isExplicitTlRanap || isMultiDayRajal) {
+      return {
+        ranapRow: {
+          no_sep: d.no_sep || '-',
+          tgl_registrasi: d.tgl_registrasi || d.tgl_acuan || '-',
+          tgl_pulang: d.tgl_pulang || d.tgl_acuan || '-'
+        },
+        diffDays: 0
+      };
+    }
+
+    return null;
   }
 
   function isObservasiNaikRanapRowUI(d, optionalLookup) {
@@ -16728,7 +16925,7 @@
     if (observasiNaikRanapCount > 0 || prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
       const specialOpt = document.createElement('option');
       specialOpt.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
-      specialOpt.textContent = '⚠️ Observasi Naik Ranap (< 3 Hari) (' + observasiNaikRanapCount + ')';
+      specialOpt.textContent = '⚠️ Observasi / Rajal Naik Ranap (' + observasiNaikRanapCount + ')';
       selTl.appendChild(specialOpt);
     }
     sortedTl.forEach(item => {
@@ -16777,7 +16974,7 @@
     });
 
     if (matchedPairs.length === 0) {
-      showInfoDialog('Tidak ditemukan baris IGD/Rajal dengan tindak lanjut Observasi yang memiliki pasangan klaim Rawat Inap (< 3 hari) pada periode ini.', 'Data Sudah Bersih');
+      showInfoDialog('Tidak ditemukan baris IGD Observasi (< 3 hari) maupun Rawat Jalan (> 1 hari / Masuk Ranap) pada periode ini.', 'Data Sudah Bersih');
       return;
     }
 
@@ -16791,10 +16988,11 @@
 
     const sampleLines = matchedPairs.slice(0, 5).map(function(p, idx) {
       const o = p.obsRow;
-      const r = p.ranapRow;
+      const r = p.ranapRow || {};
       const oTgl = o.tgl_registrasi || o.tgl_acuan || '-';
       const rTgl = r.tgl_pulang || r.tgl_registrasi || r.tgl_acuan || '-';
-      return (idx + 1) + '. ' + (o.nama_pasien || '-') + ' (RM: ' + (o.no_rm || '-') + ') — IGD ' + oTgl + ' → Ranap ' + rTgl + ' (SEP Ranap: ' + (r.no_sep || '-') + ')';
+      const jLabel = String(o.jenis_rawat || 'IGD/Rajal');
+      return (idx + 1) + '. ' + (o.nama_pasien || '-') + ' (RM: ' + (o.no_rm || '-') + ') — ' + jLabel + ' ' + oTgl + ' → Ranap ' + rTgl + ' (SEP: ' + (r.no_sep || o.no_sep || '-') + ')';
     }).join('\n');
     const moreTxt = matchedPairs.length > 5 ? ('\n...dan ' + (matchedPairs.length - 5) + ' baris lainnya.') : '';
 
@@ -16813,9 +17011,9 @@
     });
 
     showConfirmDialog(
-      'Ditemukan ' + itemsPayload.length + ' baris kunjungan IGD/Rajal (lanjut_observasi) yang pasiennya tercatat masuk Rawat Inap dengan selisih tanggal < 3 hari:\n\n' +
+      'Ditemukan ' + itemsPayload.length + ' baris kunjungan IGD Observasi (< 3 hari) & Rawat Jalan (> 1 hari / Masuk Ranap) yang pasiennya tercatat masuk Rawat Inap:\n\n' +
       sampleLines + moreTxt +
-      '\n\nBersihkan (hapus permanen) ' + itemsPayload.length + ' baris IGD/Observasi duplikat ini dari Spreadsheet & cache Supabase agar tidak dihitung ganda dengan klaim Rawat Inap-nya?',
+      '\n\nBersihkan (hapus permanen) ' + itemsPayload.length + ' baris IGD/Rajal duplikat ini dari Spreadsheet & cache Supabase agar tidak dihitung ganda dengan klaim Rawat Inap-nya?',
       function() {
         google.script.run
           .withSuccessHandler(function(res) {
@@ -16831,7 +17029,7 @@
               selectedBulkRowKeys = {};
               updateDashboard();
               showInfoDialog(
-                'Berhasil membersihkan permanen ' + (res.deletedCount || itemsPayload.length) + ' baris IGD/Rajal lanjut_observasi yang naik Rawat Inap (< 3 hari) dari database Spreadsheet & cache Supabase.',
+                'Berhasil membersihkan permanen ' + (res.deletedCount || itemsPayload.length) + ' baris IGD/Rajal yang naik Rawat Inap dari database Spreadsheet & cache Supabase.',
                 'Pembersihan Otomatis Berhasil'
               );
               loadData();
@@ -16840,7 +17038,7 @@
             }
           })
           .withFailureHandler(function(err) {
-            showInfoDialog('Gagal membersihkan baris Observasi Naik Ranap: ' + (err && err.message ? err.message : err), 'Kesalahan');
+            showInfoDialog('Gagal membersihkan baris Naik Ranap: ' + (err && err.message ? err.message : err), 'Kesalahan');
           })
           .deleteMultipleClaimData(itemsPayload, currentUser ? currentUser.role : '', true);
       }
