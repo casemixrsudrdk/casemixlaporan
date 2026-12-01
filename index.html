@@ -10168,7 +10168,7 @@
     if (!rec || rec.isRanap || !ranapLookup) return null;
     const isObs = isObservasiTindakLanjutUI(rec.tindakLanjut);
     const isMultiDayRajal = hasMultiDaySpanClientUI_(rec.tglReg, rec.tglPulang);
-    const isKonsulOrRujukInt = isKonsulInternalRowUI(rec.noSep, rec.namaPasien) || isRujukInternalTindakLanjutUI(rec.tindakLanjut);
+    const isKonsulOrRujukInt = isKonsulRow(rec.noSep, rec.namaPasien, rec.jenisLayanan) || isRujukInternalTindakLanjutUI(rec.tindakLanjut);
     if (!isObs && isKonsulOrRujukInt) return null;
 
     const normRm = rec.normRm || normalizeRmClientKey(rec.noRm);
@@ -15250,6 +15250,10 @@
     return s.startsWith('RB_');
   }
 
+  function isKonsulInternalRowUI(noSep, namaPasien, jenisRawat) {
+    return isKonsulRow(noSep, namaPasien, jenisRawat);
+  }
+
   function onChangeKategoriBarisModal() {
     const katEl = document.getElementById('kategori_baris_modal');
     if (!katEl) return;
@@ -16838,8 +16842,8 @@
     if (!d) return null;
     const jRawat = String(d.jenis_rawat || '').trim();
     if (jRawat === 'Rawat Inap') return null;
-    const isKonsulRow = Boolean(d.is_konsul_internal) || isKonsulInternalRowUI(d.no_sep, d.nama_pasien) || isRujukInternalTindakLanjutUI(d.tindak_lanjut);
-    if (isKonsulRow) return null;
+    const isKonsulFlag = Boolean(d.is_konsul_internal) || isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat) || isRujukInternalTindakLanjutUI(d.tindak_lanjut);
+    if (isKonsulFlag) return null;
 
     const isObs = isObservasiTindakLanjutUI(d.tindak_lanjut);
     const isExplicitTlRanap = isTindakLanjutRanapUI(d.tindak_lanjut);
@@ -16893,64 +16897,68 @@
   }
 
   function syncTindakLanjutFilterControlsUI() {
-    const selTl = document.getElementById('filterTindakLanjut');
-    if (!selTl) return;
-    const prevVal = selTl.value || 'ALL';
-    const tlMap = {};
-    const existingRanapLookup = getExistingRanapLookupIndexUI_();
-    let observasiNaikRanapCount = 0;
-    const sourceArr = (filteredByPeriod && filteredByPeriod.length > 0) ? filteredByPeriod : allData;
-    sourceArr.forEach(d => {
-      if (isObservasiNaikRanapRowUI(d, existingRanapLookup)) {
-        observasiNaikRanapCount++;
-      }
-      const rawTl = String(d.tindak_lanjut || '').trim();
-      if (!rawTl || rawTl === '-') return;
-      const key = rawTl.toLowerCase();
-      if (!tlMap[key]) tlMap[key] = { key: key, label: rawTl, count: 0 };
-      tlMap[key].count += 1;
-    });
-    if (prevVal !== 'ALL' && prevVal !== OBSERVASI_NAIK_RANAP_FILTER_KEY && !tlMap[prevVal]) {
-      allData.forEach(d => {
+    try {
+      const selTl = document.getElementById('filterTindakLanjut');
+      if (!selTl) return;
+      const prevVal = selTl.value || 'ALL';
+      const tlMap = {};
+      const existingRanapLookup = getExistingRanapLookupIndexUI_();
+      let observasiNaikRanapCount = 0;
+      const sourceArr = (filteredByPeriod && filteredByPeriod.length > 0) ? filteredByPeriod : allData;
+      sourceArr.forEach(d => {
+        if (isObservasiNaikRanapRowUI(d, existingRanapLookup)) {
+          observasiNaikRanapCount++;
+        }
         const rawTl = String(d.tindak_lanjut || '').trim();
         if (!rawTl || rawTl === '-') return;
         const key = rawTl.toLowerCase();
-        if (key === prevVal && !tlMap[key]) {
-          tlMap[key] = { key: key, label: rawTl, count: 0 };
-        }
+        if (!tlMap[key]) tlMap[key] = { key: key, label: rawTl, count: 0 };
+        tlMap[key].count += 1;
       });
-    }
-    const sortedTl = Object.values(tlMap).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-    selTl.innerHTML = '<option value="ALL">Semua Tindak Lanjut</option>';
-    if (observasiNaikRanapCount > 0 || prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
-      const specialOpt = document.createElement('option');
-      specialOpt.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
-      specialOpt.textContent = '⚠️ Observasi / Rajal Naik Ranap (' + observasiNaikRanapCount + ')';
-      selTl.appendChild(specialOpt);
-    }
-    sortedTl.forEach(item => {
-      const opt = document.createElement('option');
-      opt.value = item.key;
-      opt.textContent = 'Tindak Lanjut: ' + item.label + ' (' + item.count + ')';
-      selTl.appendChild(opt);
-    });
-    if (prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
-      selTl.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
-    } else if (prevVal !== 'ALL' && tlMap[prevVal]) {
-      selTl.value = prevVal;
-    } else {
-      selTl.value = 'ALL';
-    }
-
-    const btnCleanupObs = document.getElementById('btn-cleanup-observasi-ranap');
-    const cntCleanupObs = document.getElementById('count-cleanup-observasi-ranap');
-    if (cntCleanupObs) cntCleanupObs.innerText = observasiNaikRanapCount;
-    if (btnCleanupObs) {
-      if (observasiNaikRanapCount > 0 && !isViewerUser_()) {
-        btnCleanupObs.classList.remove('d-none');
-      } else {
-        btnCleanupObs.classList.add('d-none');
+      if (prevVal !== 'ALL' && prevVal !== OBSERVASI_NAIK_RANAP_FILTER_KEY && !tlMap[prevVal]) {
+        allData.forEach(d => {
+          const rawTl = String(d.tindak_lanjut || '').trim();
+          if (!rawTl || rawTl === '-') return;
+          const key = rawTl.toLowerCase();
+          if (key === prevVal && !tlMap[key]) {
+            tlMap[key] = { key: key, label: rawTl, count: 0 };
+          }
+        });
       }
+      const sortedTl = Object.values(tlMap).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      selTl.innerHTML = '<option value="ALL">Semua Tindak Lanjut</option>';
+      if (observasiNaikRanapCount > 0 || prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
+        const specialOpt = document.createElement('option');
+        specialOpt.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
+        specialOpt.textContent = '⚠️ Observasi / Rajal Naik Ranap (' + observasiNaikRanapCount + ')';
+        selTl.appendChild(specialOpt);
+      }
+      sortedTl.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.key;
+        opt.textContent = 'Tindak Lanjut: ' + item.label + ' (' + item.count + ')';
+        selTl.appendChild(opt);
+      });
+      if (prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
+        selTl.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
+      } else if (prevVal !== 'ALL' && tlMap[prevVal]) {
+        selTl.value = prevVal;
+      } else {
+        selTl.value = 'ALL';
+      }
+
+      const btnCleanupObs = document.getElementById('btn-cleanup-observasi-ranap');
+      const cntCleanupObs = document.getElementById('count-cleanup-observasi-ranap');
+      if (cntCleanupObs) cntCleanupObs.innerText = observasiNaikRanapCount;
+      if (btnCleanupObs) {
+        if (observasiNaikRanapCount > 0 && !isViewerUser_()) {
+          btnCleanupObs.classList.remove('d-none');
+        } else {
+          btnCleanupObs.classList.add('d-none');
+        }
+      }
+    } catch (eSyncTl) {
+      console.warn('syncTindakLanjutFilterControlsUI warning:', eSyncTl);
     }
   }
 
