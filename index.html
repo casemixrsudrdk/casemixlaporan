@@ -2790,7 +2790,7 @@
     }
 
     function parseSbUserRolesList_(rawRoleInput) {
-      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Viewer (Read-Only)'];
+      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Viewer (Read-Only)'];
       const parts = Array.isArray(rawRoleInput)
         ? rawRoleInput
         : String(rawRoleInput || '').split(/[,;/|+]+/);
@@ -2801,6 +2801,7 @@
         if (s === 'super admin' || s === 'superadmin' || s === 'admin') seen['Super Admin'] = true;
         else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
         else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
+        else if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) seen['Akses Kronis'] = true;
         else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
       });
       const out = canonical.filter(function(r) { return Boolean(seen[r]); });
@@ -3626,14 +3627,14 @@
 
         <div class="sidebar-section-label">Menu Halaman</div>
         <nav class="sidebar-nav">
-          <button type="button" id="nav-side-all" class="sidebar-link active" title="Dashboard Analitik" onclick="switchMainPage('DASHBOARD', 'ALL'); closeMobileSidebar();">
+          <button type="button" id="nav-side-all" class="sidebar-link active kronis-scoped-hidden" title="Dashboard Analitik" onclick="switchMainPage('DASHBOARD', 'ALL'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-compass"></i>
               <span>Dashboard Analitik</span>
             </span>
           </button>
 
-          <button type="button" id="nav-side-monitoring" class="sidebar-link" title="Tabel Monitoring" onclick="switchMainPage('MONITORING', 'ALL'); closeMobileSidebar();">
+          <button type="button" id="nav-side-monitoring" class="sidebar-link kronis-scoped-hidden" title="Tabel Monitoring" onclick="switchMainPage('MONITORING', 'ALL'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-table-list"></i>
               <span>Tabel Monitoring</span>
@@ -3641,14 +3642,14 @@
             <span class="sidebar-count-pill" style="background:var(--donezo-tint); color:var(--donezo-green);" id="side-count-monitoring">0</span>
           </button>
 
-          <button type="button" id="nav-side-utama" class="sidebar-link" title="Berkas SEP Utama" onclick="switchMainPage('MONITORING', 'SEP_UTAMA'); closeMobileSidebar();">
+          <button type="button" id="nav-side-utama" class="sidebar-link kronis-scoped-hidden" title="Berkas SEP Utama" onclick="switchMainPage('MONITORING', 'SEP_UTAMA'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-file-shield"></i>
               <span>Berkas SEP Utama</span>
             </span>
           </button>
 
-          <button type="button" id="nav-side-konsul" class="sidebar-link" title="Konsul Internal" onclick="switchMainPage('KONSUL', 'KONSUL'); closeMobileSidebar();">
+          <button type="button" id="nav-side-konsul" class="sidebar-link kronis-scoped-hidden" title="Konsul Internal" onclick="switchMainPage('KONSUL', 'KONSUL'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-user-doctor"></i>
               <span>Konsul Internal</span>
@@ -3656,7 +3657,7 @@
             <span class="sidebar-count-pill" id="side-count-konsul">0</span>
           </button>
 
-          <button type="button" id="nav-side-pending" class="sidebar-link" title="Kasus Pending" onclick="switchMainPage('MONITORING', 'PENDING'); closeMobileSidebar();">
+          <button type="button" id="nav-side-pending" class="sidebar-link kronis-scoped-hidden" title="Kasus Pending" onclick="switchMainPage('MONITORING', 'PENDING'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-hourglass-half"></i>
               <span>Kasus Pending</span>
@@ -3664,7 +3665,15 @@
             <span class="sidebar-count-pill" style="background:#fef3c7; color:#d97706;" id="side-count-pending">0</span>
           </button>
 
-          <button type="button" id="nav-side-timeline" class="sidebar-link" title="Timeline Kerja & Kalender Deadline Casemix" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA'); closeMobileSidebar();">
+          <button type="button" id="nav-side-kronis" class="sidebar-link" title="Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis)" onclick="switchMainPage('KRONIS', 'OBAT_KRONIS'); closeMobileSidebar();">
+            <span class="sidebar-link-left">
+              <i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i>
+              <span>Berkas Obat Kronis</span>
+            </span>
+            <span class="sidebar-count-pill" style="background:#ccfbf1; color:#0f766e;" id="side-count-kronis">0</span>
+          </button>
+
+          <button type="button" id="nav-side-timeline" class="sidebar-link kronis-scoped-hidden" title="Timeline Kerja & Kalender Deadline Casemix" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-regular fa-calendar-check"></i>
               <span>Timeline Kerja</span>
@@ -3672,14 +3681,14 @@
             <span class="sidebar-count-pill" style="background:#dcfce7; color:#15803d;" id="side-count-timeline">0</span>
           </button>
 
-          <button type="button" class="sidebar-link mutasi-only-control" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
+          <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-code-merge text-success"></i>
               <span>Import Gabungan SIMRS</span>
             </span>
           </button>
 
-          <button type="button" class="sidebar-link mutasi-only-control" title="Master ICD e-Klaim" onclick="closeMobileSidebar(); bukaModalMasterIcd();">
+          <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Master ICD e-Klaim" onclick="closeMobileSidebar(); bukaModalMasterIcd();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-book-medical"></i>
               <span>Master ICD e-Klaim</span>
@@ -3689,7 +3698,7 @@
 
         <div class="sidebar-section-label mt-3">General</div>
         <nav class="sidebar-nav">
-          <button type="button" class="sidebar-link" title="Generator & Export PDF Laporan JKN (Bulanan / Triwulan / Tahunan)" onclick="closeMobileSidebar(); bukaModalLaporanPdfJkn();">
+          <button type="button" class="sidebar-link kronis-scoped-hidden" title="Generator & Export PDF Laporan JKN (Bulanan / Triwulan / Tahunan)" onclick="closeMobileSidebar(); bukaModalLaporanPdfJkn();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-file-pdf text-danger"></i>
               <span>Laporan PDF JKN</span>
@@ -3748,7 +3757,7 @@
           </button>
           <div class="donezo-search-box">
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
-            <input type="text" id="topSearchInput" placeholder="Cari SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
+            <input type="text" id="topSearchInput" placeholder="Cari SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
             <span class="donezo-kbd-badge">⌘K</span>
           </div>
         </div>
@@ -3994,17 +4003,17 @@
             <h2 class="fw-bolder text-dark mb-0" data-gsap-title="immediate" style="font-size: 1.55rem; letter-spacing: -0.03em;" id="monitoring-page-main-title">Tabel Monitoring Berkas Klaim BPJS</h2>
           </div>
 
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button" class="btn-donezo-outline" onclick="switchMainPage('DASHBOARD', 'ALL')">
+          <div class="d-flex align-items-center gap-2 flex-wrap" id="header-monitoring-actions-group">
+            <button type="button" class="btn-donezo-outline kronis-scoped-hidden" onclick="switchMainPage('DASHBOARD', 'ALL')">
               <i class="fa-solid fa-arrow-left"></i> Kembali ke Dashboard
             </button>
-            <button type="button" class="btn-donezo-outline fw-bold" onclick="bukaModalLaporanPdfJkn()" title="Export PDF Laporan JKN (Bulanan / Triwulan / Tahunan)">
+            <button type="button" class="btn-donezo-outline fw-bold kronis-scoped-hidden" onclick="bukaModalLaporanPdfJkn()" title="Export PDF Laporan JKN (Bulanan / Triwulan / Tahunan)">
               <i class="fa-solid fa-file-pdf text-danger"></i> Laporan PDF JKN
             </button>
-            <button type="button" class="btn-donezo-outline fw-bold mutasi-only-control" onclick="bukaModalImportGabungan()" title="Import Gabungan Histori Kunjungan + Validasi Casemix + File E-Klaim TXT">
+            <button type="button" class="btn-donezo-outline fw-bold mutasi-only-control kronis-scoped-hidden" onclick="bukaModalImportGabungan()" title="Import Gabungan Histori Kunjungan + Validasi Casemix + File E-Klaim TXT">
               <i class="fa-solid fa-code-merge text-success"></i> Import Gabungan
             </button>
-            <button type="button" class="btn-donezo-primary mutasi-only-control" onclick="openModalInput()">
+            <button type="button" class="btn-donezo-primary mutasi-only-control kronis-scoped-hidden" onclick="openModalInput()">
               <i class="fa-solid fa-plus"></i> Input Pasien / SEP
             </button>
           </div>
@@ -4178,7 +4187,7 @@
         </div>
 
         <!-- BARIS KONTROL FILTER, PROGRESS KESIAPAN KLAIM & MODE TAMPILAN -->
-        <div class="surface-card p-3 mb-4">
+        <div id="card-main-period-filter-bar" class="surface-card p-3 mb-4 kronis-scoped-hidden">
           <div class="row g-2 align-items-end pb-3 border-bottom">
             <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6">
               <label class="form-label-xs"><i class="fa-regular fa-calendar-days me-1 text-success"></i>Tanggal</label>
@@ -4347,6 +4356,11 @@
                   <i class="fa-regular fa-calendar-check"></i>
                   <span class="tab-label-txt">Timeline Kerja</span>
                   <span class="tab-count-txt" id="tab-count-timeline">(0)</span>
+                </button>
+                <button type="button" id="tab-view-kronis" class="view-tab-btn" title="Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis)" onclick="switchMainPage('KRONIS', 'OBAT_KRONIS')">
+                  <i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i>
+                  <span class="tab-label-txt">Berkas Kronis</span>
+                  <span class="tab-count-txt" id="tab-count-kronis">(0)</span>
                 </button>
               </div>
             </div>
@@ -4587,6 +4601,219 @@
 
                 <!-- Kontainer Kartu Agenda & Hitung Mundur -->
                 <div id="tl-agenda-list-container" style="max-height:560px; overflow-y:auto; padding-right:2px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL KHUSUS AKSES KRONIS: KELENGKAPAN BERKAS OBAT KRONIS (SHEET: Obat_Kronis) -->
+        <div id="panel-berkas-kronis" class="mb-4 d-none">
+          <!-- 4 Kartu Ringkasan KPI Kelengkapan Berkas Obat Kronis -->
+          <div class="row g-2.5 mb-3">
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('ALL')" title="Klik untuk menampilkan seluruh pasien Obat Kronis">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-muted" style="font-size:0.68rem;">Total Pasien Kronis</span>
+                  <span class="kpi-icon-sq" style="background:#ccfbf1; color:#0f766e; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-file-prescription"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num text-dark mt-1" id="kr-stat-total">0</div>
+                <div class="small text-muted" style="font-size:0.72rem;">Sheet <code>Obat_Kronis</code> · Fokus Kelengkapan Berkas</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang sudah LENGKAP">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Berkas Lengkap (Siap Klaim)</span>
+                  <span class="kpi-icon-sq" style="background:#dcfce7; color:#15803d; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-circle-check"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num text-success mt-1" id="kr-stat-lengkap">0</div>
+                <div class="small text-success fw-semibold" style="font-size:0.72rem;" id="kr-stat-lengkap-pct">0% berkas kronis lengkap</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('BELUM LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang BELUM LENGKAP">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-danger" style="font-size:0.68rem;">Belum Lengkap</span>
+                  <span class="kpi-icon-sq" style="background:#fee2e2; color:#dc2626; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num text-danger mt-1" id="kr-stat-belum">0</div>
+                <div class="small text-danger" style="font-size:0.72rem;">Perlu dilengkapi / upload PDF</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('SUDAH_PDF')" title="Klik untuk memfilter berkas Obat Kronis yang sudah memiliki file PDF di Google Drive">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#0284c7;">Sudah Upload PDF Drive</span>
+                  <span class="kpi-icon-sq" style="background:#e0f2fe; color:#0284c7; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-brands fa-google-drive"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num mt-1" style="color:#0284c7;" id="kr-stat-pdf">0</div>
+                <div class="small text-muted" style="font-size:0.72rem;" id="kr-stat-tanpa-pdf">Belum Upload PDF: 0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kartu Utama Filter & Tabel Kelengkapan Berkas Obat Kronis -->
+          <div class="surface-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+              <div>
+                <div class="d-flex align-items-center gap-2">
+                  <h6 class="fw-bold mb-0 text-dark" style="font-size:1.02rem;">
+                    <i class="fa-solid fa-file-prescription me-2" style="color:#0d9488;"></i>
+                    Daftar Kelengkapan Berkas Obat Kronis
+                  </h6>
+                  <span class="small text-muted mono-num" id="kr-table-count-label">(0 data)</span>
+                </div>
+                <small class="text-muted d-block mt-1">
+                  Halaman khusus <b>Akses Kronis</b> — Hanya mengelola kelengkapan dokumen &amp; file PDF berkas obat kronis di Sheet <code>Obat_Kronis</code> (tanpa koding ICD maupun tarif).
+                </small>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn-donezo-primary py-1.5 px-3 kronis-mutasi-control" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)">
+                  <i class="fa-solid fa-plus"></i> Tambah Pasien Kronis
+                </button>
+                <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 kronis-mutasi-control" style="font-size:0.76rem; background:#f0fdfa; border-color:#99f6e4; color:#0f766e; cursor:pointer;" title="Import daftar pasien Obat Kronis dari file Excel / CSV ke Sheet Obat_Kronis">
+                  <i class="fa-solid fa-file-import"></i> Import Excel Kronis
+                  <input type="file" id="excel_kronis_upload" accept=".xlsx, .xls, .csv" class="d-none" onchange="uploadExcelObatKronis(event)">
+                </label>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" onclick="unduhTemplateExcelKronis()" title="Unduh template standar Excel untuk import daftar pasien Obat Kronis">
+                  <i class="fa-solid fa-download text-secondary"></i> Template
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasKronis()" title="Export tabel Kelengkapan Berkas Obat Kronis sesuai filter ke Excel (.xlsx)">
+                  <i class="fa-solid fa-file-excel text-success"></i> Export Excel
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" id="btnRefreshKronisSheet" onclick="loadObatKronisFromServer(true)" title="Tarik ulang data terbaru dari Sheet Obat_Kronis di Google Spreadsheet">
+                  <i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Baris Filter Periode & Status Kelengkapan Berkas Kronis -->
+            <div class="row g-2 align-items-end pb-3 mb-3 border-bottom">
+              <div class="col-xl-2 col-md-3 col-6">
+                <label class="form-label-xs">Tahun Pelayanan</label>
+                <select id="kr-filter-tahun" class="form-select form-select-sm fw-semibold mono-num" onchange="onChangeFilterPeriodeKronis()">
+                  <option value="ALL">Semua Tahun</option>
+                </select>
+              </div>
+              <div class="col-xl-2 col-md-3 col-6">
+                <label class="form-label-xs">Bulan Pelayanan</label>
+                <select id="kr-filter-bulan" class="form-select form-select-sm fw-semibold" onchange="onChangeFilterPeriodeKronis()">
+                  <option value="ALL">Semua Bulan</option>
+                  <option value="01">Januari</option>
+                  <option value="02">Februari</option>
+                  <option value="03">Maret</option>
+                  <option value="04">April</option>
+                  <option value="05">Mei</option>
+                  <option value="06">Juni</option>
+                  <option value="07">Juli</option>
+                  <option value="08">Agustus</option>
+                  <option value="09">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="col-xl-2 col-md-3 col-6">
+                <label class="form-label-xs">Tanggal</label>
+                <select id="kr-filter-hari" class="form-select form-select-sm fw-semibold mono-num" onchange="renderObatKronisPageUI(true)">
+                  <option value="ALL">Semua Tgl</option>
+                  <option value="01">Tgl 01</option>
+                  <option value="02">Tgl 02</option>
+                  <option value="03">Tgl 03</option>
+                  <option value="04">Tgl 04</option>
+                  <option value="05">Tgl 05</option>
+                  <option value="06">Tgl 06</option>
+                  <option value="07">Tgl 07</option>
+                  <option value="08">Tgl 08</option>
+                  <option value="09">Tgl 09</option>
+                  <option value="10">Tgl 10</option>
+                  <option value="11">Tgl 11</option>
+                  <option value="12">Tgl 12</option>
+                  <option value="13">Tgl 13</option>
+                  <option value="14">Tgl 14</option>
+                  <option value="15">Tgl 15</option>
+                  <option value="16">Tgl 16</option>
+                  <option value="17">Tgl 17</option>
+                  <option value="18">Tgl 18</option>
+                  <option value="19">Tgl 19</option>
+                  <option value="20">Tgl 20</option>
+                  <option value="21">Tgl 21</option>
+                  <option value="22">Tgl 22</option>
+                  <option value="23">Tgl 23</option>
+                  <option value="24">Tgl 24</option>
+                  <option value="25">Tgl 25</option>
+                  <option value="26">Tgl 26</option>
+                  <option value="27">Tgl 27</option>
+                  <option value="28">Tgl 28</option>
+                  <option value="29">Tgl 29</option>
+                  <option value="30">Tgl 30</option>
+                  <option value="31">Tgl 31</option>
+                </select>
+              </div>
+              <div class="col-xl-3 col-md-3 col-6">
+                <label class="form-label-xs">Status Kelengkapan Berkas</label>
+                <select id="kr-filter-status" class="form-select form-select-sm fw-semibold" onchange="renderObatKronisPageUI(true)">
+                  <option value="ALL">Semua Status Kelengkapan</option>
+                  <option value="LENGKAP">LENGKAP (Siap Klaim)</option>
+                  <option value="BELUM LENGKAP">BELUM LENGKAP</option>
+                  <option value="SUDAH_PDF">Sudah Upload File PDF</option>
+                  <option value="TANPA_PDF">Belum Upload File PDF</option>
+                </select>
+              </div>
+              <div class="col-xl-3 col-md-12">
+                <label class="form-label-xs">Cari SEP / RM / Nama / Poli / Ket</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                  <input type="text" id="kr-search-input" class="form-control form-control-sm" placeholder="Ketik No. SEP, RM, Nama Pasien..." oninput="renderObatKronisPageUI(true)">
+                  <button type="button" class="btn btn-outline-secondary" onclick="resetFilterBerkasKronis()" title="Reset Filter Kronis">Reset</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabel Kelengkapan Berkas Obat Kronis -->
+            <div class="table-responsive">
+              <table class="table table-exec align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width:46px;">No</th>
+                    <th style="min-width:165px;">No. SEP</th>
+                    <th style="min-width:190px;">Pasien &amp; No. RM</th>
+                    <th style="min-width:175px;">Poli / Klinik &amp; DPJP</th>
+                    <th class="text-center" style="width:115px;">Tgl Pelayanan</th>
+                    <th class="text-center" style="width:155px;">Berkas PDF Kronis</th>
+                    <th class="text-center" style="width:160px;">Status Kelengkapan</th>
+                    <th style="min-width:220px;">Keterangan / Kekurangan Berkas</th>
+                    <th class="text-center" style="width:140px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-berkas-kronis">
+                  <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">Memuat data kelengkapan berkas Obat Kronis...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Paginasi Tabel Kronis -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 mt-2 border-top">
+              <div class="small text-muted mono-num" id="kr-page-info">Menampilkan 0 - 0 dari 0 berkas kronis</div>
+              <div class="d-flex align-items-center gap-1.5">
+                <button type="button" class="btn-donezo-soft py-1 px-2.5" id="kr-btn-prev" onclick="gantiHalamanKronis(-1)">
+                  <i class="fa-solid fa-chevron-left"></i> Sebelumnya
+                </button>
+                <span class="small fw-bold mono-num px-2" id="kr-page-num-badge">Hal 1 / 1</span>
+                <button type="button" class="btn-donezo-soft py-1 px-2.5" id="kr-btn-next" onclick="gantiHalamanKronis(1)">
+                  Berikutnya <i class="fa-solid fa-chevron-right"></i>
+                </button>
               </div>
             </div>
           </div>
@@ -5497,6 +5724,10 @@
                   <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
                     <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Coder" onchange="syncManageRoleHiddenInput_()">
                     <span class="text-primary fw-bold">Coder</span>
+                  </label>
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Akses Kronis" onchange="syncManageRoleHiddenInput_()">
+                    <span style="color:#0f766e;" class="fw-bold">Akses Kronis</span>
                   </label>
                   <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
                     <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Viewer (Read-Only)" checked onchange="syncManageRoleHiddenInput_()">
@@ -7169,6 +7400,121 @@
   </div>
 </div>
 
+<!-- MODAL KHUSUS AKSES KRONIS: KELENGKAPAN BERKAS & UPLOAD PDF OBAT KRONIS -->
+<div class="modal fade" id="modalBerkasKronis" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background:linear-gradient(135deg, #134e4a 0%, #0f766e 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <span class="kpi-icon-sq me-1" style="background:rgba(255,255,255,0.16); color:#99f6e4; border-radius:50%;">
+            <i class="fa-solid fa-file-prescription"></i>
+          </span>
+          <div>
+            <h5 class="modal-title mb-0 text-white" style="font-size:1rem;" id="modalBerkasKronisTitle">Kelengkapan Berkas Obat Kronis</h5>
+            <div style="font-size:0.72rem; color:#ccfbf1;">Sheet <code>Obat_Kronis</code> · Upload PDF &amp; Verifikasi Status Kelengkapan Berkas</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="formBerkasKronis" onsubmit="simpanBerkasKronisModal(event)">
+        <div class="modal-body">
+          <input type="hidden" id="kr_row_number" value="">
+          <input type="hidden" id="kr_existing_link" value="">
+
+          <!-- BAGIAN 1: IDENTITAS RINGKAS PASIEN KRONIS -->
+          <div class="modal-bento-card p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+              <div class="fw-bold text-dark" style="font-size:0.86rem;">
+                <i class="fa-solid fa-id-card-clip me-1.5" style="color:#0f766e;"></i>Identitas Kunjungan Pasien Kronis
+              </div>
+              <span class="small text-muted">Tanpa Koding ICD &amp; Tanpa Tarif</span>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-5">
+                <label class="form-label fw-bold">Nomor SEP *</label>
+                <input type="text" id="kr_no_sep" class="form-control form-control-sm mono-num fw-bold" placeholder="Contoh: 0125R001..." required oninput="updateKronisDrivePathPreview()">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">No. Rekam Medis (RM)</label>
+                <input type="text" id="kr_no_rm" class="form-control form-control-sm mono-num" placeholder="No. RM">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Tanggal Pelayanan *</label>
+                <input type="date" id="kr_tgl_pelayanan" class="form-control form-control-sm mono-num" required onchange="updateKronisDrivePathPreview()">
+              </div>
+              <div class="col-md-5">
+                <label class="form-label fw-bold">Nama Pasien *</label>
+                <input type="text" id="kr_nama_pasien" class="form-control form-control-sm" placeholder="Nama Lengkap Pasien" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">Poli / Klinik</label>
+                <input type="text" id="kr_poli_klinik" class="form-control form-control-sm" placeholder="mis: Poli Penyakit Dalam">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Nama DPJP</label>
+                <input type="text" id="kr_nama_dpjp" class="form-control form-control-sm" placeholder="Nama Dokter DPJP">
+              </div>
+            </div>
+          </div>
+
+          <!-- BAGIAN 2: KELENGKAPAN BERKAS & UPLOAD FILE PDF KRONIS -->
+          <div class="modal-bento-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+              <div class="fw-bold text-dark" style="font-size:0.86rem;">
+                <i class="fa-solid fa-cloud-arrow-up me-1.5 text-success"></i>Kelengkapan Berkas &amp; Dokumen PDF Obat Kronis
+              </div>
+              <span class="small fw-bold" style="color:#0f766e;">Akses Kronis</span>
+            </div>
+
+            <div class="row g-2.5">
+              <div class="col-md-12">
+                <div id="kr_drive_path_preview" class="p-2 rounded-3 border bg-light small mono-num text-secondary">
+                  Folder Drive: <b>Obat_Kronis / Tahun / YYYY-MM / Tanggal / No_SEP.pdf</b>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Upload / Ganti File PDF Berkas Kronis</label>
+                <input type="file" id="kr_file_upload" class="form-control form-control-sm" accept=".pdf,image/*" onchange="updateKronisDrivePathPreview()">
+                <div class="form-text small" id="kr_current_file_info">Pilih file PDF scan berkas obat kronis (Resep, SEP, Protokol, Lab).</div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
+                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="toggleKronisKetBoxModal()">
+                  <option value="BELUM LENGKAP">BELUM LENGKAP</option>
+                  <option value="LENGKAP">LENGKAP (Siap Klaim)</option>
+                </select>
+                <div class="form-text small">Ubah ke <b>LENGKAP</b> apabila seluruh dokumen berkas obat kronis sudah terpenuhi.</div>
+              </div>
+
+              <div class="col-md-12" id="kr_box_keterangan">
+                <label class="form-label fw-bold text-danger">Keterangan / Kekurangan Berkas Kronis</label>
+                <input type="text" id="kr_keterangan_berkas" class="form-control form-control-sm" placeholder="Ketik atau klik rincian kekurangan berkas di bawah...">
+                <div class="d-flex flex-wrap gap-1.5 mt-2">
+                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Pilih Cepat:</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Resep Obat Kronis Belum Ada')">+ Resep Kronis</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('SEP Belum Discan / TTD')">+ SEP</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Protokol Terapi Kronis Belum Ada')">+ Protokol Terapi</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Hasil Lab / Penunjang Belum Ada')">+ Hasil Lab/Penunjang</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Surat Kontrol / Rujukan Belum Ada')">+ Surat Kontrol</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Billing Farmasi Kronis Belum Final')">+ Billing Farmasi</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer d-flex justify-content-between align-items-center">
+          <button type="button" class="btn-donezo-outline" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" id="btnSimpanBerkasKronis" class="btn-donezo-primary" style="background:#0f766e; border-color:#0f766e;">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan Berkas
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script>
   const CASEMIX_THREE_LOGO_DATA_URI = 'data:image/png;base64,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';
@@ -7876,7 +8222,7 @@
   document.addEventListener('DOMContentLoaded', initAppClient);
   window.onload = initAppClient;
 
-  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Viewer (Read-Only)'];
+  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Viewer (Read-Only)'];
 
   function parseUserRolesListUI_(rawInput) {
     const parts = Array.isArray(rawInput)
@@ -7889,6 +8235,7 @@
       if (s === 'super admin' || s === 'superadmin' || s === 'admin') seen['Super Admin'] = true;
       else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
       else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
+      else if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) seen['Akses Kronis'] = true;
       else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
     });
     const out = CANONICAL_ROLES_UI_.filter(function(r) { return Boolean(seen[r]); });
@@ -7906,6 +8253,18 @@
     return r.indexOf('viewer') !== -1 || r.indexOf('monitor') !== -1 || r.indexOf('read') !== -1;
   }
 
+  function isAksesKronisUser_() {
+    if (!currentUser || !currentUser.role) return false;
+    const r = String(currentUser.role).trim().toLowerCase();
+    return r === 'akses kronis' || r === 'kronis' || r.indexOf('kronis') !== -1;
+  }
+
+  function canMutateKronisUI_() {
+    if (!currentUser || !currentUser.role) return false;
+    const r = String(currentUser.role).trim().toLowerCase();
+    return r === 'super admin' || r === 'admin berkas' || r === 'akses kronis' || r.indexOf('berkas') !== -1 || r.indexOf('kronis') !== -1;
+  }
+
   function isSuperAdminUser_() {
     if (!currentUser || !currentUser.role) return false;
     return String(currentUser.role).trim().toLowerCase() === 'super admin';
@@ -7919,15 +8278,33 @@
 
   function applyGlobalRolePermissionsUI() {
     const isViewer = isViewerUser_();
+    const isKronisOnly = isAksesKronisUser_();
     const canPdfReview = canAccessPdfReview_();
+    const canMutateKronis = canMutateKronisUI_();
+
     document.querySelectorAll('.mutasi-only-control').forEach(function(el) {
-      if (isViewer) el.classList.add('d-none');
+      if (isViewer || isKronisOnly) el.classList.add('d-none');
       else el.classList.remove('d-none');
     });
     document.querySelectorAll('.berkas-super-only-control').forEach(function(el) {
-      if (canPdfReview) el.classList.remove('d-none');
+      if (canPdfReview && !isKronisOnly) el.classList.remove('d-none');
       else el.classList.add('d-none');
     });
+    document.querySelectorAll('.kronis-scoped-hidden').forEach(function(el) {
+      if (isKronisOnly) el.classList.add('d-none');
+      else el.classList.remove('d-none');
+    });
+    document.querySelectorAll('.kronis-mutasi-control').forEach(function(el) {
+      if (canMutateKronis) el.classList.remove('d-none');
+      else el.classList.add('d-none');
+    });
+
+    const promoDriveCard = document.querySelector('.sidebar-promo-card');
+    if (promoDriveCard) {
+      if (isKronisOnly) promoDriveCard.classList.add('d-none');
+      else promoDriveCard.classList.remove('d-none');
+    }
+
     const navRoleEl = document.getElementById('nav-role');
     if (navRoleEl && currentUser) {
       navRoleEl.innerText = isViewer ? 'Viewer (Read-Only)' : (currentUser.role || 'Role');
@@ -7940,6 +8317,12 @@
         btnSwitchRole.title = 'Rangkap Role (' + rolesList.join(' + ') + ') — Klik untuk ganti Role aktif';
       } else {
         btnSwitchRole.classList.add('d-none');
+      }
+    }
+
+    if (isKronisOnly && typeof activeMainPage !== 'undefined' && activeMainPage !== 'KRONIS') {
+      if (typeof switchMainPage === 'function') {
+        switchMainPage('KRONIS', 'OBAT_KRONIS');
       }
     }
   }
@@ -7970,6 +8353,15 @@
         badgeColor: '#3730a3',
         borderColor: '#818cf8',
         desc: 'Fokus koding klinis & INA-CBGs: Input/Edit Diagnosa ICD-10, Prosedur ICD-9-CM, Tarif Klaim, Konsul Internal, dan Revisi Kasus Pending.'
+      };
+    }
+    if (roleName === 'Akses Kronis') {
+      return {
+        icon: 'fa-file-prescription',
+        badgeBg: '#ccfbf1',
+        badgeColor: '#0f766e',
+        borderColor: '#2dd4bf',
+        desc: 'Khusus Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis): Upload & Lihat PDF Berkas Kronis, Ubah Status Lengkap / Belum Lengkap & Keterangan Berkas.'
       };
     }
     return {
@@ -8057,7 +8449,13 @@
 
     applyGlobalRolePermissionsUI();
     aturHakAksesForm(false);
-    renderTable();
+    if (isAksesKronisUser_()) {
+      switchMainPage('KRONIS', 'OBAT_KRONIS');
+    } else if (activeMainPage === 'KRONIS') {
+      switchMainPage('DASHBOARD', 'ALL');
+    } else {
+      renderTable();
+    }
   }
 
   function bukaModalMasterIcd() {
@@ -8520,7 +8918,9 @@
               ? 'background:#d1fae5; color:#047857; border:1px solid #6ee7b7;'
               : (rName === 'Coder'
                   ? 'background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc;'
-                  : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;'));
+                  : (rName === 'Akses Kronis'
+                      ? 'background:#ccfbf1; color:#0f766e; border:1px solid #5eead4;'
+                      : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;')));
         return '<span class="badge me-1 mb-0.5 fw-bold" style="font-size:0.68rem; ' + bg + '">' + escapeHtmlUI(rName) + '</span>';
       }).join('');
       const deleteBtn = isSelf
@@ -12895,7 +13295,14 @@
     aturHakAksesForm(false);
     toggleRanapFields();
     toggleKetTidakLengkap();
-    loadData(false, null, null, false, true);
+    if (typeof loadObatKronisFromServer === 'function') {
+      loadObatKronisFromServer(false);
+    }
+    if (isAksesKronisUser_()) {
+      switchMainPage('KRONIS', 'OBAT_KRONIS');
+    } else {
+      loadData(false, null, null, false, true);
+    }
     requestAnimationFrame(function() {
       initGsapDashboardAnimations(true);
     });
@@ -15880,12 +16287,19 @@
   }
 
   function switchMainPage(pageTarget, mode) {
+    if (isAksesKronisUser_() && pageTarget !== 'KRONIS') {
+      pageTarget = 'KRONIS';
+      mode = 'OBAT_KRONIS';
+    }
     activeMainPage = pageTarget || 'DASHBOARD';
     activeDashboardView = mode || 'ALL';
     const selTipe = document.getElementById('filterTipeBaris');
     const selStatus = document.getElementById('filterStatus');
 
-    if (activeDashboardView === 'TIMELINE_KERJA' || activeMainPage === 'TIMELINE') {
+    if (activeDashboardView === 'OBAT_KRONIS' || activeMainPage === 'KRONIS') {
+      activeMainPage = 'KRONIS';
+      activeDashboardView = 'OBAT_KRONIS';
+    } else if (activeDashboardView === 'TIMELINE_KERJA' || activeMainPage === 'TIMELINE') {
       activeMainPage = 'TIMELINE';
       activeDashboardView = 'TIMELINE_KERJA';
     } else if (activeDashboardView === 'KONSUL' || activeMainPage === 'KONSUL') {
@@ -15906,7 +16320,9 @@
 
     syncViewTabsUI();
     currentPage = 1;
-    if (activeMainPage === 'TIMELINE') {
+    if (activeMainPage === 'KRONIS') {
+      if (typeof renderObatKronisPageUI === 'function') renderObatKronisPageUI(false);
+    } else if (activeMainPage === 'TIMELINE') {
       if (typeof renderTimelineKerjaUI === 'function') renderTimelineKerjaUI();
     } else {
       updateDashboard();
@@ -15915,7 +16331,9 @@
   }
 
   function switchDashboardView(mode) {
-    if (mode === 'TIMELINE_KERJA') {
+    if (mode === 'OBAT_KRONIS' || mode === 'KRONIS') {
+      switchMainPage('KRONIS', 'OBAT_KRONIS');
+    } else if (mode === 'TIMELINE_KERJA') {
       switchMainPage('TIMELINE', 'TIMELINE_KERJA');
     } else if (mode === 'KONSUL') {
       switchMainPage('KONSUL', 'KONSUL');
@@ -15933,6 +16351,7 @@
     const tabKonsul = document.getElementById('tab-view-konsul');
     const tabPending = document.getElementById('tab-view-pending');
     const tabTimeline = document.getElementById('tab-view-timeline');
+    const tabKronis = document.getElementById('tab-view-kronis');
 
     const navSideAll = document.getElementById('nav-side-all');
     const navSideMonitoring = document.getElementById('nav-side-monitoring');
@@ -15940,30 +16359,59 @@
     const navSideKonsul = document.getElementById('nav-side-konsul');
     const navSidePending = document.getElementById('nav-side-pending');
     const navSideTimeline = document.getElementById('nav-side-timeline');
+    const navSideKronis = document.getElementById('nav-side-kronis');
 
     const headerDashboard = document.getElementById('header-page-dashboard');
     const headerMonitoring = document.getElementById('header-page-monitoring');
     const sectionKpiCards = document.getElementById('section-kpi-cards');
     const panelKonsul = document.getElementById('panel-khusus-konsul');
     const panelTimeline = document.getElementById('panel-timeline-kerja');
+    const panelKronis = document.getElementById('panel-berkas-kronis');
     const panelAnalisa = document.getElementById('panel-analisa-utama');
     const sectionMonitoringTable = document.getElementById('section-monitoring-table');
+    const cardMainPeriodFilter = document.getElementById('card-main-period-filter-bar');
 
     const judulTabel = document.getElementById('judul-tabel-monitoring');
     const subjudulTabel = document.getElementById('subjudul-tabel-monitoring');
     const monMainTitle = document.getElementById('monitoring-page-main-title');
     const monSubBadge = document.getElementById('monitoring-page-subtitle-badge');
 
-    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline].forEach(el => {
+    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis].forEach(el => {
       if (el) el.className = 'view-tab-btn';
     });
-    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline].forEach(el => {
-      if (el) el.className = 'sidebar-link';
+    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis].forEach(el => {
+      if (el) {
+        const keepHidden = isAksesKronisUser_() && el !== navSideKronis;
+        el.className = 'sidebar-link' + (keepHidden ? ' kronis-scoped-hidden d-none' : (el !== navSideKronis ? ' kronis-scoped-hidden' : ''));
+      }
     });
 
-    if (activeMainPage === 'DASHBOARD') {
+    if (cardMainPeriodFilter) {
+      if (activeMainPage === 'KRONIS' || isAksesKronisUser_()) {
+        cardMainPeriodFilter.classList.add('d-none');
+      } else {
+        cardMainPeriodFilter.classList.remove('d-none');
+      }
+    }
+
+    if (activeMainPage === 'KRONIS') {
+      if (tabKronis) tabKronis.className = 'view-tab-btn active';
+      if (navSideKronis) navSideKronis.className = 'sidebar-link active';
+
+      if (headerDashboard) headerDashboard.classList.add('d-none');
+      if (headerMonitoring) headerMonitoring.classList.remove('d-none');
+      if (sectionKpiCards) sectionKpiCards.classList.add('d-none');
+      if (panelAnalisa) panelAnalisa.classList.add('d-none');
+      if (panelKonsul) panelKonsul.classList.add('d-none');
+      if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.remove('d-none');
+      if (sectionMonitoringTable) sectionMonitoringTable.classList.add('d-none');
+
+      if (monMainTitle) monMainTitle.innerText = 'Monitoring Kelengkapan Berkas Obat Kronis';
+      if (monSubBadge) monSubBadge.innerText = 'Sheet Obat_Kronis · Fokus Upload PDF & Verifikasi Kelengkapan Berkas';
+    } else if (activeMainPage === 'DASHBOARD') {
       if (tabDashboard) tabDashboard.className = 'view-tab-btn active';
-      if (navSideAll) navSideAll.className = 'sidebar-link active';
+      if (navSideAll) navSideAll.classList.add('active');
 
       if (headerDashboard) headerDashboard.classList.remove('d-none');
       if (headerMonitoring) headerMonitoring.classList.add('d-none');
@@ -15971,10 +16419,11 @@
       if (panelAnalisa) panelAnalisa.classList.remove('d-none');
       if (panelKonsul) panelKonsul.classList.add('d-none');
       if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
       if (sectionMonitoringTable) sectionMonitoringTable.classList.add('d-none');
     } else if (activeMainPage === 'TIMELINE') {
       if (tabTimeline) tabTimeline.className = 'view-tab-btn active';
-      if (navSideTimeline) navSideTimeline.className = 'sidebar-link active';
+      if (navSideTimeline) navSideTimeline.classList.add('active');
 
       if (headerDashboard) headerDashboard.classList.add('d-none');
       if (headerMonitoring) headerMonitoring.classList.remove('d-none');
@@ -15982,13 +16431,14 @@
       if (panelAnalisa) panelAnalisa.classList.add('d-none');
       if (panelKonsul) panelKonsul.classList.add('d-none');
       if (panelTimeline) panelTimeline.classList.remove('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
       if (sectionMonitoringTable) sectionMonitoringTable.classList.add('d-none');
 
       if (monMainTitle) monMainTitle.innerText = 'Timeline Kerja & Kalender Deadline Unit Casemix';
       if (monSubBadge) monSubBadge.innerText = 'Jadwal Harian, PIC, Hitung Mundur Real-Time & Catatan Tindak Lanjut';
     } else if (activeMainPage === 'KONSUL') {
       if (tabKonsul) tabKonsul.className = 'view-tab-btn active-konsul';
-      if (navSideKonsul) navSideKonsul.className = 'sidebar-link active';
+      if (navSideKonsul) navSideKonsul.classList.add('active');
 
       if (headerDashboard) headerDashboard.classList.add('d-none');
       if (headerMonitoring) headerMonitoring.classList.remove('d-none');
@@ -15996,6 +16446,7 @@
       if (panelAnalisa) panelAnalisa.classList.add('d-none');
       if (panelKonsul) panelKonsul.classList.remove('d-none');
       if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
       if (sectionMonitoringTable) sectionMonitoringTable.classList.remove('d-none');
 
       if (monMainTitle) monMainTitle.innerText = 'Halaman Monitoring Berkas Konsul Internal (2 DPJP)';
@@ -16010,19 +16461,19 @@
       if (panelAnalisa) panelAnalisa.classList.add('d-none');
       if (panelKonsul) panelKonsul.classList.add('d-none');
       if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
       if (sectionMonitoringTable) sectionMonitoringTable.classList.remove('d-none');
 
       if (activeDashboardView === 'SEP_UTAMA') {
         if (tabUtama) tabUtama.className = 'view-tab-btn active';
-        if (navSideUtama) navSideUtama.className = 'sidebar-link active';
+        if (navSideUtama) navSideUtama.classList.add('active');
         if (monMainTitle) monMainTitle.innerText = 'Tabel Monitoring Berkas SEP Utama';
         if (monSubBadge) monSubBadge.innerText = 'Khusus Acuan Klaim BPJS (Tanpa Baris Konsul)';
         if (judulTabel) judulTabel.innerText = 'Monitoring Berkas SEP Utama — Acuan Klaim BPJS';
         if (subjudulTabel) subjudulTabel.innerText = 'Menampilkan khusus baris SEP Utama (tanpa baris tambahan Konsul Internal)';
       } else if (activeDashboardView === 'PENDING') {
         if (tabPending) tabPending.className = 'view-tab-btn active';
-        if (navSidePending) navSideUtama.className = 'sidebar-link';
-        if (navSidePending) navSidePending.className = 'sidebar-link active';
+        if (navSidePending) navSidePending.classList.add('active');
         if (monMainTitle) monMainTitle.innerText = 'Tabel Monitoring Kasus Pending BPJS';
         if (monSubBadge) monSubBadge.innerText = 'Fokus Revisi Koding & Kelengkapan Dokumen Pending';
         if (judulTabel) judulTabel.innerText = 'Monitoring Khusus Kasus Pending BPJS';
@@ -16030,7 +16481,7 @@
       } else {
         const curTipeBaris = document.getElementById('filterTipeBaris') ? document.getElementById('filterTipeBaris').value : 'ALL';
         if (tabAll) tabAll.className = 'view-tab-btn active';
-        if (navSideMonitoring) navSideMonitoring.className = 'sidebar-link active';
+        if (navSideMonitoring) navSideMonitoring.classList.add('active');
         if (curTipeBaris === 'REGULER_ONLY') {
           if (monMainTitle) monMainTitle.innerText = 'Tabel Monitoring Sheet Reguler (Rawat_Inap & Rawat_Jalan)';
           if (monSubBadge) monSubBadge.innerText = 'Khusus Klaim Reguler SEP Utama (Tanpa Pending, Konsul & Bayi Sehat)';
@@ -16054,11 +16505,13 @@
     const visibleTargets =
       activeMainPage === 'DASHBOARD'
         ? [sectionKpiCards, panelAnalisa]
-        : activeMainPage === 'TIMELINE'
-          ? [panelTimeline]
-          : activeMainPage === 'KONSUL'
-            ? [panelKonsul, sectionMonitoringTable]
-            : [sectionMonitoringTable];
+        : activeMainPage === 'KRONIS'
+          ? [panelKronis]
+          : activeMainPage === 'TIMELINE'
+            ? [panelTimeline]
+            : activeMainPage === 'KONSUL'
+              ? [panelKonsul, sectionMonitoringTable]
+              : [sectionMonitoringTable];
     visibleTargets.forEach(el => {
       if (el) {
         el.classList.remove('page-section-enter');
@@ -23816,6 +24269,778 @@
       }
     }, 1000);
   }, 350);
+
+  // ============================================================================
+  // MODUL CLIENT AKSES KRONIS — KELENGKAPAN BERKAS OBAT KRONIS (Sheet: Obat_Kronis)
+  // ============================================================================
+  let _obatKronisList = [];
+  let _filteredObatKronisList = [];
+  let _kronisCurrentPage = 1;
+  const KRONIS_PAGE_SIZE = 50;
+  let _isKronisLoading = false;
+  let modalBerkasKronisInstance = null;
+
+  function loadKronisCacheLocal_() {
+    try {
+      const raw = safeLocalGet('casemix_obat_kronis_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          _obatKronisList = parsed;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveKronisCacheLocal_() {
+    try {
+      safeLocalSet('casemix_obat_kronis_v1', JSON.stringify(_obatKronisList || []));
+    } catch (e) {}
+  }
+
+  function updateKronisNavCountersUI_() {
+    const count = Array.isArray(_obatKronisList) ? _obatKronisList.length : 0;
+    const sideEl = document.getElementById('side-count-kronis');
+    if (sideEl) sideEl.innerText = count;
+    const tabEl = document.getElementById('tab-count-kronis');
+    if (tabEl) tabEl.innerText = '(' + count + ')';
+  }
+
+  function syncKronisYearDropdownUI_() {
+    const selYear = document.getElementById('kr-filter-tahun');
+    if (!selYear) return;
+    const curVal = selYear.value || 'ALL';
+    const yearsMap = {};
+    const curYear = String(new Date().getFullYear());
+    yearsMap[curYear] = true;
+    (_obatKronisList || []).forEach(function(item) {
+      const tgl = String(item.tgl_pelayanan || '').trim();
+      if (/^\d{4}/.test(tgl)) {
+        yearsMap[tgl.slice(0, 4)] = true;
+      }
+    });
+    const sortedYears = Object.keys(yearsMap).sort(function(a, b) { return b.localeCompare(a); });
+    selYear.innerHTML = '<option value="ALL">Semua Tahun</option>' +
+      sortedYears.map(function(y) {
+        return '<option value="' + y + '">Tahun ' + y + '</option>';
+      }).join('');
+    if (curVal !== 'ALL' && yearsMap[curVal]) {
+      selYear.value = curVal;
+    } else {
+      selYear.value = 'ALL';
+    }
+  }
+
+  function loadObatKronisFromServer(showFeedback) {
+    loadKronisCacheLocal_();
+    syncKronisYearDropdownUI_();
+    updateKronisNavCountersUI_();
+    if (activeMainPage === 'KRONIS') {
+      renderObatKronisPageUI(false);
+    }
+
+    if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+      return;
+    }
+    if (_isKronisLoading) return;
+    _isKronisLoading = true;
+
+    const btnRef = document.getElementById('btnRefreshKronisSheet');
+    if (btnRef) {
+      btnRef.disabled = true;
+      btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-success"></i> Memuat...';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        _isKronisLoading = false;
+        if (btnRef) {
+          btnRef.disabled = false;
+          btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
+        }
+        if (res && res.success && Array.isArray(res.items)) {
+          _obatKronisList = res.items;
+          saveKronisCacheLocal_();
+          syncKronisYearDropdownUI_();
+          updateKronisNavCountersUI_();
+          renderObatKronisPageUI(false);
+          if (showFeedback && typeof showToast === 'function') {
+            showToast('Data Sheet Obat_Kronis berhasil disegarkan (' + _obatKronisList.length + ' berkas).', 'success');
+          }
+        } else if (showFeedback) {
+          showInfoDialog((res && res.message) || 'Gagal memuat data Obat Kronis.', 'Informasi');
+        }
+      })
+      .withFailureHandler(function(err) {
+        _isKronisLoading = false;
+        if (btnRef) {
+          btnRef.disabled = false;
+          btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
+        }
+        if (showFeedback) {
+          showInfoDialog('Gagal memuat Sheet Obat_Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
+        }
+      })
+      .getObatKronisData();
+  }
+
+  function onChangeFilterPeriodeKronis() {
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+  }
+
+  function quickFilterStatusKronis(statusVal) {
+    const selSt = document.getElementById('kr-filter-status');
+    if (selSt) {
+      selSt.value = statusVal || 'ALL';
+    }
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+  }
+
+  function resetFilterBerkasKronis() {
+    if (document.getElementById('kr-filter-tahun')) document.getElementById('kr-filter-tahun').value = 'ALL';
+    if (document.getElementById('kr-filter-bulan')) document.getElementById('kr-filter-bulan').value = 'ALL';
+    if (document.getElementById('kr-filter-hari')) document.getElementById('kr-filter-hari').value = 'ALL';
+    if (document.getElementById('kr-filter-status')) document.getElementById('kr-filter-status').value = 'ALL';
+    if (document.getElementById('kr-search-input')) document.getElementById('kr-search-input').value = '';
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+  }
+
+  function renderObatKronisPageUI(resetPage) {
+    if (resetPage) _kronisCurrentPage = 1;
+    updateKronisNavCountersUI_();
+
+    const fTahun = (document.getElementById('kr-filter-tahun') && document.getElementById('kr-filter-tahun').value) || 'ALL';
+    const fBulan = (document.getElementById('kr-filter-bulan') && document.getElementById('kr-filter-bulan').value) || 'ALL';
+    const fHari = (document.getElementById('kr-filter-hari') && document.getElementById('kr-filter-hari').value) || 'ALL';
+    const fStatus = (document.getElementById('kr-filter-status') && document.getElementById('kr-filter-status').value) || 'ALL';
+    const qRaw = (document.getElementById('kr-search-input') && document.getElementById('kr-search-input').value) || '';
+    const q = qRaw.trim().toLowerCase();
+
+    const periodMatched = (_obatKronisList || []).filter(function(item) {
+      if (!item) return false;
+      const tgl = String(item.tgl_pelayanan || '').trim();
+      if (fTahun !== 'ALL' && tgl.slice(0, 4) !== fTahun) return false;
+      if (fBulan !== 'ALL' && tgl.slice(5, 7) !== fBulan) return false;
+      if (fHari !== 'ALL' && tgl.slice(8, 10) !== fHari) return false;
+      return true;
+    });
+
+    let totalPeriod = periodMatched.length;
+    let countLengkap = 0;
+    let countBelum = 0;
+    let countPdf = 0;
+
+    periodMatched.forEach(function(item) {
+      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
+      if (isLengkap) countLengkap++;
+      else countBelum++;
+      if (hasPdf) countPdf++;
+    });
+
+    const elTotal = document.getElementById('kr-stat-total');
+    const elLengkap = document.getElementById('kr-stat-lengkap');
+    const elLengkapPct = document.getElementById('kr-stat-lengkap-pct');
+    const elBelum = document.getElementById('kr-stat-belum');
+    const elPdf = document.getElementById('kr-stat-pdf');
+    const elTanpaPdf = document.getElementById('kr-stat-tanpa-pdf');
+
+    if (elTotal) elTotal.innerText = totalPeriod.toLocaleString('id-ID');
+    if (elLengkap) elLengkap.innerText = countLengkap.toLocaleString('id-ID');
+    if (elLengkapPct) {
+      const pct = totalPeriod > 0 ? Math.round((countLengkap / totalPeriod) * 100) : 0;
+      elLengkapPct.innerText = pct + '% berkas kronis lengkap';
+    }
+    if (elBelum) elBelum.innerText = countBelum.toLocaleString('id-ID');
+    if (elPdf) elPdf.innerText = countPdf.toLocaleString('id-ID');
+    if (elTanpaPdf) elTanpaPdf.innerText = 'Belum Upload PDF: ' + Math.max(0, totalPeriod - countPdf).toLocaleString('id-ID');
+
+    _filteredObatKronisList = periodMatched.filter(function(item) {
+      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
+      if (fStatus === 'LENGKAP' && !isLengkap) return false;
+      if (fStatus === 'BELUM LENGKAP' && isLengkap) return false;
+      if (fStatus === 'SUDAH_PDF' && !hasPdf) return false;
+      if (fStatus === 'TANPA_PDF' && hasPdf) return false;
+
+      if (q) {
+        const hay = [
+          item.no_sep,
+          item.nama_pasien,
+          item.no_rm,
+          item.poli_klinik,
+          item.nama_dpjp,
+          item.tgl_pelayanan,
+          item.status_kelengkapan,
+          item.keterangan_berkas
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    const lblCount = document.getElementById('kr-table-count-label');
+    if (lblCount) lblCount.innerText = '(' + _filteredObatKronisList.length.toLocaleString('id-ID') + ' berkas)';
+
+    renderObatKronisTableRows_();
+  }
+
+  function renderObatKronisTableRows_() {
+    const tbody = document.getElementById('tbody-berkas-kronis');
+    if (!tbody) return;
+
+    const total = _filteredObatKronisList.length;
+    const totalPages = Math.max(1, Math.ceil(total / KRONIS_PAGE_SIZE));
+    if (_kronisCurrentPage > totalPages) _kronisCurrentPage = totalPages;
+    if (_kronisCurrentPage < 1) _kronisCurrentPage = 1;
+
+    const startIdx = (_kronisCurrentPage - 1) * KRONIS_PAGE_SIZE;
+    const endIdx = Math.min(startIdx + KRONIS_PAGE_SIZE, total);
+    const slice = _filteredObatKronisList.slice(startIdx, endIdx);
+
+    const pageInfoEl = document.getElementById('kr-page-info');
+    if (pageInfoEl) {
+      pageInfoEl.innerText = total > 0
+        ? ('Menampilkan ' + (startIdx + 1) + ' - ' + endIdx + ' dari ' + total + ' berkas kronis')
+        : 'Menampilkan 0 berkas kronis';
+    }
+    const pageBadgeEl = document.getElementById('kr-page-num-badge');
+    if (pageBadgeEl) pageBadgeEl.innerText = 'Hal ' + _kronisCurrentPage + ' / ' + totalPages;
+
+    const btnPrev = document.getElementById('kr-btn-prev');
+    const btnNext = document.getElementById('kr-btn-next');
+    if (btnPrev) btnPrev.disabled = (_kronisCurrentPage <= 1);
+    if (btnNext) btnNext.disabled = (_kronisCurrentPage >= totalPages);
+
+    if (total === 0) {
+      const canMutate = canMutateKronisUI_();
+      tbody.innerHTML =
+        '<tr><td colspan="9" class="text-center py-5">' +
+          '<div class="text-muted mb-2"><i class="fa-solid fa-file-prescription fs-3" style="color:#0d9488;"></i></div>' +
+          '<div class="fw-bold text-dark">Belum Ada Data Kelengkapan Berkas Obat Kronis pada Filter Ini</div>' +
+          '<div class="small text-muted mt-1">Gunakan tombol <b>Tambah Pasien Kronis</b> atau <b>Import Excel Kronis</b> untuk memasukkan daftar pasien Obat Kronis ke Sheet <code>Obat_Kronis</code>.</div>' +
+          (canMutate
+            ? '<button type="button" class="btn-donezo-primary py-1.5 px-3 mt-3" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)"><i class="fa-solid fa-plus"></i> Tambah Pasien Kronis Pertama</button>'
+            : '') +
+        '</td></tr>';
+      return;
+    }
+
+    const canMutate = canMutateKronisUI_();
+    tbody.innerHTML = slice.map(function(item, idx) {
+      const rowNo = startIdx + idx + 1;
+      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
+      const ketText = isLengkap
+        ? '<span class="text-success fw-semibold"><i class="fa-solid fa-check me-1"></i>Berkas Kronis Lengkap &amp; Siap Klaim</span>'
+        : '<span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + escapeHtmlUI(item.keterangan_berkas || 'Berkas Kronis Belum Lengkap') + '</span>';
+
+      const pdfCellHtml = hasPdf
+        ? '<div class="d-inline-flex align-items-center gap-1">' +
+            '<a href="' + escapeHtmlUI(item.link_gdrive) + '" target="_blank" rel="noopener" class="btn btn-sm fw-bold py-0.5 px-2" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem;" title="Lihat File PDF Berkas Kronis di Google Drive">' +
+              '<i class="fa-solid fa-file-pdf text-danger me-1"></i>Lihat PDF' +
+            '</a>' +
+            (canMutate
+              ? '<button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-1.5" style="font-size:0.7rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Ganti File PDF Berkas Kronis"><i class="fa-solid fa-cloud-arrow-up"></i></button>'
+              : '') +
+          '</div>'
+        : (canMutate
+            ? '<button type="button" class="btn btn-sm fw-bold py-0.5 px-2" style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Klik untuk Upload File PDF Berkas Obat Kronis">' +
+                '<i class="fa-solid fa-cloud-arrow-up me-1"></i>Upload PDF' +
+              '</button>'
+            : '<span class="text-muted small">Belum Ada PDF</span>');
+
+      const statusBadgeHtml = isLengkap
+        ? '<span class="d-inline-flex align-items-center gap-1 fw-bold text-success" style="font-size:0.75rem;"><i class="fa-solid fa-circle-check"></i>LENGKAP</span>'
+        : '<span class="d-inline-flex align-items-center gap-1 fw-bold text-danger" style="font-size:0.75rem;"><i class="fa-solid fa-circle-xmark"></i>BELUM LENGKAP</span>';
+
+      const toggleStatusBtnHtml = canMutate
+        ? '<div class="mt-1">' +
+            '<button type="button" class="btn btn-sm py-0 px-2 fw-semibold" style="font-size:0.66rem; border:1px solid ' + (isLengkap ? '#cbd5e1' : '#86efac') + '; background:' + (isLengkap ? '#f8fafc' : '#f0fdf4') + '; color:' + (isLengkap ? '#475569' : '#15803d') + ';" onclick="toggleCepatStatusBerkasKronis(' + idx + ')" title="Klik untuk mengubah cepat status Lengkap / Belum Lengkap">' +
+              (isLengkap ? 'Ubah Belum Lengkap' : 'Tandai Lengkap') +
+            '</button>' +
+          '</div>'
+        : '';
+
+      const actionCellHtml = canMutate
+        ? '<div class="d-inline-flex align-items-center gap-1">' +
+            '<button type="button" class="btn btn-sm fw-bold py-1 px-2" style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Upload PDF, Ubah Status Lengkap / Belum Lengkap & Keterangan Berkas">' +
+              '<i class="fa-solid fa-pen-to-square me-1"></i>Kelola' +
+            '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.72rem;" onclick="hapusBarisBerkasKronis(' + idx + ')" title="Hapus Baris dari Sheet Obat_Kronis">' +
+              '<i class="fa-regular fa-trash-can"></i>' +
+            '</button>' +
+          '</div>'
+        : '<span class="text-muted small">Lihat Saja</span>';
+
+      return (
+        '<tr>' +
+          '<td class="text-center mono-num text-muted">' + rowNo + '</td>' +
+          '<td class="mono-num fw-bold text-dark">' + escapeHtmlUI(item.no_sep || '-') + '</td>' +
+          '<td>' +
+            '<div class="fw-bold text-dark">' + escapeHtmlUI(item.nama_pasien || '-') + '</div>' +
+            '<div class="small text-muted mono-num">RM: ' + escapeHtmlUI(item.no_rm || '-') + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div class="fw-semibold text-dark" style="font-size:0.78rem;">' + escapeHtmlUI(item.poli_klinik || '-') + '</div>' +
+            '<div class="small text-muted">' + escapeHtmlUI(item.nama_dpjp || '-') + '</div>' +
+          '</td>' +
+          '<td class="text-center mono-num fw-semibold">' + escapeHtmlUI(item.tgl_pelayanan || '-') + '</td>' +
+          '<td class="text-center">' + pdfCellHtml + '</td>' +
+          '<td class="text-center">' + statusBadgeHtml + toggleStatusBtnHtml + '</td>' +
+          '<td>' +
+            '<div style="font-size:0.78rem;">' + ketText + '</div>' +
+            (item.updated_by ? '<div class="text-muted" style="font-size:0.66rem;">Diperbarui: ' + escapeHtmlUI(item.updated_by) + (item.updated_at ? ' · ' + escapeHtmlUI(item.updated_at) : '') + '</div>' : '') +
+          '</td>' +
+          '<td class="text-center">' + actionCellHtml + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function gantiHalamanKronis(delta) {
+    _kronisCurrentPage += delta;
+    renderObatKronisTableRows_();
+  }
+
+  function toggleKronisKetBoxModal() {
+    const stEl = document.getElementById('kr_status_kelengkapan');
+    const boxEl = document.getElementById('kr_box_keterangan');
+    if (!stEl || !boxEl) return;
+    if (stEl.value === 'LENGKAP') {
+      boxEl.classList.add('d-none');
+    } else {
+      boxEl.classList.remove('d-none');
+    }
+  }
+
+  function appendKronisDeficiencyChip(label) {
+    const inp = document.getElementById('kr_keterangan_berkas');
+    if (!inp) return;
+    const cur = inp.value.trim();
+    if (!cur) {
+      inp.value = label;
+    } else if (cur.toLowerCase().indexOf(label.toLowerCase()) === -1) {
+      inp.value = cur + ', ' + label;
+    }
+    inp.focus();
+  }
+
+  function updateKronisDrivePathPreview() {
+    const previewEl = document.getElementById('kr_drive_path_preview');
+    if (!previewEl) return;
+    const noSep = (document.getElementById('kr_no_sep') && document.getElementById('kr_no_sep').value.trim().toUpperCase()) || 'NO_SEP';
+    const tgl = (document.getElementById('kr_tgl_pelayanan') && document.getElementById('kr_tgl_pelayanan').value.trim()) || new Date().toISOString().slice(0, 10);
+    const tahun = /^\d{4}/.test(tgl) ? tgl.slice(0, 4) : String(new Date().getFullYear());
+    const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-01');
+    const fileInput = document.getElementById('kr_file_upload');
+    const hasNewFile = fileInput && fileInput.files && fileInput.files.length > 0;
+    const cleanSep = noSep.replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
+    previewEl.innerHTML =
+      '<i class="fa-brands fa-google-drive text-success me-1"></i>Tujuan Folder Drive: <b>Obat_Kronis / ' +
+      escapeHtmlUI(tahun) + ' / ' + escapeHtmlUI(ym) + ' / ' + escapeHtmlUI(tgl) + ' / ' + escapeHtmlUI(cleanSep) + '.pdf</b>' +
+      (hasNewFile ? ' <span class="text-success fw-bold ms-1">(Siap Upload: ' + escapeHtmlUI(fileInput.files[0].name) + ')</span>' : '');
+  }
+
+  function bukaModalBerkasKronis(sliceIdx) {
+    if (!canMutateKronisUI_()) {
+      showInfoDialog('Role Anda hanya memiliki akses lihat (Read-Only) pada halaman Kelengkapan Berkas Obat Kronis.', 'Akses Dibatasi');
+      return;
+    }
+    initAllModalsSafely();
+    const startIdx = (_kronisCurrentPage - 1) * KRONIS_PAGE_SIZE;
+    const item = (sliceIdx !== null && sliceIdx !== undefined) ? _filteredObatKronisList[startIdx + sliceIdx] : null;
+
+    const form = document.getElementById('formBerkasKronis');
+    if (form) form.reset();
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    document.getElementById('kr_row_number').value = item ? (item.row_number || '') : '';
+    document.getElementById('kr_existing_link').value = item ? (item.link_gdrive || '') : '';
+    document.getElementById('kr_no_sep').value = item && item.no_sep !== '-' ? item.no_sep : '';
+    document.getElementById('kr_no_rm').value = item && item.no_rm !== '-' ? item.no_rm : '';
+    document.getElementById('kr_nama_pasien').value = item && item.nama_pasien !== '-' ? item.nama_pasien : '';
+    document.getElementById('kr_poli_klinik').value = item && item.poli_klinik !== '-' ? item.poli_klinik : '';
+    document.getElementById('kr_nama_dpjp').value = item && item.nama_dpjp !== '-' ? item.nama_dpjp : '';
+    document.getElementById('kr_tgl_pelayanan').value = (item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.tgl_pelayanan || ''))) ? item.tgl_pelayanan : todayIso;
+    document.getElementById('kr_status_kelengkapan').value = (item && String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP') ? 'LENGKAP' : 'BELUM LENGKAP';
+    document.getElementById('kr_keterangan_berkas').value = item ? (item.keterangan_berkas || '') : '';
+
+    const titleEl = document.getElementById('modalBerkasKronisTitle');
+    if (titleEl) {
+      titleEl.innerText = item ? ('Kelola Kelengkapan Berkas Kronis: ' + (item.no_sep || item.nama_pasien)) : 'Tambah Pasien & Berkas Obat Kronis';
+    }
+
+    const fileInfoEl = document.getElementById('kr_current_file_info');
+    if (fileInfoEl) {
+      if (item && item.link_gdrive && String(item.link_gdrive).startsWith('http')) {
+        fileInfoEl.innerHTML = 'File PDF saat ini sudah terhubung: <a href="' + escapeHtmlUI(item.link_gdrive) + '" target="_blank" rel="noopener" class="fw-bold text-primary">Buka PDF Drive Saat Ini</a> (pilih file baru jika ingin mengganti).';
+      } else {
+        fileInfoEl.innerText = 'Belum ada file PDF terhubung. Pilih file PDF scan berkas obat kronis untuk diunggah ke Google Drive.';
+      }
+    }
+
+    toggleKronisKetBoxModal();
+    updateKronisDrivePathPreview();
+
+    const modalEl = document.getElementById('modalBerkasKronis');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      modalBerkasKronisInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalBerkasKronisInstance.show();
+    }
+  }
+
+  function simpanBerkasKronisModal(e) {
+    e.preventDefault();
+    if (!canMutateKronisUI_()) {
+      showInfoDialog('Akses ditolak: Role Anda tidak diizinkan mengubah data berkas Obat Kronis.', 'Akses Dibatasi');
+      return;
+    }
+
+    const rowNumber = parseInt(document.getElementById('kr_row_number').value, 10) || 0;
+    const existingLink = document.getElementById('kr_existing_link').value.trim();
+    const noSep = document.getElementById('kr_no_sep').value.trim().toUpperCase();
+    const noRm = document.getElementById('kr_no_rm').value.trim();
+    const namaPasien = document.getElementById('kr_nama_pasien').value.trim().toUpperCase();
+    const poliKlinik = document.getElementById('kr_poli_klinik').value.trim() || '-';
+    const namaDpjp = document.getElementById('kr_nama_dpjp').value.trim() || '-';
+    const tglPelayanan = document.getElementById('kr_tgl_pelayanan').value.trim() || new Date().toISOString().slice(0, 10);
+    const statusKelengkapan = document.getElementById('kr_status_kelengkapan').value;
+    const keteranganBerkas = statusKelengkapan === 'LENGKAP' ? '' : (document.getElementById('kr_keterangan_berkas').value.trim() || 'Berkas Kronis Belum Lengkap');
+
+    const fileInput = document.getElementById('kr_file_upload');
+    const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
+    const btn = document.getElementById('btnSimpanBerkasKronis');
+
+    const submitPayloadToServer_ = function(base64Data, mimeType, fileName) {
+      const payload = {
+        row_number: rowNumber,
+        no_sep: noSep,
+        no_rm: noRm,
+        nama_pasien: namaPasien,
+        poli_klinik: poliKlinik,
+        nama_dpjp: namaDpjp,
+        tgl_pelayanan: tglPelayanan,
+        status_kelengkapan: statusKelengkapan,
+        keterangan_berkas: keteranganBerkas,
+        link_gdrive: existingLink,
+        fileData: base64Data || '',
+        mimeType: mimeType || '',
+        fileName: fileName || '',
+        actorRole: currentUser ? currentUser.role : 'Akses Kronis',
+        actorUsername: currentUser ? currentUser.username : 'kronis'
+      };
+
+      if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+        showInfoDialog('Penyimpanan ke Google Spreadsheet & Drive hanya aktif saat dijalankan di Web App Google Apps Script.', 'Mode Pratinjau');
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + (base64Data ? 'Mengunggah PDF & Menyimpan...' : 'Menyimpan...');
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan Berkas';
+          }
+          if (res && res.success) {
+            if (res.item) {
+              let replaced = false;
+              for (let i = 0; i < _obatKronisList.length; i++) {
+                if ((rowNumber && _obatKronisList[i].row_number === rowNumber) ||
+                    (noSep && String(_obatKronisList[i].no_sep || '').toUpperCase() === noSep)) {
+                  _obatKronisList[i] = res.item;
+                  replaced = true;
+                  break;
+                }
+              }
+              if (!replaced) {
+                _obatKronisList.unshift(res.item);
+              }
+              saveKronisCacheLocal_();
+              syncKronisYearDropdownUI_();
+              renderObatKronisPageUI(false);
+            } else {
+              loadObatKronisFromServer(false);
+            }
+
+            const modalEl = document.getElementById('modalBerkasKronis');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+              const inst = bootstrap.Modal.getInstance(modalEl);
+              if (inst) inst.hide();
+            }
+            if (typeof showToast === 'function') {
+              showToast(res.message || 'Kelengkapan berkas Obat Kronis berhasil disimpan.', 'success');
+            }
+          } else {
+            showInfoDialog((res && res.message) || 'Gagal menyimpan berkas Obat Kronis.', 'Gagal Menyimpan');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan Berkas';
+          }
+          showInfoDialog('Error server saat menyimpan berkas Obat Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
+        })
+        .saveObatKronisRecord(payload);
+    };
+
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const resultStr = String(evt.target.result || '');
+        const commaIdx = resultStr.indexOf(',');
+        const base64Clean = commaIdx !== -1 ? resultStr.slice(commaIdx + 1) : resultStr;
+        submitPayloadToServer_(base64Clean, file.type || 'application/pdf', file.name);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      submitPayloadToServer_('', '', '');
+    }
+  }
+
+  function toggleCepatStatusBerkasKronis(sliceIdx) {
+    if (!canMutateKronisUI_()) return;
+    const startIdx = (_kronisCurrentPage - 1) * KRONIS_PAGE_SIZE;
+    const item = _filteredObatKronisList[startIdx + sliceIdx];
+    if (!item) return;
+
+    const curLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+    const nextStatus = curLengkap ? 'BELUM LENGKAP' : 'LENGKAP';
+    const nextKet = nextStatus === 'LENGKAP' ? '' : (item.keterangan_berkas || 'Berkas Kronis Belum Lengkap');
+
+    item.status_kelengkapan = nextStatus;
+    item.keterangan_berkas = nextKet;
+    item.updated_by = currentUser ? currentUser.username : 'kronis';
+    saveKronisCacheLocal_();
+    renderObatKronisPageUI(false);
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success && res.item) {
+            Object.assign(item, res.item);
+            saveKronisCacheLocal_();
+            renderObatKronisPageUI(false);
+          }
+          if (typeof showToast === 'function') {
+            showToast('Status berkas ' + (item.no_sep || item.nama_pasien) + ' diubah ke ' + nextStatus + '.', 'success');
+          }
+        })
+        .saveObatKronisRecord({
+          row_number: item.row_number,
+          no_sep: item.no_sep,
+          no_rm: item.no_rm,
+          nama_pasien: item.nama_pasien,
+          poli_klinik: item.poli_klinik,
+          nama_dpjp: item.nama_dpjp,
+          tgl_pelayanan: item.tgl_pelayanan,
+          status_kelengkapan: nextStatus,
+          keterangan_berkas: nextKet,
+          link_gdrive: item.link_gdrive,
+          actorRole: currentUser ? currentUser.role : 'Akses Kronis',
+          actorUsername: currentUser ? currentUser.username : 'kronis'
+        });
+    }
+  }
+
+  function hapusBarisBerkasKronis(sliceIdx) {
+    if (!canMutateKronisUI_()) return;
+    const startIdx = (_kronisCurrentPage - 1) * KRONIS_PAGE_SIZE;
+    const item = _filteredObatKronisList[startIdx + sliceIdx];
+    if (!item) return;
+
+    showConfirmDialog(
+      'Hapus data berkas Obat Kronis pasien "' + (item.nama_pasien || '-') + '" (No. SEP: ' + (item.no_sep || '-') + ') dari Sheet Obat_Kronis?',
+      function() {
+        _obatKronisList = (_obatKronisList || []).filter(function(r) {
+          return r !== item && !(r.row_number === item.row_number && r.no_sep === item.no_sep);
+        });
+        saveKronisCacheLocal_();
+        renderObatKronisPageUI(false);
+
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) {
+              if (res && res.success) {
+                loadObatKronisFromServer(false);
+                if (typeof showToast === 'function') {
+                  showToast(res.message || 'Baris Obat Kronis berhasil dihapus.', 'info');
+                }
+              } else {
+                showInfoDialog((res && res.message) || 'Gagal menghapus baris Obat Kronis.', 'Gagal Menghapus');
+                loadObatKronisFromServer(false);
+              }
+            })
+            .deleteObatKronisRecord({
+              row_number: item.row_number,
+              no_sep: item.no_sep,
+              actorRole: currentUser ? currentUser.role : 'Akses Kronis'
+            });
+        }
+      }
+    );
+  }
+
+  function unduhTemplateExcelKronis() {
+    if (typeof XLSX === 'undefined') {
+      showInfoDialog('Pustaka SheetJS (XLSX) belum siap.', 'Error');
+      return;
+    }
+    const headers = [
+      'No_SEP', 'Nama_Pasien', 'No_RM', 'Poli_Klinik', 'Nama_DPJP',
+      'Tanggal_Pelayanan', 'Status_Kelengkapan', 'Keterangan_Berkas'
+    ];
+    const sampleRow = [
+      '0125R0010126V000123', 'CONTOH PASIEN KRONIS', '123456', 'Poli Penyakit Dalam',
+      'dr. Contoh Sp.PD', new Date().toISOString().slice(0, 10), 'BELUM LENGKAP', 'Resep Obat Kronis Belum Ada'
+    ];
+    const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Obat_Kronis');
+    XLSX.writeFile(wb, 'Template_Import_Obat_Kronis.xlsx');
+  }
+
+  function exportExcelBerkasKronis() {
+    if (typeof XLSX === 'undefined') {
+      showInfoDialog('Pustaka SheetJS (XLSX) belum siap.', 'Error');
+      return;
+    }
+    const rows = (_filteredObatKronisList || []).map(function(item, idx) {
+      return {
+        'No': idx + 1,
+        'No_SEP': item.no_sep || '-',
+        'Nama_Pasien': item.nama_pasien || '-',
+        'No_RM': item.no_rm || '-',
+        'Poli_Klinik': item.poli_klinik || '-',
+        'Nama_DPJP': item.nama_dpjp || '-',
+        'Tanggal_Pelayanan': item.tgl_pelayanan || '-',
+        'Status_Kelengkapan': item.status_kelengkapan || 'BELUM LENGKAP',
+        'Keterangan_Berkas': item.status_kelengkapan === 'LENGKAP' ? 'LENGKAP' : (item.keterangan_berkas || '-'),
+        'Link_GDrive': item.link_gdrive || '-',
+        'Diperbarui_Oleh': item.updated_by || '-',
+        'Waktu_Update': item.updated_at || '-'
+      };
+    });
+    if (rows.length === 0) {
+      showInfoDialog('Tidak ada data berkas Obat Kronis pada filter saat ini untuk diekspor.', 'Data Kosong');
+      return;
+    }
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Kelengkapan_Obat_Kronis');
+    const stamp = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, 'Rekap_Kelengkapan_Berkas_Obat_Kronis_' + stamp + '.xlsx');
+  }
+
+  function uploadExcelObatKronis(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    if (!canMutateKronisUI_()) {
+      e.target.value = '';
+      showInfoDialog('Akses ditolak: Role Anda tidak memiliki izin mengimpor data Obat Kronis.', 'Akses Dibatasi');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+        if (!rawRows || rawRows.length === 0) {
+          showInfoDialog('File Excel/CSV kosong atau tidak memiliki baris data.', 'File Kosong');
+          e.target.value = '';
+          return;
+        }
+
+        const parsedBatch = [];
+        rawRows.forEach(function(r) {
+          const keys = Object.keys(r);
+          const pick = function(patterns) {
+            for (let p = 0; p < patterns.length; p++) {
+              const pat = patterns[p];
+              for (let k = 0; k < keys.length; k++) {
+                const normK = keys[k].toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (normK.indexOf(pat) !== -1) {
+                  const val = String(r[keys[k]] || '').trim();
+                  if (val) return val;
+                }
+              }
+            }
+            return '';
+          };
+
+          const noSep = pick(['nosep', 'sep']);
+          const namaPasien = pick(['namapasien', 'pasien', 'nama']);
+          const noRm = pick(['norm', 'rekammedis', 'medrec', 'rm']);
+          if (!noSep && !namaPasien) return;
+
+          const poli = pick(['poliklinik', 'poli', 'ruangan', 'klinik', 'unit']) || '-';
+          const dpjp = pick(['namadpjp', 'dpjp', 'dokter']) || '-';
+          const tgl = pick(['tanggalpelayanan', 'tglpelayanan', 'tanggalregistrasi', 'tglregistrasi', 'tanggal', 'tgl']) || new Date().toISOString().slice(0, 10);
+          const st = pick(['statuskelengkapan', 'statusberkas', 'kelengkapan', 'status']) || 'BELUM LENGKAP';
+          const ket = pick(['keteranganberkas', 'keterangan', 'alasan', 'catatan']) || '';
+
+          parsedBatch.push({
+            no_sep: noSep || '-',
+            nama_pasien: namaPasien || '-',
+            no_rm: noRm || '-',
+            poli_klinik: poli,
+            nama_dpjp: dpjp,
+            tgl_pelayanan: tgl,
+            status_kelengkapan: st,
+            keterangan_berkas: ket
+          });
+        });
+
+        e.target.value = '';
+        if (parsedBatch.length === 0) {
+          showInfoDialog('Tidak ditemukan kolom No_SEP atau Nama_Pasien yang valid pada file tersebut. Silakan gunakan tombol Template untuk mengunduh format standar.', 'Format Tidak Dikenali');
+          return;
+        }
+
+        showConfirmDialog(
+          'Ditemukan ' + parsedBatch.length + ' baris pasien Obat Kronis dari file "' + file.name + '". Simpan ke Sheet Obat_Kronis sekarang?',
+          function() {
+            if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+              showInfoDialog('Import ke Google Spreadsheet hanya aktif saat dijalankan di Web App Google Apps Script.', 'Mode Pratinjau');
+              return;
+            }
+            google.script.run
+              .withSuccessHandler(function(res) {
+                if (res && res.success) {
+                  loadObatKronisFromServer(false);
+                  showInfoDialog(res.message || 'Import data Obat Kronis selesai.', 'Import Berhasil');
+                } else {
+                  showInfoDialog((res && res.message) || 'Gagal mengimpor data Obat Kronis.', 'Import Gagal');
+                }
+              })
+              .withFailureHandler(function(err) {
+                showInfoDialog('Error server saat import Obat Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
+              })
+              .importObatKronisBatch(parsedBatch, {
+                username: currentUser ? currentUser.username : 'kronis',
+                role: currentUser ? currentUser.role : 'Akses Kronis'
+              });
+          }
+        );
+      } catch (errParse) {
+        e.target.value = '';
+        showInfoDialog('Gagal membaca file Excel/CSV: ' + errParse.message, 'Error File');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
 
   window.__casemixAppBooted = true;
 </script>
