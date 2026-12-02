@@ -4608,24 +4608,36 @@
 
         <!-- PANEL KHUSUS AKSES KRONIS: KELENGKAPAN BERKAS OBAT KRONIS (SHEET: Obat_Kronis) -->
         <div id="panel-berkas-kronis" class="mb-4 d-none">
-          <!-- 4 Kartu Ringkasan KPI Kelengkapan Berkas Obat Kronis -->
+          <!-- 4 Kartu Ringkasan KPI Rekap & Kelengkapan Berkas Obat Kronis -->
           <div class="row g-2.5 mb-3">
             <div class="col-xl-3 col-md-6">
-              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('ALL')" title="Klik untuk menampilkan seluruh pasien Obat Kronis">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('ALL')" title="Klik untuk menampilkan seluruh berkas Obat Kronis">
                 <div class="d-flex justify-content-between align-items-center">
-                  <span class="text-uppercase fw-bold text-muted" style="font-size:0.68rem;">Total Pasien Kronis</span>
+                  <span class="text-uppercase fw-bold text-muted" style="font-size:0.68rem;">Total Berkas Kronis</span>
                   <span class="kpi-icon-sq" style="background:#ccfbf1; color:#0f766e; width:30px; height:30px; border-radius:8px;">
                     <i class="fa-solid fa-file-prescription"></i>
                   </span>
                 </div>
                 <div class="fw-bold fs-4 mono-num text-dark mt-1" id="kr-stat-total">0</div>
-                <div class="small text-muted" style="font-size:0.72rem;">Sheet <code>Obat_Kronis</code> · Fokus Kelengkapan Berkas</div>
+                <div class="small text-muted" style="font-size:0.72rem;" id="kr-stat-pdf-sub">Sudah PDF Drive: 0 · Tanpa PDF: 0</div>
               </div>
             </div>
             <div class="col-xl-3 col-md-6">
-              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang sudah LENGKAP">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('ALL')" title="Total Akumulasi Biaya Tagihan (BY TAGIHAN) Obat Kronis sesuai periode">
                 <div class="d-flex justify-content-between align-items-center">
-                  <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Berkas Lengkap (Siap Klaim)</span>
+                  <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#0284c7;">Total Biaya Tagihan</span>
+                  <span class="kpi-icon-sq" style="background:#e0f2fe; color:#0284c7; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-sack-dollar"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num mt-1" style="color:#0369a1;" id="kr-stat-tagihan">Rp 0</div>
+                <div class="small text-muted" style="font-size:0.72rem;" id="kr-stat-tagihan-avg">Rata-rata: Rp 0 / berkas</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang sudah LENGKAP (Tanpa Kendala / Sudah PDF & Cek)">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Lengkap (Sudah PDF &amp; Cek)</span>
                   <span class="kpi-icon-sq" style="background:#dcfce7; color:#15803d; width:30px; height:30px; border-radius:8px;">
                     <i class="fa-solid fa-circle-check"></i>
                   </span>
@@ -4635,60 +4647,48 @@
               </div>
             </div>
             <div class="col-xl-3 col-md-6">
-              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('BELUM LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang BELUM LENGKAP">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('BELUM LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang BELUM LENGKAP / Memiliki Catatan Note">
                 <div class="d-flex justify-content-between align-items-center">
-                  <span class="text-uppercase fw-bold text-danger" style="font-size:0.68rem;">Belum Lengkap</span>
+                  <span class="text-uppercase fw-bold text-danger" style="font-size:0.68rem;">Belum Lengkap / Ada Note</span>
                   <span class="kpi-icon-sq" style="background:#fee2e2; color:#dc2626; width:30px; height:30px; border-radius:8px;">
                     <i class="fa-solid fa-circle-exclamation"></i>
                   </span>
                 </div>
                 <div class="fw-bold fs-4 mono-num text-danger mt-1" id="kr-stat-belum">0</div>
-                <div class="small text-danger" style="font-size:0.72rem;">Perlu dilengkapi / upload PDF</div>
-              </div>
-            </div>
-            <div class="col-xl-3 col-md-6">
-              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('SUDAH_PDF')" title="Klik untuk memfilter berkas Obat Kronis yang sudah memiliki file PDF di Google Drive">
-                <div class="d-flex justify-content-between align-items-center">
-                  <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#0284c7;">Sudah Upload PDF Drive</span>
-                  <span class="kpi-icon-sq" style="background:#e0f2fe; color:#0284c7; width:30px; height:30px; border-radius:8px;">
-                    <i class="fa-brands fa-google-drive"></i>
-                  </span>
-                </div>
-                <div class="fw-bold fs-4 mono-num mt-1" style="color:#0284c7;" id="kr-stat-pdf">0</div>
-                <div class="small text-muted" style="font-size:0.72rem;" id="kr-stat-tanpa-pdf">Belum Upload PDF: 0</div>
+                <div class="small text-danger" style="font-size:0.72rem;" id="kr-stat-belum-sub">Perlu tindak lanjut / kelengkapan berkas</div>
               </div>
             </div>
           </div>
 
-          <!-- Kartu Utama Filter & Tabel Kelengkapan Berkas Obat Kronis -->
+          <!-- Kartu Utama Filter, Rekap Harian & Tabel Rekap Obat Kronis -->
           <div class="surface-card p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
               <div>
                 <div class="d-flex align-items-center gap-2">
                   <h6 class="fw-bold mb-0 text-dark" style="font-size:1.02rem;">
                     <i class="fa-solid fa-file-prescription me-2" style="color:#0d9488;"></i>
-                    Daftar Kelengkapan Berkas Obat Kronis
+                    Rekap &amp; Monitoring Kelengkapan Berkas Obat Kronis
                   </h6>
-                  <span class="small text-muted mono-num" id="kr-table-count-label">(0 data)</span>
+                  <span class="small text-muted mono-num" id="kr-table-count-label">(0 berkas)</span>
                 </div>
                 <small class="text-muted d-block mt-1">
-                  Halaman khusus <b>Akses Kronis</b> — Hanya mengelola kelengkapan dokumen &amp; file PDF berkas obat kronis di Sheet <code>Obat_Kronis</code> (tanpa koding ICD maupun tarif).
+                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note &amp; Tindak Lanjut</b>) · Saat import, baris dengan <b>Note</b> otomatis berstatus <b>Belum Lengkap</b> dan tanpa Note berstatus <b>Lengkap</b>.
                 </small>
               </div>
 
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <button type="button" class="btn-donezo-primary py-1.5 px-3 kronis-mutasi-control" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)">
-                  <i class="fa-solid fa-plus"></i> Tambah Pasien Kronis
+                  <i class="fa-solid fa-plus"></i> Tambah Berkas Kronis
                 </button>
-                <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 kronis-mutasi-control" style="font-size:0.76rem; background:#f0fdfa; border-color:#99f6e4; color:#0f766e; cursor:pointer;" title="Import daftar pasien Obat Kronis dari file Excel / CSV ke Sheet Obat_Kronis">
-                  <i class="fa-solid fa-file-import"></i> Import Excel Kronis
+                <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 kronis-mutasi-control" style="font-size:0.76rem; background:#f0fdfa; border-color:#99f6e4; color:#0f766e; cursor:pointer;" title="Import file Rekap Kronis (.xlsx / .xls / .csv) ke Sheet Obat_Kronis">
+                  <i class="fa-solid fa-file-import"></i> Import Rekap Kronis
                   <input type="file" id="excel_kronis_upload" accept=".xlsx, .xls, .csv" class="d-none" onchange="uploadExcelObatKronis(event)">
                 </label>
-                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" onclick="unduhTemplateExcelKronis()" title="Unduh template standar Excel untuk import daftar pasien Obat Kronis">
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" onclick="unduhTemplateExcelKronis()" title="Unduh template Excel sesuai format Rekap Kronis (NO APOTIK, NO.SEP/KUNJUNGAN, NO KARTU, NAMA, TGL ENTRY, BY TAGIHAN, NOTE)">
                   <i class="fa-solid fa-download text-secondary"></i> Template
                 </button>
-                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasKronis()" title="Export tabel Kelengkapan Berkas Obat Kronis sesuai filter ke Excel (.xlsx)">
-                  <i class="fa-solid fa-file-excel text-success"></i> Export Excel
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasKronis()" title="Export Rekap Kelengkapan Berkas Obat Kronis beserta Tabel Jumlah Berkas per Tanggal ke Excel (.xlsx)">
+                  <i class="fa-solid fa-file-excel text-success"></i> Export Rekap Excel
                 </button>
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" id="btnRefreshKronisSheet" onclick="loadObatKronisFromServer(true)" title="Tarik ulang data terbaru dari Sheet Obat_Kronis di Google Spreadsheet">
                   <i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan
@@ -4699,13 +4699,13 @@
             <!-- Baris Filter Periode & Status Kelengkapan Berkas Kronis -->
             <div class="row g-2 align-items-end pb-3 mb-3 border-bottom">
               <div class="col-xl-2 col-md-3 col-6">
-                <label class="form-label-xs">Tahun Pelayanan</label>
+                <label class="form-label-xs">Tahun Entry</label>
                 <select id="kr-filter-tahun" class="form-select form-select-sm fw-semibold mono-num" onchange="onChangeFilterPeriodeKronis()">
                   <option value="ALL">Semua Tahun</option>
                 </select>
               </div>
               <div class="col-xl-2 col-md-3 col-6">
-                <label class="form-label-xs">Bulan Pelayanan</label>
+                <label class="form-label-xs">Bulan Entry</label>
                 <select id="kr-filter-bulan" class="form-select form-select-sm fw-semibold" onchange="onChangeFilterPeriodeKronis()">
                   <option value="ALL">Semua Bulan</option>
                   <option value="01">Januari</option>
@@ -4723,7 +4723,7 @@
                 </select>
               </div>
               <div class="col-xl-2 col-md-3 col-6">
-                <label class="form-label-xs">Tanggal</label>
+                <label class="form-label-xs">Tgl Entry</label>
                 <select id="kr-filter-hari" class="form-select form-select-sm fw-semibold mono-num" onchange="renderObatKronisPageUI(true)">
                   <option value="ALL">Semua Tgl</option>
                   <option value="01">Tgl 01</option>
@@ -4760,46 +4760,62 @@
                 </select>
               </div>
               <div class="col-xl-3 col-md-3 col-6">
-                <label class="form-label-xs">Status Kelengkapan Berkas</label>
+                <label class="form-label-xs">Filter Status / Note / PDF</label>
                 <select id="kr-filter-status" class="form-select form-select-sm fw-semibold" onchange="renderObatKronisPageUI(true)">
                   <option value="ALL">Semua Status Kelengkapan</option>
-                  <option value="LENGKAP">LENGKAP (Siap Klaim)</option>
-                  <option value="BELUM LENGKAP">BELUM LENGKAP</option>
-                  <option value="SUDAH_PDF">Sudah Upload File PDF</option>
-                  <option value="TANPA_PDF">Belum Upload File PDF</option>
+                  <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
+                  <option value="BELUM LENGKAP">BELUM LENGKAP / Ada Note</option>
+                  <option value="ADA_NOTE">Memiliki Catatan NOTE / Tindak Lanjut</option>
+                  <option value="SUDAH_PDF">Sudah Upload File PDF Drive</option>
+                  <option value="TANPA_PDF">Belum Upload File PDF Drive</option>
                 </select>
               </div>
               <div class="col-xl-3 col-md-12">
-                <label class="form-label-xs">Cari SEP / RM / Nama / Poli / Ket</label>
+                <label class="form-label-xs">Cari No Apotik / SEP / No Kartu / Nama / Note</label>
                 <div class="input-group input-group-sm">
                   <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                  <input type="text" id="kr-search-input" class="form-control form-control-sm" placeholder="Ketik No. SEP, RM, Nama Pasien..." oninput="renderObatKronisPageUI(true)">
+                  <input type="text" id="kr-search-input" class="form-control form-control-sm" placeholder="Ketik No Apotik, SEP, Kartu, Nama, Note..." oninput="renderObatKronisPageUI(true)">
                   <button type="button" class="btn btn-outline-secondary" onclick="resetFilterBerkasKronis()" title="Reset Filter Kronis">Reset</button>
                 </div>
               </div>
             </div>
 
-            <!-- Tabel Kelengkapan Berkas Obat Kronis -->
+            <!-- Rekap Harian TGL & JUMLAH BERKAS (Sesuai Tabel Samping KRONIS NOVEMBER.xlsx) -->
+            <div id="kr-daily-rekap-box" class="mb-3 p-2.5 rounded-3 border" style="background:#f8fafc; border-color:#e2e8f0;">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="fw-bold text-dark" style="font-size:0.78rem;">
+                  <i class="fa-solid fa-calendar-check me-1.5" style="color:#0f766e;"></i>Rekap Jumlah Berkas Kronis per Tanggal Entry (<span class="mono-num" id="kr-daily-rekap-total-lbl">Total: 0 Berkas</span>)
+                </div>
+                <span class="small text-muted" style="font-size:0.71rem;">Klik kartu tanggal untuk memfilter baris pada tanggal tersebut</span>
+              </div>
+              <div id="kr-daily-rekap-strip" class="d-flex flex-wrap gap-1.5">
+                <span class="small text-muted">Belum ada data rekap harian.</span>
+              </div>
+            </div>
+
+            <!-- Tabel Rekap Kelengkapan Berkas Obat Kronis -->
             <div class="table-responsive">
               <table class="table table-exec align-middle mb-0">
                 <thead>
                   <tr>
-                    <th class="text-center" style="width:46px;">No</th>
-                    <th style="min-width:165px;">No. SEP</th>
-                    <th style="min-width:190px;">Pasien &amp; No. RM</th>
-                    <th style="min-width:175px;">Poli / Klinik &amp; DPJP</th>
-                    <th class="text-center" style="width:115px;">Tgl Pelayanan</th>
-                    <th class="text-center" style="width:155px;">Berkas PDF Kronis</th>
-                    <th class="text-center" style="width:160px;">Status Kelengkapan</th>
-                    <th style="min-width:220px;">Keterangan / Kekurangan Berkas</th>
-                    <th class="text-center" style="width:140px;">Aksi</th>
+                    <th class="text-center" style="width:44px;">NO.</th>
+                    <th style="min-width:165px;">NO APOTIK</th>
+                    <th style="min-width:165px;">NO.SEP / KUNJUNGAN</th>
+                    <th style="min-width:118px;">NO KARTU</th>
+                    <th style="min-width:165px;">NAMA</th>
+                    <th class="text-center" style="width:105px;">TGL ENTRY</th>
+                    <th class="text-end" style="min-width:115px;">BY TAGIHAN</th>
+                    <th style="min-width:240px;">NOTE &amp; TINDAK LANJUT</th>
+                    <th class="text-center" style="min-width:170px;">STATUS &amp; PDF DRIVE</th>
+                    <th class="text-center" style="width:130px;">AKSI</th>
                   </tr>
                 </thead>
                 <tbody id="tbody-berkas-kronis">
                   <tr>
-                    <td colspan="9" class="text-center py-4 text-muted">Memuat data kelengkapan berkas Obat Kronis...</td>
+                    <td colspan="10" class="text-center py-4 text-muted">Memuat data kelengkapan berkas Obat Kronis...</td>
                   </tr>
                 </tbody>
+                <tfoot id="tfoot-berkas-kronis"></tfoot>
               </table>
             </div>
 
@@ -7411,7 +7427,7 @@
           </span>
           <div>
             <h5 class="modal-title mb-0 text-white" style="font-size:1rem;" id="modalBerkasKronisTitle">Kelengkapan Berkas Obat Kronis</h5>
-            <div style="font-size:0.72rem; color:#ccfbf1;">Sheet <code>Obat_Kronis</code> · Upload PDF &amp; Verifikasi Status Kelengkapan Berkas</div>
+            <div style="font-size:0.72rem; color:#ccfbf1;">Sheet <code>Obat_Kronis</code> · Format Rekap Kronis, Catatan Note &amp; Upload PDF Drive</div>
           </div>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -7421,47 +7437,47 @@
           <input type="hidden" id="kr_row_number" value="">
           <input type="hidden" id="kr_existing_link" value="">
 
-          <!-- BAGIAN 1: IDENTITAS RINGKAS PASIEN KRONIS -->
+          <!-- BAGIAN 1: DATA REKAP KRONIS (NO APOTIK, NO SEP/KUNJUNGAN, NO KARTU, NAMA, TGL ENTRY, BY TAGIHAN) -->
           <div class="modal-bento-card p-3 mb-3">
             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
               <div class="fw-bold text-dark" style="font-size:0.86rem;">
-                <i class="fa-solid fa-id-card-clip me-1.5" style="color:#0f766e;"></i>Identitas Kunjungan Pasien Kronis
+                <i class="fa-solid fa-id-card-clip me-1.5" style="color:#0f766e;"></i>Data Kunjungan &amp; Tagihan Obat Kronis
               </div>
-              <span class="small text-muted">Tanpa Koding ICD &amp; Tanpa Tarif</span>
+              <span class="small text-muted">Sesuai Format Rekap Kronis</span>
             </div>
             <div class="row g-2">
-              <div class="col-md-5">
-                <label class="form-label fw-bold">Nomor SEP *</label>
-                <input type="text" id="kr_no_sep" class="form-control form-control-sm mono-num fw-bold" placeholder="Contoh: 0125R001..." required oninput="updateKronisDrivePathPreview()">
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-bold">No. Rekam Medis (RM)</label>
-                <input type="text" id="kr_no_rm" class="form-control form-control-sm mono-num" placeholder="No. RM">
+              <div class="col-md-4">
+                <label class="form-label fw-bold">NO APOTIK</label>
+                <input type="text" id="kr_no_apotik" class="form-control form-control-sm mono-num fw-bold" placeholder="Contoh: 0131A05311260000006" oninput="updateKronisDrivePathPreview()">
               </div>
               <div class="col-md-4">
-                <label class="form-label fw-bold">Tanggal Pelayanan *</label>
-                <input type="date" id="kr_tgl_pelayanan" class="form-control form-control-sm mono-num" required onchange="updateKronisDrivePathPreview()">
-              </div>
-              <div class="col-md-5">
-                <label class="form-label fw-bold">Nama Pasien *</label>
-                <input type="text" id="kr_nama_pasien" class="form-control form-control-sm" placeholder="Nama Lengkap Pasien" required>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-bold">Poli / Klinik</label>
-                <input type="text" id="kr_poli_klinik" class="form-control form-control-sm" placeholder="mis: Poli Penyakit Dalam">
+                <label class="form-label fw-bold">NO.SEP / KUNJUNGAN *</label>
+                <input type="text" id="kr_no_sep" class="form-control form-control-sm mono-num fw-bold" placeholder="Contoh: 0131R0411126V000046" required oninput="updateKronisDrivePathPreview()">
               </div>
               <div class="col-md-4">
-                <label class="form-label fw-bold">Nama DPJP</label>
-                <input type="text" id="kr_nama_dpjp" class="form-control form-control-sm" placeholder="Nama Dokter DPJP">
+                <label class="form-label fw-bold">NO KARTU BPJS</label>
+                <input type="text" id="kr_no_kartu" class="form-control form-control-sm mono-num" placeholder="Contoh: 1466507349">
+              </div>
+              <div class="col-md-5">
+                <label class="form-label fw-bold">NAMA PASIEN *</label>
+                <input type="text" id="kr_nama_pasien" class="form-control form-control-sm fw-semibold" placeholder="Nama Lengkap Pasien" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">TGL ENTRY *</label>
+                <input type="date" id="kr_tgl_entry" class="form-control form-control-sm mono-num" required onchange="updateKronisDrivePathPreview()">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">BY TAGIHAN (Rp)</label>
+                <input type="text" id="kr_by_tagihan" class="form-control form-control-sm mono-num fw-bold text-end" placeholder="Contoh: 218.351" oninput="formatKronisTagihanInputUI(this)">
               </div>
             </div>
           </div>
 
-          <!-- BAGIAN 2: KELENGKAPAN BERKAS & UPLOAD FILE PDF KRONIS -->
+          <!-- BAGIAN 2: NOTE, TINDAK LANJUT, STATUS KELENGKAPAN & UPLOAD PDF KRONIS -->
           <div class="modal-bento-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
               <div class="fw-bold text-dark" style="font-size:0.86rem;">
-                <i class="fa-solid fa-cloud-arrow-up me-1.5 text-success"></i>Kelengkapan Berkas &amp; Dokumen PDF Obat Kronis
+                <i class="fa-solid fa-cloud-arrow-up me-1.5 text-success"></i>Kelengkapan Berkas, Catatan Note &amp; Dokumen PDF
               </div>
               <span class="small fw-bold" style="color:#0f766e;">Akses Kronis</span>
             </div>
@@ -7481,24 +7497,35 @@
 
               <div class="col-md-6">
                 <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
-                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="toggleKronisKetBoxModal()">
-                  <option value="BELUM LENGKAP">BELUM LENGKAP</option>
-                  <option value="LENGKAP">LENGKAP (Siap Klaim)</option>
+                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold">
+                  <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
+                  <option value="BELUM LENGKAP">BELUM LENGKAP (Ada Note / Kekurangan)</option>
                 </select>
-                <div class="form-text small">Ubah ke <b>LENGKAP</b> apabila seluruh dokumen berkas obat kronis sudah terpenuhi.</div>
+                <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala yang belum selesai, atau pilih <b>LENGKAP</b> jika sudah PDF &amp; Cek.</div>
               </div>
 
-              <div class="col-md-12" id="kr_box_keterangan">
-                <label class="form-label fw-bold text-danger">Keterangan / Kekurangan Berkas Kronis</label>
-                <input type="text" id="kr_keterangan_berkas" class="form-control form-control-sm" placeholder="Ketik atau klik rincian kekurangan berkas di bawah...">
-                <div class="d-flex flex-wrap gap-1.5 mt-2">
-                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Pilih Cepat:</span>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Resep Obat Kronis Belum Ada')">+ Resep Kronis</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('SEP Belum Discan / TTD')">+ SEP</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Protokol Terapi Kronis Belum Ada')">+ Protokol Terapi</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Hasil Lab / Penunjang Belum Ada')">+ Hasil Lab/Penunjang</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Surat Kontrol / Rujukan Belum Ada')">+ Surat Kontrol</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.69rem;" onclick="appendKronisDeficiencyChip('Billing Farmasi Kronis Belum Final')">+ Billing Farmasi</button>
+              <div class="col-md-12">
+                <label class="form-label fw-bold text-danger">NOTE (Catatan Kendala / Kekurangan Berkas Kronis)</label>
+                <input type="text" id="kr_note_kendala" class="form-control form-control-sm" placeholder="Contoh: SEP BELUM DILAMPIRIN / UBAH INPUTAN BILLINGAN DAN RESEP..." oninput="onKronisNoteInputChangedUI()">
+                <div class="d-flex flex-wrap gap-1.5 mt-1.5">
+                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Note Cepat:</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('SEP BELUM DILAMPIRIN')">+ SEP Belum Dilampirin</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('UBAH INPUTAN BILLINGAN DAN RESEP')">+ Ubah Inputan Billing &amp; Resep</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('HASIL LAB LDL / GULA BELUM DILAMPIRKAN')">+ Hasil Lab LDL/Gula</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('RESEP OBAT KRONIS BELUM ADA')">+ Resep Kronis Belum Ada</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('PROTOKOL TERAPI KRONIS BELUM ADA')">+ Protokol Terapi</button>
+                </div>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label fw-bold" style="color:#0f766e;">TINDAK LANJUT / KETERANGAN PENYELESAIAN (Kolom Kanan Note)</label>
+                <input type="text" id="kr_tindak_lanjut" class="form-control form-control-sm" placeholder="Contoh: SUDAH DILAMPIRKAN / SIMVAS TIDAK JADI DIKRONISKAN / SUDAH PDF & CEK...">
+                <div class="d-flex flex-wrap gap-1.5 mt-1.5">
+                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Tindak Lanjut Cepat:</span>
+                  <button type="button" class="btn btn-sm btn-outline-success py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('SUDAH DILAMPIRKAN', true)">+ Sudah Dilampirkan (Set Lengkap)</button>
+                  <button type="button" class="btn btn-sm btn-outline-success py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('SUDAH PDF & CEK', true)">+ Sudah PDF &amp; Cek (Set Lengkap)</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('SUDAH DIPERBAIKI BILLING & RESEP', true)">+ Sudah Diperbaiki Billing/Resep</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('TIDAK JADI DIKRONISKAN', false)">+ Tidak Jadi Dikroniskan</button>
                 </div>
               </div>
             </div>
@@ -7507,7 +7534,7 @@
         <div class="modal-footer d-flex justify-content-between align-items-center">
           <button type="button" class="btn-donezo-outline" data-bs-dismiss="modal">Batal</button>
           <button type="submit" id="btnSimpanBerkasKronis" class="btn-donezo-primary" style="background:#0f766e; border-color:#0f766e;">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan Berkas
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Berkas Kronis
           </button>
         </div>
       </form>
@@ -24280,13 +24307,184 @@
   let _isKronisLoading = false;
   let modalBerkasKronisInstance = null;
 
+  function parseKronisTagihanClient_(val) {
+    if (val === null || val === undefined || val === '') return 0;
+    if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
+    let s = String(val).trim();
+    if (!s || s === '-') return 0;
+    s = s.replace(/^[Rr][Pp]\.?\s*/, '').trim();
+    s = s.replace(/[.,]00$/, '');
+    const digits = s.replace(/[^\d-]/g, '');
+    const num = parseInt(digits, 10);
+    return isNaN(num) ? 0 : num;
+  }
+
+  function formatKronisRupiah_(num, withPrefix) {
+    const n = parseKronisTagihanClient_(num);
+    const formatted = n.toLocaleString('id-ID');
+    return withPrefix ? ('Rp ' + formatted) : formatted;
+  }
+
+  function formatKronisTagihanInputUI(inp) {
+    if (!inp) return;
+    const raw = String(inp.value || '').replace(/[^\d]/g, '');
+    if (!raw) {
+      inp.value = '';
+      return;
+    }
+    const n = parseInt(raw, 10);
+    inp.value = isNaN(n) ? '' : n.toLocaleString('id-ID');
+  }
+
+  function extractKronisCodeYearMonthClient_(codeStr) {
+    const clean = String(codeStr || '').trim().toUpperCase();
+    if (clean.length < 12) return null;
+    const mmyy = clean.substring(8, 12);
+    if (/^\d{4}$/.test(mmyy)) {
+      const mm = parseInt(mmyy.substring(0, 2), 10);
+      const yy = parseInt(mmyy.substring(2, 4), 10);
+      if (mm >= 1 && mm <= 12) {
+        return { month: mm, year: 2000 + yy };
+      }
+    }
+    return null;
+  }
+
+  function normalizeKronisDateClient_(val, noSep, noApotik) {
+    if (val === null || val === undefined || val === '') return '';
+    const hint = extractKronisCodeYearMonthClient_(noSep) || extractKronisCodeYearMonthClient_(noApotik);
+    const hintMonth = hint ? hint.month : 0;
+    const pad2 = function(n) { return String(n).padStart(2, '0'); };
+
+    if (typeof val === 'number' && val > 25000 && val < 80000) {
+      const utcDays = Math.floor(val - 25569);
+      const dt = new Date(utcDays * 86400 * 1000);
+      let y = dt.getUTCFullYear();
+      let m = dt.getUTCMonth() + 1;
+      let d = dt.getUTCDate();
+      if (hintMonth >= 1 && hintMonth <= 12 && m !== hintMonth && d === hintMonth) {
+        const tmp = m; m = d; d = tmp;
+      }
+      return y + '-' + pad2(m) + '-' + pad2(d);
+    }
+
+    const raw = String(val).trim();
+    if (!raw || raw === '-') return '';
+
+    if (/^\d{5}(\.\d+)?$/.test(raw)) {
+      const serial = parseFloat(raw);
+      if (serial > 25000 && serial < 80000) {
+        const utcDays = Math.floor(serial - 25569);
+        const dt = new Date(utcDays * 86400 * 1000);
+        let y = dt.getUTCFullYear();
+        let m = dt.getUTCMonth() + 1;
+        let d = dt.getUTCDate();
+        if (hintMonth >= 1 && hintMonth <= 12 && m !== hintMonth && d === hintMonth) {
+          const tmp = m; m = d; d = tmp;
+        }
+        return y + '-' + pad2(m) + '-' + pad2(d);
+      }
+    }
+
+    const dateToken = raw.split(/\s+/)[0];
+    const ymdMatch = dateToken.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/);
+    if (ymdMatch) {
+      const yr = parseInt(ymdMatch[1], 10);
+      let m = parseInt(ymdMatch[2], 10);
+      let d = parseInt(ymdMatch[3], 10);
+      if (m > 12 && d <= 12) {
+        const tmp = m; m = d; d = tmp;
+      } else if (hintMonth >= 1 && hintMonth <= 12 && m !== hintMonth && d === hintMonth) {
+        const tmp = m; m = d; d = tmp;
+      }
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return yr + '-' + pad2(m) + '-' + pad2(d);
+      }
+    }
+
+    const slashMatch = dateToken.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/);
+    if (slashMatch) {
+      const n1 = parseInt(slashMatch[1], 10);
+      const n2 = parseInt(slashMatch[2], 10);
+      let yr = parseInt(slashMatch[3], 10);
+      if (yr < 100) yr += 2000;
+      let m = n2;
+      let d = n1;
+      if (n1 > 12 && n2 <= 12) {
+        d = n1; m = n2;
+      } else if (n2 > 12 && n1 <= 12) {
+        m = n1; d = n2;
+      } else if (hintMonth >= 1 && hintMonth <= 12) {
+        if (n1 === hintMonth && n2 !== hintMonth) {
+          m = n1; d = n2;
+        } else if (n2 === hintMonth && n1 !== hintMonth) {
+          d = n1; m = n2;
+        }
+      }
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && yr >= 2000 && yr <= 2100) {
+        return yr + '-' + pad2(m) + '-' + pad2(d);
+      }
+    }
+
+    return raw;
+  }
+
+  function formatKronisDateDisplay_(ymd) {
+    const s = String(ymd || '').trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      return m[3] + '/' + m[2] + '/' + m[1];
+    }
+    return s || '-';
+  }
+
+  function normalizeKronisItemShape_(item) {
+    if (!item || typeof item !== 'object') return null;
+    const noApotik = String(item.no_apotik || '').trim() || '-';
+    const noSep = String(item.no_sep || '').trim() || '-';
+    const noKartu = String(item.no_kartu || item.no_rm || '').trim() || '-';
+    const namaPasien = String(item.nama_pasien || '').trim() || '-';
+    const rawTgl = item.tgl_entry || item.tgl_pelayanan || '';
+    const tglEntry = normalizeKronisDateClient_(rawTgl, noSep, noApotik) || String(rawTgl || '-').trim() || '-';
+    const byTagihan = parseKronisTagihanClient_(item.by_tagihan);
+    const noteKendala = String(item.note_kendala !== undefined ? item.note_kendala : (item.keterangan_berkas || '')).trim();
+    const tindakLanjut = String(item.tindak_lanjut || '').trim();
+    const rawStatus = String(item.status_kelengkapan || '').trim().toUpperCase();
+    let statusKelengkapan = 'LENGKAP';
+    if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
+      statusKelengkapan = 'LENGKAP';
+    } else if (rawStatus === 'BELUM LENGKAP') {
+      statusKelengkapan = 'BELUM LENGKAP';
+    } else {
+      statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
+    }
+    return {
+      row_number: item.row_number || 0,
+      no_apotik: noApotik,
+      no_sep: noSep,
+      no_kartu: noKartu,
+      nama_pasien: namaPasien,
+      tgl_entry: tglEntry,
+      by_tagihan: byTagihan,
+      note_kendala: noteKendala,
+      tindak_lanjut: tindakLanjut,
+      status_kelengkapan: statusKelengkapan,
+      no_rm: noKartu,
+      tgl_pelayanan: tglEntry,
+      keterangan_berkas: noteKendala,
+      link_gdrive: String(item.link_gdrive || '').trim(),
+      updated_at: String(item.updated_at || '').trim(),
+      updated_by: String(item.updated_by || '').trim()
+    };
+  }
+
   function loadKronisCacheLocal_() {
     try {
-      const raw = safeLocalGet('casemix_obat_kronis_v1');
+      const raw = safeLocalGet('casemix_obat_kronis_v2') || safeLocalGet('casemix_obat_kronis_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          _obatKronisList = parsed;
+          _obatKronisList = parsed.map(normalizeKronisItemShape_).filter(Boolean);
         }
       }
     } catch (e) {}
@@ -24294,7 +24492,7 @@
 
   function saveKronisCacheLocal_() {
     try {
-      safeLocalSet('casemix_obat_kronis_v1', JSON.stringify(_obatKronisList || []));
+      safeLocalSet('casemix_obat_kronis_v2', JSON.stringify(_obatKronisList || []));
     } catch (e) {}
   }
 
@@ -24314,7 +24512,7 @@
     const curYear = String(new Date().getFullYear());
     yearsMap[curYear] = true;
     (_obatKronisList || []).forEach(function(item) {
-      const tgl = String(item.tgl_pelayanan || '').trim();
+      const tgl = String(item.tgl_entry || item.tgl_pelayanan || '').trim();
       if (/^\d{4}/.test(tgl)) {
         yearsMap[tgl.slice(0, 4)] = true;
       }
@@ -24359,7 +24557,7 @@
           btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
         }
         if (res && res.success && Array.isArray(res.items)) {
-          _obatKronisList = res.items;
+          _obatKronisList = res.items.map(normalizeKronisItemShape_).filter(Boolean);
           saveKronisCacheLocal_();
           syncKronisYearDropdownUI_();
           updateKronisNavCountersUI_();
@@ -24384,6 +24582,10 @@
       .getObatKronisData();
   }
 
+  function applyKronisFilter(resetPage) {
+    renderObatKronisPageUI(Boolean(resetPage));
+  }
+
   function onChangeFilterPeriodeKronis() {
     _kronisCurrentPage = 1;
     renderObatKronisPageUI(false);
@@ -24398,14 +24600,93 @@
     renderObatKronisPageUI(false);
   }
 
+  function filterKronisByExactYmd(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return;
+    const yr = ymd.slice(0, 4);
+    const mo = ymd.slice(5, 7);
+    const dy = ymd.slice(8, 10);
+    const selY = document.getElementById('kr-filter-tahun');
+    const selM = document.getElementById('kr-filter-bulan');
+    const selD = document.getElementById('kr-filter-hari');
+    if (selD && selD.value === dy && (!selM || selM.value === mo || selM.value === 'ALL')) {
+      selD.value = 'ALL';
+    } else {
+      if (selY) selY.value = yr;
+      if (selM) selM.value = mo;
+      if (selD) selD.value = dy;
+    }
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+  }
+
   function resetFilterBerkasKronis() {
     if (document.getElementById('kr-filter-tahun')) document.getElementById('kr-filter-tahun').value = 'ALL';
     if (document.getElementById('kr-filter-bulan')) document.getElementById('kr-filter-bulan').value = 'ALL';
     if (document.getElementById('kr-filter-hari')) document.getElementById('kr-filter-hari').value = 'ALL';
     if (document.getElementById('kr-filter-status')) document.getElementById('kr-filter-status').value = 'ALL';
     if (document.getElementById('kr-search-input')) document.getElementById('kr-search-input').value = '';
+    if (document.getElementById('topSearchInput') && activeMainPage === 'KRONIS') {
+      document.getElementById('topSearchInput').value = '';
+    }
     _kronisCurrentPage = 1;
     renderObatKronisPageUI(false);
+  }
+
+  function renderKronisDailyRekapStrip_(yearMonthMatched, activeDayFilter) {
+    const stripEl = document.getElementById('kr-daily-rekap-strip');
+    const totalLblEl = document.getElementById('kr-daily-rekap-total-lbl');
+    if (!stripEl) return;
+
+    const byDateMap = {};
+    let grandTotalBerkas = 0;
+    let grandTotalTagihan = 0;
+
+    (yearMonthMatched || []).forEach(function(item) {
+      const tgl = String(item.tgl_entry || item.tgl_pelayanan || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return;
+      if (!byDateMap[tgl]) {
+        byDateMap[tgl] = { count: 0, tagihan: 0, belumCount: 0 };
+      }
+      const tag = parseKronisTagihanClient_(item.by_tagihan);
+      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      byDateMap[tgl].count += 1;
+      byDateMap[tgl].tagihan += tag;
+      if (!isLengkap) byDateMap[tgl].belumCount += 1;
+      grandTotalBerkas += 1;
+      grandTotalTagihan += tag;
+    });
+
+    if (totalLblEl) {
+      totalLblEl.innerText = 'Total: ' + grandTotalBerkas.toLocaleString('id-ID') + ' Berkas · ' + formatKronisRupiah_(grandTotalTagihan, true);
+    }
+
+    const sortedDates = Object.keys(byDateMap).sort();
+    if (sortedDates.length === 0) {
+      stripEl.innerHTML = '<span class="small text-muted">Belum ada data rekap harian pada periode Tahun/Bulan ini.</span>';
+      return;
+    }
+
+    stripEl.innerHTML = sortedDates.map(function(ymd) {
+      const stat = byDateMap[ymd];
+      const dayPart = ymd.slice(8, 10);
+      const isSelected = (activeDayFilter && activeDayFilter !== 'ALL' && activeDayFilter === dayPart);
+      const borderCol = isSelected ? '#0f766e' : '#cbd5e1';
+      const bgCol = isSelected ? '#ccfbf1' : '#ffffff';
+      return (
+        '<button type="button" class="btn btn-sm text-start py-1.5 px-2.5" style="border:1.5px solid ' + borderCol + '; background:' + bgCol + '; border-radius:8px; min-width:130px;" onclick="filterKronisByExactYmd(\'' + ymd + '\')" title="Klik untuk memfilter tanggal ' + formatKronisDateDisplay_(ymd) + '">' +
+          '<div class="d-flex justify-content-between align-items-center gap-2">' +
+            '<span class="fw-bold mono-num text-dark" style="font-size:0.74rem;">' + formatKronisDateDisplay_(ymd) + '</span>' +
+            '<span class="fw-bold mono-num px-1.5 py-0 rounded" style="font-size:0.72rem; background:#0f766e; color:#fff;">' + stat.count + ' berkas</span>' +
+          '</div>' +
+          '<div class="d-flex justify-content-between align-items-center mt-1" style="font-size:0.68rem;">' +
+            '<span class="mono-num text-secondary fw-semibold">' + formatKronisRupiah_(stat.tagihan, true) + '</span>' +
+            (stat.belumCount > 0
+              ? '<span class="text-danger fw-bold">' + stat.belumCount + ' note</span>'
+              : '<span class="text-success fw-semibold"><i class="fa-solid fa-check"></i> Lengkap</span>') +
+          '</div>' +
+        '</button>'
+      );
+    }).join('');
   }
 
   function renderObatKronisPageUI(resetPage) {
@@ -24419,63 +24700,91 @@
     const qRaw = (document.getElementById('kr-search-input') && document.getElementById('kr-search-input').value) || '';
     const q = qRaw.trim().toLowerCase();
 
-    const periodMatched = (_obatKronisList || []).filter(function(item) {
+    const yearMonthMatched = (_obatKronisList || []).filter(function(item) {
       if (!item) return false;
-      const tgl = String(item.tgl_pelayanan || '').trim();
+      const tgl = String(item.tgl_entry || item.tgl_pelayanan || '').trim();
       if (fTahun !== 'ALL' && tgl.slice(0, 4) !== fTahun) return false;
       if (fBulan !== 'ALL' && tgl.slice(5, 7) !== fBulan) return false;
+      return true;
+    });
+
+    renderKronisDailyRekapStrip_(yearMonthMatched, fHari);
+
+    const periodMatched = yearMonthMatched.filter(function(item) {
+      const tgl = String(item.tgl_entry || item.tgl_pelayanan || '').trim();
       if (fHari !== 'ALL' && tgl.slice(8, 10) !== fHari) return false;
       return true;
     });
 
-    let totalPeriod = periodMatched.length;
+    const totalPeriod = periodMatched.length;
     let countLengkap = 0;
     let countBelum = 0;
     let countPdf = 0;
+    let countWithNote = 0;
+    let totalTagihanPeriod = 0;
 
     periodMatched.forEach(function(item) {
       const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
+      const hasNote = Boolean(String(item.note_kendala || '').trim());
+      const tag = parseKronisTagihanClient_(item.by_tagihan);
       if (isLengkap) countLengkap++;
       else countBelum++;
       if (hasPdf) countPdf++;
+      if (hasNote) countWithNote++;
+      totalTagihanPeriod += tag;
     });
 
     const elTotal = document.getElementById('kr-stat-total');
+    const elPdfSub = document.getElementById('kr-stat-pdf-sub');
+    const elTagihan = document.getElementById('kr-stat-tagihan');
+    const elTagihanAvg = document.getElementById('kr-stat-tagihan-avg');
     const elLengkap = document.getElementById('kr-stat-lengkap');
     const elLengkapPct = document.getElementById('kr-stat-lengkap-pct');
     const elBelum = document.getElementById('kr-stat-belum');
-    const elPdf = document.getElementById('kr-stat-pdf');
-    const elTanpaPdf = document.getElementById('kr-stat-tanpa-pdf');
+    const elBelumSub = document.getElementById('kr-stat-belum-sub');
 
     if (elTotal) elTotal.innerText = totalPeriod.toLocaleString('id-ID');
+    if (elPdfSub) {
+      elPdfSub.innerText = 'Sudah PDF Drive: ' + countPdf.toLocaleString('id-ID') + ' · Tanpa PDF: ' + Math.max(0, totalPeriod - countPdf).toLocaleString('id-ID');
+    }
+    if (elTagihan) elTagihan.innerText = formatKronisRupiah_(totalTagihanPeriod, true);
+    if (elTagihanAvg) {
+      const avgTag = totalPeriod > 0 ? Math.round(totalTagihanPeriod / totalPeriod) : 0;
+      elTagihanAvg.innerText = 'Rata-rata: ' + formatKronisRupiah_(avgTag, true) + ' / berkas';
+    }
     if (elLengkap) elLengkap.innerText = countLengkap.toLocaleString('id-ID');
     if (elLengkapPct) {
       const pct = totalPeriod > 0 ? Math.round((countLengkap / totalPeriod) * 100) : 0;
       elLengkapPct.innerText = pct + '% berkas kronis lengkap';
     }
     if (elBelum) elBelum.innerText = countBelum.toLocaleString('id-ID');
-    if (elPdf) elPdf.innerText = countPdf.toLocaleString('id-ID');
-    if (elTanpaPdf) elTanpaPdf.innerText = 'Belum Upload PDF: ' + Math.max(0, totalPeriod - countPdf).toLocaleString('id-ID');
+    if (elBelumSub) {
+      elBelumSub.innerText = countWithNote + ' berkas memiliki catatan NOTE';
+    }
 
     _filteredObatKronisList = periodMatched.filter(function(item) {
       const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
+      const hasNote = Boolean(String(item.note_kendala || '').trim() || String(item.tindak_lanjut || '').trim());
       if (fStatus === 'LENGKAP' && !isLengkap) return false;
       if (fStatus === 'BELUM LENGKAP' && isLengkap) return false;
+      if (fStatus === 'ADA_NOTE' && !hasNote) return false;
       if (fStatus === 'SUDAH_PDF' && !hasPdf) return false;
       if (fStatus === 'TANPA_PDF' && hasPdf) return false;
 
       if (q) {
         const hay = [
+          item.no_apotik,
           item.no_sep,
+          item.no_kartu,
           item.nama_pasien,
-          item.no_rm,
-          item.poli_klinik,
-          item.nama_dpjp,
-          item.tgl_pelayanan,
-          item.status_kelengkapan,
-          item.keterangan_berkas
+          item.tgl_entry,
+          formatKronisDateDisplay_(item.tgl_entry),
+          item.by_tagihan,
+          item.note_kendala,
+          item.tindak_lanjut,
+          item.status_kelengkapan
         ].join(' ').toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
@@ -24490,6 +24799,7 @@
 
   function renderObatKronisTableRows_() {
     const tbody = document.getElementById('tbody-berkas-kronis');
+    const tfoot = document.getElementById('tfoot-berkas-kronis');
     if (!tbody) return;
 
     const total = _filteredObatKronisList.length;
@@ -24517,57 +24827,67 @@
 
     if (total === 0) {
       const canMutate = canMutateKronisUI_();
+      if (tfoot) tfoot.innerHTML = '';
       tbody.innerHTML =
-        '<tr><td colspan="9" class="text-center py-5">' +
+        '<tr><td colspan="10" class="text-center py-5">' +
           '<div class="text-muted mb-2"><i class="fa-solid fa-file-prescription fs-3" style="color:#0d9488;"></i></div>' +
-          '<div class="fw-bold text-dark">Belum Ada Data Kelengkapan Berkas Obat Kronis pada Filter Ini</div>' +
-          '<div class="small text-muted mt-1">Gunakan tombol <b>Tambah Pasien Kronis</b> atau <b>Import Excel Kronis</b> untuk memasukkan daftar pasien Obat Kronis ke Sheet <code>Obat_Kronis</code>.</div>' +
+          '<div class="fw-bold text-dark">Belum Ada Data Rekap Kelengkapan Berkas Obat Kronis pada Filter Ini</div>' +
+          '<div class="small text-muted mt-1">Gunakan tombol <b>Import Rekap Kronis</b> untuk mengunggah file Excel/CSV (seperti <code>KRONIS NOVEMBER.xlsx</code>) atau klik <b>Tambah Berkas Kronis</b>.</div>' +
           (canMutate
-            ? '<button type="button" class="btn-donezo-primary py-1.5 px-3 mt-3" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)"><i class="fa-solid fa-plus"></i> Tambah Pasien Kronis Pertama</button>'
+            ? '<button type="button" class="btn-donezo-primary py-1.5 px-3 mt-3" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)"><i class="fa-solid fa-plus"></i> Tambah Berkas Kronis</button>'
             : '') +
         '</td></tr>';
       return;
     }
+
+    let totalFilteredTagihan = 0;
+    let totalFilteredLengkap = 0;
+    _filteredObatKronisList.forEach(function(item) {
+      totalFilteredTagihan += parseKronisTagihanClient_(item.by_tagihan);
+      if (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP') totalFilteredLengkap++;
+    });
 
     const canMutate = canMutateKronisUI_();
     tbody.innerHTML = slice.map(function(item, idx) {
       const rowNo = startIdx + idx + 1;
       const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
-      const ketText = isLengkap
-        ? '<span class="text-success fw-semibold"><i class="fa-solid fa-check me-1"></i>Berkas Kronis Lengkap &amp; Siap Klaim</span>'
-        : '<span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + escapeHtmlUI(item.keterangan_berkas || 'Berkas Kronis Belum Lengkap') + '</span>';
+      const noteKendala = String(item.note_kendala || '').trim();
+      const tindakLanjut = String(item.tindak_lanjut || '').trim();
+      const tagihanNum = parseKronisTagihanClient_(item.by_tagihan);
 
-      const pdfCellHtml = hasPdf
-        ? '<div class="d-inline-flex align-items-center gap-1">' +
-            '<a href="' + escapeHtmlUI(item.link_gdrive) + '" target="_blank" rel="noopener" class="btn btn-sm fw-bold py-0.5 px-2" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem;" title="Lihat File PDF Berkas Kronis di Google Drive">' +
-              '<i class="fa-solid fa-file-pdf text-danger me-1"></i>Lihat PDF' +
-            '</a>' +
-            (canMutate
-              ? '<button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-1.5" style="font-size:0.7rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Ganti File PDF Berkas Kronis"><i class="fa-solid fa-cloud-arrow-up"></i></button>'
-              : '') +
-          '</div>'
-        : (canMutate
-            ? '<button type="button" class="btn btn-sm fw-bold py-0.5 px-2" style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Klik untuk Upload File PDF Berkas Obat Kronis">' +
-                '<i class="fa-solid fa-cloud-arrow-up me-1"></i>Upload PDF' +
-              '</button>'
-            : '<span class="text-muted small">Belum Ada PDF</span>');
+      let noteCellHtml = '';
+      if (noteKendala) {
+        noteCellHtml += '<div class="fw-semibold text-danger" style="font-size:0.76rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + escapeHtmlUI(noteKendala) + '</div>';
+      } else {
+        noteCellHtml += '<div class="text-success fw-semibold" style="font-size:0.75rem;"><i class="fa-solid fa-check me-1"></i>Tanpa Catatan Kendala</div>';
+      }
+      if (tindakLanjut) {
+        noteCellHtml += '<div class="mt-1 px-2 py-0.5 rounded d-inline-block fw-semibold" style="font-size:0.71rem; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4;"><i class="fa-solid fa-reply me-1"></i>' + escapeHtmlUI(tindakLanjut) + '</div>';
+      }
+      if (item.updated_by) {
+        noteCellHtml += '<div class="text-muted mt-0.5" style="font-size:0.65rem;">Oleh: ' + escapeHtmlUI(item.updated_by) + (item.updated_at ? ' · ' + escapeHtmlUI(item.updated_at) : '') + '</div>';
+      }
 
       const statusBadgeHtml = isLengkap
-        ? '<span class="d-inline-flex align-items-center gap-1 fw-bold text-success" style="font-size:0.75rem;"><i class="fa-solid fa-circle-check"></i>LENGKAP</span>'
-        : '<span class="d-inline-flex align-items-center gap-1 fw-bold text-danger" style="font-size:0.75rem;"><i class="fa-solid fa-circle-xmark"></i>BELUM LENGKAP</span>';
+        ? '<span class="d-inline-flex align-items-center gap-1 fw-bold text-success" style="font-size:0.74rem;"><i class="fa-solid fa-circle-check"></i>LENGKAP</span>'
+        : '<span class="d-inline-flex align-items-center gap-1 fw-bold text-danger" style="font-size:0.74rem;"><i class="fa-solid fa-circle-xmark"></i>BELUM LENGKAP</span>';
+
+      const pdfBtnHtml = hasPdf
+        ? '<a href="' + escapeHtmlUI(item.link_gdrive) + '" target="_blank" rel="noopener" class="btn btn-sm fw-bold py-0 px-2" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.68rem;" title="Lihat File PDF Berkas Kronis di Google Drive"><i class="fa-solid fa-file-pdf text-danger me-1"></i>Lihat PDF</a>'
+        : (canMutate
+            ? '<button type="button" class="btn btn-sm fw-semibold py-0 px-2" style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74; font-size:0.68rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Upload File PDF Berkas Kronis ke Google Drive"><i class="fa-solid fa-cloud-arrow-up me-1"></i>Upload PDF</button>'
+            : '<span class="text-muted" style="font-size:0.68rem;">Tanpa PDF</span>');
 
       const toggleStatusBtnHtml = canMutate
-        ? '<div class="mt-1">' +
-            '<button type="button" class="btn btn-sm py-0 px-2 fw-semibold" style="font-size:0.66rem; border:1px solid ' + (isLengkap ? '#cbd5e1' : '#86efac') + '; background:' + (isLengkap ? '#f8fafc' : '#f0fdf4') + '; color:' + (isLengkap ? '#475569' : '#15803d') + ';" onclick="toggleCepatStatusBerkasKronis(' + idx + ')" title="Klik untuk mengubah cepat status Lengkap / Belum Lengkap">' +
-              (isLengkap ? 'Ubah Belum Lengkap' : 'Tandai Lengkap') +
-            '</button>' +
-          '</div>'
+        ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-semibold" style="font-size:0.65rem; border:1px solid ' + (isLengkap ? '#cbd5e1' : '#86efac') + '; background:' + (isLengkap ? '#f8fafc' : '#f0fdf4') + '; color:' + (isLengkap ? '#475569' : '#15803d') + ';" onclick="toggleCepatStatusBerkasKronis(' + idx + ')" title="Ubah cepat status Lengkap / Belum Lengkap">' +
+            (isLengkap ? 'Set Belum' : 'Set Lengkap') +
+          '</button>'
         : '';
 
       const actionCellHtml = canMutate
         ? '<div class="d-inline-flex align-items-center gap-1">' +
-            '<button type="button" class="btn btn-sm fw-bold py-1 px-2" style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Upload PDF, Ubah Status Lengkap / Belum Lengkap & Keterangan Berkas">' +
+            '<button type="button" class="btn btn-sm fw-bold py-1 px-2" style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Edit Data Kronis, Note, Tindak Lanjut & Upload PDF">' +
               '<i class="fa-solid fa-pen-to-square me-1"></i>Kelola' +
             '</button>' +
             '<button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.72rem;" onclick="hapusBarisBerkasKronis(' + idx + ')" title="Hapus Baris dari Sheet Obat_Kronis">' +
@@ -24576,29 +24896,38 @@
           '</div>'
         : '<span class="text-muted small">Lihat Saja</span>';
 
+      const rowBgStyle = (!isLengkap && noteKendala) ? ' style="background:rgba(254,242,242,0.45);"' : '';
+
       return (
-        '<tr>' +
+        '<tr' + rowBgStyle + '>' +
           '<td class="text-center mono-num text-muted">' + rowNo + '</td>' +
-          '<td class="mono-num fw-bold text-dark">' + escapeHtmlUI(item.no_sep || '-') + '</td>' +
-          '<td>' +
-            '<div class="fw-bold text-dark">' + escapeHtmlUI(item.nama_pasien || '-') + '</div>' +
-            '<div class="small text-muted mono-num">RM: ' + escapeHtmlUI(item.no_rm || '-') + '</div>' +
-          '</td>' +
-          '<td>' +
-            '<div class="fw-semibold text-dark" style="font-size:0.78rem;">' + escapeHtmlUI(item.poli_klinik || '-') + '</div>' +
-            '<div class="small text-muted">' + escapeHtmlUI(item.nama_dpjp || '-') + '</div>' +
-          '</td>' +
-          '<td class="text-center mono-num fw-semibold">' + escapeHtmlUI(item.tgl_pelayanan || '-') + '</td>' +
-          '<td class="text-center">' + pdfCellHtml + '</td>' +
-          '<td class="text-center">' + statusBadgeHtml + toggleStatusBtnHtml + '</td>' +
-          '<td>' +
-            '<div style="font-size:0.78rem;">' + ketText + '</div>' +
-            (item.updated_by ? '<div class="text-muted" style="font-size:0.66rem;">Diperbarui: ' + escapeHtmlUI(item.updated_by) + (item.updated_at ? ' · ' + escapeHtmlUI(item.updated_at) : '') + '</div>' : '') +
+          '<td class="mono-num fw-semibold text-secondary" style="font-size:0.78rem;">' + escapeHtmlUI(item.no_apotik || '-') + '</td>' +
+          '<td class="mono-num fw-bold text-dark" style="font-size:0.8rem;">' + escapeHtmlUI(item.no_sep || '-') + '</td>' +
+          '<td class="mono-num text-dark" style="font-size:0.78rem;">' + escapeHtmlUI(item.no_kartu || '-') + '</td>' +
+          '<td class="fw-bold text-dark">' + escapeHtmlUI(item.nama_pasien || '-') + '</td>' +
+          '<td class="text-center mono-num fw-semibold" style="font-size:0.78rem;">' + escapeHtmlUI(formatKronisDateDisplay_(item.tgl_entry)) + '</td>' +
+          '<td class="text-end mono-num fw-bold text-dark" style="font-size:0.8rem;">' + (tagihanNum > 0 ? formatKronisRupiah_(tagihanNum, false) : '-') + '</td>' +
+          '<td>' + noteCellHtml + '</td>' +
+          '<td class="text-center">' +
+            '<div>' + statusBadgeHtml + '</div>' +
+            '<div class="d-flex justify-content-center align-items-center gap-1 mt-1 flex-wrap">' + pdfBtnHtml + toggleStatusBtnHtml + '</div>' +
           '</td>' +
           '<td class="text-center">' + actionCellHtml + '</td>' +
         '</tr>'
       );
     }).join('');
+
+    if (tfoot) {
+      tfoot.innerHTML =
+        '<tr style="background:#f0fdfa; border-top:2px solid #0f766e;">' +
+          '<td colspan="6" class="text-end fw-bold text-dark py-2">TOTAL (' + total.toLocaleString('id-ID') + ' BERKAS KRONIS)</td>' +
+          '<td class="text-end mono-num fw-bold py-2" style="color:#0f766e; font-size:0.88rem;">' + formatKronisRupiah_(totalFilteredTagihan, true) + '</td>' +
+          '<td colspan="3" class="py-2 small fw-semibold text-secondary">' +
+            '<span class="text-success me-2"><i class="fa-solid fa-circle-check me-1"></i>Lengkap: ' + totalFilteredLengkap.toLocaleString('id-ID') + '</span>' +
+            '<span class="text-danger"><i class="fa-solid fa-circle-exclamation me-1"></i>Belum Lengkap: ' + Math.max(0, total - totalFilteredLengkap).toLocaleString('id-ID') + '</span>' +
+          '</td>' +
+        '</tr>';
+    }
   }
 
   function gantiHalamanKronis(delta) {
@@ -24606,19 +24935,22 @@
     renderObatKronisTableRows_();
   }
 
-  function toggleKronisKetBoxModal() {
+  function onKronisNoteInputChangedUI() {
+    const noteEl = document.getElementById('kr_note_kendala');
+    const tlEl = document.getElementById('kr_tindak_lanjut');
     const stEl = document.getElementById('kr_status_kelengkapan');
-    const boxEl = document.getElementById('kr_box_keterangan');
-    if (!stEl || !boxEl) return;
-    if (stEl.value === 'LENGKAP') {
-      boxEl.classList.add('d-none');
-    } else {
-      boxEl.classList.remove('d-none');
+    if (!noteEl || !stEl) return;
+    const hasNote = Boolean(noteEl.value.trim());
+    const hasTl = Boolean(tlEl && tlEl.value.trim());
+    if (hasNote && !hasTl) {
+      stEl.value = 'BELUM LENGKAP';
+    } else if (!hasNote) {
+      stEl.value = 'LENGKAP';
     }
   }
 
-  function appendKronisDeficiencyChip(label) {
-    const inp = document.getElementById('kr_keterangan_berkas');
+  function appendKronisNoteChip(label) {
+    const inp = document.getElementById('kr_note_kendala');
     if (!inp) return;
     const cur = inp.value.trim();
     if (!cur) {
@@ -24626,19 +24958,34 @@
     } else if (cur.toLowerCase().indexOf(label.toLowerCase()) === -1) {
       inp.value = cur + ', ' + label;
     }
+    onKronisNoteInputChangedUI();
     inp.focus();
+  }
+
+  function setKronisTindakLanjutChip(label, markComplete) {
+    const inp = document.getElementById('kr_tindak_lanjut');
+    if (inp) {
+      const cur = inp.value.trim();
+      inp.value = !cur ? label : (cur.toLowerCase().indexOf(label.toLowerCase()) === -1 ? (cur + ' · ' + label) : cur);
+    }
+    const stEl = document.getElementById('kr_status_kelengkapan');
+    if (stEl && markComplete) {
+      stEl.value = 'LENGKAP';
+    }
   }
 
   function updateKronisDrivePathPreview() {
     const previewEl = document.getElementById('kr_drive_path_preview');
     if (!previewEl) return;
-    const noSep = (document.getElementById('kr_no_sep') && document.getElementById('kr_no_sep').value.trim().toUpperCase()) || 'NO_SEP';
-    const tgl = (document.getElementById('kr_tgl_pelayanan') && document.getElementById('kr_tgl_pelayanan').value.trim()) || new Date().toISOString().slice(0, 10);
+    const noSep = (document.getElementById('kr_no_sep') && document.getElementById('kr_no_sep').value.trim().toUpperCase()) || '';
+    const noApotik = (document.getElementById('kr_no_apotik') && document.getElementById('kr_no_apotik').value.trim().toUpperCase()) || '';
+    const fileId = noSep || noApotik || 'NO_SEP';
+    const tgl = (document.getElementById('kr_tgl_entry') && document.getElementById('kr_tgl_entry').value.trim()) || new Date().toISOString().slice(0, 10);
     const tahun = /^\d{4}/.test(tgl) ? tgl.slice(0, 4) : String(new Date().getFullYear());
     const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-01');
     const fileInput = document.getElementById('kr_file_upload');
     const hasNewFile = fileInput && fileInput.files && fileInput.files.length > 0;
-    const cleanSep = noSep.replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
+    const cleanSep = fileId.replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
     previewEl.innerHTML =
       '<i class="fa-brands fa-google-drive text-success me-1"></i>Tujuan Folder Drive: <b>Obat_Kronis / ' +
       escapeHtmlUI(tahun) + ' / ' + escapeHtmlUI(ym) + ' / ' + escapeHtmlUI(tgl) + ' / ' + escapeHtmlUI(cleanSep) + '.pdf</b>' +
@@ -24660,18 +25007,25 @@
     const todayIso = new Date().toISOString().slice(0, 10);
     document.getElementById('kr_row_number').value = item ? (item.row_number || '') : '';
     document.getElementById('kr_existing_link').value = item ? (item.link_gdrive || '') : '';
-    document.getElementById('kr_no_sep').value = item && item.no_sep !== '-' ? item.no_sep : '';
-    document.getElementById('kr_no_rm').value = item && item.no_rm !== '-' ? item.no_rm : '';
-    document.getElementById('kr_nama_pasien').value = item && item.nama_pasien !== '-' ? item.nama_pasien : '';
-    document.getElementById('kr_poli_klinik').value = item && item.poli_klinik !== '-' ? item.poli_klinik : '';
-    document.getElementById('kr_nama_dpjp').value = item && item.nama_dpjp !== '-' ? item.nama_dpjp : '';
-    document.getElementById('kr_tgl_pelayanan').value = (item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.tgl_pelayanan || ''))) ? item.tgl_pelayanan : todayIso;
-    document.getElementById('kr_status_kelengkapan').value = (item && String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP') ? 'LENGKAP' : 'BELUM LENGKAP';
-    document.getElementById('kr_keterangan_berkas').value = item ? (item.keterangan_berkas || '') : '';
+    document.getElementById('kr_no_apotik').value = item && item.no_apotik && item.no_apotik !== '-' ? item.no_apotik : '';
+    document.getElementById('kr_no_sep').value = item && item.no_sep && item.no_sep !== '-' ? item.no_sep : '';
+    document.getElementById('kr_no_kartu').value = item && item.no_kartu && item.no_kartu !== '-' ? item.no_kartu : '';
+    document.getElementById('kr_nama_pasien').value = item && item.nama_pasien && item.nama_pasien !== '-' ? item.nama_pasien : '';
+    const itemTgl = item ? (item.tgl_entry || item.tgl_pelayanan || '') : '';
+    document.getElementById('kr_tgl_entry').value = /^\d{4}-\d{2}-\d{2}$/.test(String(itemTgl)) ? itemTgl : todayIso;
+    const tagNum = item ? parseKronisTagihanClient_(item.by_tagihan) : 0;
+    document.getElementById('kr_by_tagihan').value = tagNum > 0 ? tagNum.toLocaleString('id-ID') : '';
+    document.getElementById('kr_note_kendala').value = item ? (item.note_kendala || '') : '';
+    document.getElementById('kr_tindak_lanjut').value = item ? (item.tindak_lanjut || '') : '';
+    document.getElementById('kr_status_kelengkapan').value = item
+      ? (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP' ? 'LENGKAP' : 'BELUM LENGKAP')
+      : 'LENGKAP';
 
     const titleEl = document.getElementById('modalBerkasKronisTitle');
     if (titleEl) {
-      titleEl.innerText = item ? ('Kelola Kelengkapan Berkas Kronis: ' + (item.no_sep || item.nama_pasien)) : 'Tambah Pasien & Berkas Obat Kronis';
+      titleEl.innerText = item
+        ? ('Kelola Berkas Kronis: ' + (item.nama_pasien || item.no_sep))
+        : 'Tambah Data & Berkas Obat Kronis';
     }
 
     const fileInfoEl = document.getElementById('kr_current_file_info');
@@ -24683,7 +25037,6 @@
       }
     }
 
-    toggleKronisKetBoxModal();
     updateKronisDrivePathPreview();
 
     const modalEl = document.getElementById('modalBerkasKronis');
@@ -24702,14 +25055,15 @@
 
     const rowNumber = parseInt(document.getElementById('kr_row_number').value, 10) || 0;
     const existingLink = document.getElementById('kr_existing_link').value.trim();
+    const noApotik = document.getElementById('kr_no_apotik').value.trim().toUpperCase();
     const noSep = document.getElementById('kr_no_sep').value.trim().toUpperCase();
-    const noRm = document.getElementById('kr_no_rm').value.trim();
+    const noKartu = document.getElementById('kr_no_kartu').value.trim();
     const namaPasien = document.getElementById('kr_nama_pasien').value.trim().toUpperCase();
-    const poliKlinik = document.getElementById('kr_poli_klinik').value.trim() || '-';
-    const namaDpjp = document.getElementById('kr_nama_dpjp').value.trim() || '-';
-    const tglPelayanan = document.getElementById('kr_tgl_pelayanan').value.trim() || new Date().toISOString().slice(0, 10);
+    const tglEntry = document.getElementById('kr_tgl_entry').value.trim() || new Date().toISOString().slice(0, 10);
+    const byTagihan = parseKronisTagihanClient_(document.getElementById('kr_by_tagihan').value);
+    const noteKendala = document.getElementById('kr_note_kendala').value.trim();
+    const tindakLanjut = document.getElementById('kr_tindak_lanjut').value.trim();
     const statusKelengkapan = document.getElementById('kr_status_kelengkapan').value;
-    const keteranganBerkas = statusKelengkapan === 'LENGKAP' ? '' : (document.getElementById('kr_keterangan_berkas').value.trim() || 'Berkas Kronis Belum Lengkap');
 
     const fileInput = document.getElementById('kr_file_upload');
     const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
@@ -24718,14 +25072,15 @@
     const submitPayloadToServer_ = function(base64Data, mimeType, fileName) {
       const payload = {
         row_number: rowNumber,
+        no_apotik: noApotik,
         no_sep: noSep,
-        no_rm: noRm,
+        no_kartu: noKartu,
         nama_pasien: namaPasien,
-        poli_klinik: poliKlinik,
-        nama_dpjp: namaDpjp,
-        tgl_pelayanan: tglPelayanan,
+        tgl_entry: tglEntry,
+        by_tagihan: byTagihan,
+        note_kendala: noteKendala,
+        tindak_lanjut: tindakLanjut,
         status_kelengkapan: statusKelengkapan,
-        keterangan_berkas: keteranganBerkas,
         link_gdrive: existingLink,
         fileData: base64Data || '',
         mimeType: mimeType || '',
@@ -24735,7 +25090,32 @@
       };
 
       if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
-        showInfoDialog('Penyimpanan ke Google Spreadsheet & Drive hanya aktif saat dijalankan di Web App Google Apps Script.', 'Mode Pratinjau');
+        const localSaved = normalizeKronisItemShape_(Object.assign({}, payload, {
+          row_number: rowNumber || (_obatKronisList.length + 2),
+          updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+          updated_by: payload.actorUsername
+        }));
+        let replaced = false;
+        for (let i = 0; i < _obatKronisList.length; i++) {
+          if ((rowNumber && _obatKronisList[i].row_number === rowNumber) ||
+              (noSep && noSep !== '-' && String(_obatKronisList[i].no_sep || '').toUpperCase() === noSep)) {
+            _obatKronisList[i] = localSaved;
+            replaced = true;
+            break;
+          }
+        }
+        if (!replaced) _obatKronisList.push(localSaved);
+        saveKronisCacheLocal_();
+        syncKronisYearDropdownUI_();
+        renderObatKronisPageUI(false);
+        const modalEl = document.getElementById('modalBerkasKronis');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+          const inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
+        }
+        if (typeof showToast === 'function') {
+          showToast('Data Obat Kronis disimpan pada cache lokal pratinjau.', 'success');
+        }
         return;
       }
 
@@ -24748,21 +25128,23 @@
         .withSuccessHandler(function(res) {
           if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan Berkas';
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Berkas Kronis';
           }
           if (res && res.success) {
             if (res.item) {
+              const normItem = normalizeKronisItemShape_(res.item);
               let replaced = false;
               for (let i = 0; i < _obatKronisList.length; i++) {
                 if ((rowNumber && _obatKronisList[i].row_number === rowNumber) ||
-                    (noSep && String(_obatKronisList[i].no_sep || '').toUpperCase() === noSep)) {
-                  _obatKronisList[i] = res.item;
+                    (noSep && noSep !== '-' && String(_obatKronisList[i].no_sep || '').toUpperCase() === noSep) ||
+                    (noApotik && noApotik !== '-' && String(_obatKronisList[i].no_apotik || '').toUpperCase() === noApotik)) {
+                  _obatKronisList[i] = normItem;
                   replaced = true;
                   break;
                 }
               }
               if (!replaced) {
-                _obatKronisList.unshift(res.item);
+                _obatKronisList.push(normItem);
               }
               saveKronisCacheLocal_();
               syncKronisYearDropdownUI_();
@@ -24777,7 +25159,7 @@
               if (inst) inst.hide();
             }
             if (typeof showToast === 'function') {
-              showToast(res.message || 'Kelengkapan berkas Obat Kronis berhasil disimpan.', 'success');
+              showToast(res.message || 'Berkas Obat Kronis berhasil disimpan.', 'success');
             }
           } else {
             showInfoDialog((res && res.message) || 'Gagal menyimpan berkas Obat Kronis.', 'Gagal Menyimpan');
@@ -24786,7 +25168,7 @@
         .withFailureHandler(function(err) {
           if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan Berkas';
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Berkas Kronis';
           }
           showInfoDialog('Error server saat menyimpan berkas Obat Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
         })
@@ -24815,10 +25197,8 @@
 
     const curLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
     const nextStatus = curLengkap ? 'BELUM LENGKAP' : 'LENGKAP';
-    const nextKet = nextStatus === 'LENGKAP' ? '' : (item.keterangan_berkas || 'Berkas Kronis Belum Lengkap');
 
     item.status_kelengkapan = nextStatus;
-    item.keterangan_berkas = nextKet;
     item.updated_by = currentUser ? currentUser.username : 'kronis';
     saveKronisCacheLocal_();
     renderObatKronisPageUI(false);
@@ -24827,24 +25207,25 @@
       google.script.run
         .withSuccessHandler(function(res) {
           if (res && res.success && res.item) {
-            Object.assign(item, res.item);
+            Object.assign(item, normalizeKronisItemShape_(res.item));
             saveKronisCacheLocal_();
             renderObatKronisPageUI(false);
           }
           if (typeof showToast === 'function') {
-            showToast('Status berkas ' + (item.no_sep || item.nama_pasien) + ' diubah ke ' + nextStatus + '.', 'success');
+            showToast('Status berkas ' + (item.nama_pasien || item.no_sep) + ' diubah ke ' + nextStatus + '.', 'success');
           }
         })
         .saveObatKronisRecord({
           row_number: item.row_number,
+          no_apotik: item.no_apotik,
           no_sep: item.no_sep,
-          no_rm: item.no_rm,
+          no_kartu: item.no_kartu,
           nama_pasien: item.nama_pasien,
-          poli_klinik: item.poli_klinik,
-          nama_dpjp: item.nama_dpjp,
-          tgl_pelayanan: item.tgl_pelayanan,
+          tgl_entry: item.tgl_entry,
+          by_tagihan: item.by_tagihan,
+          note_kendala: item.note_kendala,
+          tindak_lanjut: item.tindak_lanjut,
           status_kelengkapan: nextStatus,
-          keterangan_berkas: nextKet,
           link_gdrive: item.link_gdrive,
           actorRole: currentUser ? currentUser.role : 'Akses Kronis',
           actorUsername: currentUser ? currentUser.username : 'kronis'
@@ -24862,7 +25243,7 @@
       'Hapus data berkas Obat Kronis pasien "' + (item.nama_pasien || '-') + '" (No. SEP: ' + (item.no_sep || '-') + ') dari Sheet Obat_Kronis?',
       function() {
         _obatKronisList = (_obatKronisList || []).filter(function(r) {
-          return r !== item && !(r.row_number === item.row_number && r.no_sep === item.no_sep);
+          return r !== item && !(r.row_number === item.row_number && r.no_sep === item.no_sep && r.no_apotik === item.no_apotik);
         });
         saveKronisCacheLocal_();
         renderObatKronisPageUI(false);
@@ -24882,6 +25263,7 @@
             })
             .deleteObatKronisRecord({
               row_number: item.row_number,
+              no_apotik: item.no_apotik,
               no_sep: item.no_sep,
               actorRole: currentUser ? currentUser.role : 'Akses Kronis'
             });
@@ -24895,18 +25277,16 @@
       showInfoDialog('Pustaka SheetJS (XLSX) belum siap.', 'Error');
       return;
     }
-    const headers = [
-      'No_SEP', 'Nama_Pasien', 'No_RM', 'Poli_Klinik', 'Nama_DPJP',
-      'Tanggal_Pelayanan', 'Status_Kelengkapan', 'Keterangan_Berkas'
+    const aoa = [
+      ['', 'REKAP KRONIS TANGGAL 1-8', '', '', '', '', '', '', '', '', '', ''],
+      ['', 'NO.', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE', 'TINDAK LANJUT', 'TGL', 'JUMLAH BERKAS'],
+      ['', 1, '0131A05311260000006', '0131R0411126V000046', '1466507349', 'HAMIDAH', '2026-11-02', 9068, '', '', '2026-11-02', 2],
+      ['', 2, '0131A05311260000007', '0131R0411126V000076', '488092195', 'DASIM', '2026-11-02', 461013, 'UBAH INPUTAN BILLINGAN DAN RESEP SANSULIN LOG JADI 2', 'DIKASIH KE PASIENNYA HANYA 1', 'TOTAL', 2]
     ];
-    const sampleRow = [
-      '0125R0010126V000123', 'CONTOH PASIEN KRONIS', '123456', 'Poli Penyakit Dalam',
-      'dr. Contoh Sp.PD', new Date().toISOString().slice(0, 10), 'BELUM LENGKAP', 'Resep Obat Kronis Belum Ada'
-    ];
-    const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Obat_Kronis');
-    XLSX.writeFile(wb, 'Template_Import_Obat_Kronis.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, 'MINGGU KE 1');
+    XLSX.writeFile(wb, 'Template_Rekap_Obat_Kronis.xlsx');
   }
 
   function exportExcelBerkasKronis() {
@@ -24914,31 +25294,206 @@
       showInfoDialog('Pustaka SheetJS (XLSX) belum siap.', 'Error');
       return;
     }
-    const rows = (_filteredObatKronisList || []).map(function(item, idx) {
-      return {
-        'No': idx + 1,
-        'No_SEP': item.no_sep || '-',
-        'Nama_Pasien': item.nama_pasien || '-',
-        'No_RM': item.no_rm || '-',
-        'Poli_Klinik': item.poli_klinik || '-',
-        'Nama_DPJP': item.nama_dpjp || '-',
-        'Tanggal_Pelayanan': item.tgl_pelayanan || '-',
-        'Status_Kelengkapan': item.status_kelengkapan || 'BELUM LENGKAP',
-        'Keterangan_Berkas': item.status_kelengkapan === 'LENGKAP' ? 'LENGKAP' : (item.keterangan_berkas || '-'),
-        'Link_GDrive': item.link_gdrive || '-',
-        'Diperbarui_Oleh': item.updated_by || '-',
-        'Waktu_Update': item.updated_at || '-'
-      };
-    });
-    if (rows.length === 0) {
+    const list = _filteredObatKronisList || [];
+    if (list.length === 0) {
       showInfoDialog('Tidak ada data berkas Obat Kronis pada filter saat ini untuk diekspor.', 'Data Kosong');
       return;
     }
-    const ws = XLSX.utils.json_to_sheet(rows);
+
+    const dailyMap = {};
+    let totalTagihan = 0;
+    list.forEach(function(item) {
+      const tgl = String(item.tgl_entry || '-').trim();
+      dailyMap[tgl] = (dailyMap[tgl] || 0) + 1;
+      totalTagihan += parseKronisTagihanClient_(item.by_tagihan);
+    });
+    const sortedDates = Object.keys(dailyMap).sort();
+
+    const aoa = [
+      ['', 'REKAP KELENGKAPAN BERKAS OBAT KRONIS', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', 'NO.', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE', 'TINDAK LANJUT', 'STATUS KELENGKAPAN', 'LINK PDF DRIVE', 'TGL', 'JUMLAH BERKAS']
+    ];
+
+    const maxRows = Math.max(list.length, sortedDates.length + 1);
+    for (let i = 0; i < maxRows; i++) {
+      const item = list[i];
+      const dKey = i < sortedDates.length ? sortedDates[i] : (i === sortedDates.length ? 'TOTAL' : '');
+      const dVal = i < sortedDates.length ? dailyMap[sortedDates[i]] : (i === sortedDates.length ? list.length : '');
+
+      if (item) {
+        aoa.push([
+          '',
+          i + 1,
+          item.no_apotik || '-',
+          item.no_sep || '-',
+          item.no_kartu || '-',
+          item.nama_pasien || '-',
+          formatKronisDateDisplay_(item.tgl_entry),
+          parseKronisTagihanClient_(item.by_tagihan),
+          item.note_kendala || '',
+          item.tindak_lanjut || '',
+          item.status_kelengkapan || 'LENGKAP',
+          item.link_gdrive || '',
+          dKey === 'TOTAL' ? 'TOTAL' : (dKey ? formatKronisDateDisplay_(dKey) : ''),
+          dVal
+        ]);
+      } else {
+        aoa.push(['', '', '', '', '', '', '', '', '', '', '', '', dKey === 'TOTAL' ? 'TOTAL' : (dKey ? formatKronisDateDisplay_(dKey) : ''), dVal]);
+      }
+    }
+
+    aoa.push(['', 'TOTAL', '', '', '', '', '', totalTagihan, '', '', '', '', '', '']);
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Kelengkapan_Obat_Kronis');
+    XLSX.utils.book_append_sheet(wb, ws, 'REKAP_KRONIS');
     const stamp = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, 'Rekap_Kelengkapan_Berkas_Obat_Kronis_' + stamp + '.xlsx');
+  }
+
+  function parseKronisWorkbookToBatch_(workbook) {
+    const parsedBatch = [];
+    if (!workbook || !Array.isArray(workbook.SheetNames)) return parsedBatch;
+
+    workbook.SheetNames.forEach(function(sheetName) {
+      const sheet = workbook.Sheets[sheetName];
+      if (!sheet) return;
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      if (!Array.isArray(matrix) || matrix.length === 0) return;
+
+      let headerRowIdx = -1;
+      let colMap = null;
+
+      for (let r = 0; r < Math.min(15, matrix.length); r++) {
+        const row = matrix[r] || [];
+        const normCols = row.map(function(cell) {
+          return String(cell === null || cell === undefined ? '' : cell)
+            .toUpperCase()
+            .replace(/\s+/g, ' ')
+            .trim();
+        });
+
+        const idxApotik = normCols.findIndex(function(c) {
+          return c.indexOf('NO APOTIK') !== -1 || c.indexOf('NO.APOTIK') !== -1 || c === 'NO_APOTIK' || c === 'APOTIK';
+        });
+        const idxSep = normCols.findIndex(function(c) {
+          return c.indexOf('NO.SEP') !== -1 || c.indexOf('NO SEP') !== -1 || c === 'NO_SEP' || c.indexOf('KUNJUNGAN') !== -1;
+        });
+
+        if (idxApotik !== -1 || idxSep !== -1) {
+          headerRowIdx = r;
+          const idxKartu = normCols.findIndex(function(c) {
+            return c.indexOf('NO KARTU') !== -1 || c === 'NO_KARTU' || c.indexOf('KARTU') !== -1 || c === 'NO_RM' || c === 'NO RM';
+          });
+          const idxNama = normCols.findIndex(function(c) {
+            return c === 'NAMA' || c.indexOf('NAMA PASIEN') !== -1 || c === 'NAMA_PASIEN' || c === 'PASIEN';
+          });
+          const idxTgl = normCols.findIndex(function(c, cIdx) {
+            return cIdx > Math.max(idxApotik, idxSep) && (c.indexOf('TGL ENTRY') !== -1 || c === 'TGL_ENTRY' || c.indexOf('TANGGAL') !== -1 || c === 'TGL');
+          });
+          const idxTagihan = normCols.findIndex(function(c) {
+            return c.indexOf('TAGIHAN') !== -1 || c.indexOf('BIAYA') !== -1 || c === 'BY_TAGIHAN';
+          });
+          const idxNote = normCols.findIndex(function(c) {
+            return c === 'NOTE' || c.indexOf('NOTE') !== -1 || c === 'NOTE_KENDALA' || c.indexOf('KETERANGAN') !== -1 || c.indexOf('CATATAN') !== -1;
+          });
+          let idxTindakLanjut = normCols.findIndex(function(c) {
+            return c.indexOf('TINDAK LANJUT') !== -1 || c === 'TINDAK_LANJUT';
+          });
+          if (idxTindakLanjut === -1 && idxNote !== -1) {
+            const nextColHeader = normCols[idxNote + 1];
+            if (nextColHeader === '') {
+              idxTindakLanjut = idxNote + 1;
+            }
+          }
+          const idxStatus = normCols.findIndex(function(c) {
+            return c.indexOf('STATUS') !== -1;
+          });
+          const idxLink = normCols.findIndex(function(c) {
+            return c.indexOf('LINK') !== -1 || c.indexOf('GDRIVE') !== -1 || c.indexOf('PDF') !== -1;
+          });
+
+          colMap = {
+            apotik: idxApotik,
+            sep: idxSep,
+            kartu: idxKartu,
+            nama: idxNama,
+            tgl: idxTgl,
+            tagihan: idxTagihan,
+            note: idxNote,
+            tindakLanjut: idxTindakLanjut,
+            status: idxStatus,
+            link: idxLink
+          };
+          break;
+        }
+      }
+
+      if (headerRowIdx === -1 || !colMap) return;
+
+      for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+        const row = matrix[r] || [];
+        const getCell = function(idx) {
+          if (idx === undefined || idx === null || idx < 0 || idx >= row.length) return '';
+          const v = row[idx];
+          return v === null || v === undefined ? '' : String(v).trim();
+        };
+
+        const noApotik = getCell(colMap.apotik);
+        const noSep = getCell(colMap.sep);
+        const noKartu = getCell(colMap.kartu);
+        const namaPasien = getCell(colMap.nama);
+
+        if (!noApotik && !noSep && !namaPasien) continue;
+        if (/^(?:TOTAL|JUMLAH|SUBTOTAL)$/i.test(noApotik) ||
+            /^(?:TOTAL|JUMLAH|SUBTOTAL)$/i.test(noSep) ||
+            /^(?:TOTAL|JUMLAH|SUBTOTAL)$/i.test(namaPasien) ||
+            /^(?:NO\.?|NO APOTIK)$/i.test(noApotik)) {
+          continue;
+        }
+        // Abaikan baris yang hanya berisi TOTAL di kolom B sementara No Apotik & No SEP kosong
+        const firstTwoText = (String(row[0] || '') + ' ' + String(row[1] || '')).trim().toUpperCase();
+        if (firstTwoText === 'TOTAL' && !noApotik && !noSep) continue;
+
+        const rawTglVal = colMap.tgl >= 0 ? row[colMap.tgl] : '';
+        const tglEntry = normalizeKronisDateClient_(rawTglVal, noSep, noApotik) || new Date().toISOString().slice(0, 10);
+        const byTagihan = colMap.tagihan >= 0 ? parseKronisTagihanClient_(row[colMap.tagihan]) : 0;
+        const noteKendala = getCell(colMap.note);
+        let tindakLanjut = getCell(colMap.tindakLanjut);
+        // Pastikan kolom tindakLanjut tidak membaca kolom TGL dari tabel rekap samping
+        if (tindakLanjut && (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(tindakLanjut) || /^TOTAL$/i.test(tindakLanjut))) {
+          tindakLanjut = '';
+        }
+
+        const rawStatusCell = getCell(colMap.status).toUpperCase();
+        let statusKelengkapan = 'LENGKAP';
+        if (rawStatusCell === 'BELUM LENGKAP') {
+          statusKelengkapan = 'BELUM LENGKAP';
+        } else if (rawStatusCell === 'LENGKAP' || rawStatusCell === 'SIAP KLAIM') {
+          statusKelengkapan = 'LENGKAP';
+        } else {
+          // Aturan otomatis sesuai konfirmasi user: Belum Lengkap jika ada Note, Lengkap jika tanpa Note
+          statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
+        }
+
+        const linkGdrive = getCell(colMap.link);
+
+        parsedBatch.push({
+          no_apotik: noApotik || '-',
+          no_sep: noSep || '-',
+          no_kartu: noKartu || '-',
+          nama_pasien: namaPasien || '-',
+          tgl_entry: tglEntry,
+          by_tagihan: byTagihan,
+          note_kendala: noteKendala,
+          tindak_lanjut: tindakLanjut,
+          status_kelengkapan: statusKelengkapan,
+          link_gdrive: linkGdrive
+        });
+      }
+    });
+
+    return parsedBatch;
   }
 
   function uploadExcelObatKronis(e) {
@@ -24955,72 +25510,43 @@
       try {
         const data = new Uint8Array(evt.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-        if (!rawRows || rawRows.length === 0) {
-          showInfoDialog('File Excel/CSV kosong atau tidak memiliki baris data.', 'File Kosong');
-          e.target.value = '';
-          return;
-        }
-
-        const parsedBatch = [];
-        rawRows.forEach(function(r) {
-          const keys = Object.keys(r);
-          const pick = function(patterns) {
-            for (let p = 0; p < patterns.length; p++) {
-              const pat = patterns[p];
-              for (let k = 0; k < keys.length; k++) {
-                const normK = keys[k].toLowerCase().replace(/[^a-z0-9]/g, '');
-                if (normK.indexOf(pat) !== -1) {
-                  const val = String(r[keys[k]] || '').trim();
-                  if (val) return val;
-                }
-              }
-            }
-            return '';
-          };
-
-          const noSep = pick(['nosep', 'sep']);
-          const namaPasien = pick(['namapasien', 'pasien', 'nama']);
-          const noRm = pick(['norm', 'rekammedis', 'medrec', 'rm']);
-          if (!noSep && !namaPasien) return;
-
-          const poli = pick(['poliklinik', 'poli', 'ruangan', 'klinik', 'unit']) || '-';
-          const dpjp = pick(['namadpjp', 'dpjp', 'dokter']) || '-';
-          const tgl = pick(['tanggalpelayanan', 'tglpelayanan', 'tanggalregistrasi', 'tglregistrasi', 'tanggal', 'tgl']) || new Date().toISOString().slice(0, 10);
-          const st = pick(['statuskelengkapan', 'statusberkas', 'kelengkapan', 'status']) || 'BELUM LENGKAP';
-          const ket = pick(['keteranganberkas', 'keterangan', 'alasan', 'catatan']) || '';
-
-          parsedBatch.push({
-            no_sep: noSep || '-',
-            nama_pasien: namaPasien || '-',
-            no_rm: noRm || '-',
-            poli_klinik: poli,
-            nama_dpjp: dpjp,
-            tgl_pelayanan: tgl,
-            status_kelengkapan: st,
-            keterangan_berkas: ket
-          });
-        });
+        const parsedBatch = parseKronisWorkbookToBatch_(workbook);
 
         e.target.value = '';
         if (parsedBatch.length === 0) {
-          showInfoDialog('Tidak ditemukan kolom No_SEP atau Nama_Pasien yang valid pada file tersebut. Silakan gunakan tombol Template untuk mengunduh format standar.', 'Format Tidak Dikenali');
+          showInfoDialog('Tidak ditemukan baris data Rekap Kronis (NO APOTIK / NO.SEP/KUNJUNGAN / NAMA) yang valid pada file tersebut. Silakan gunakan format Rekap Kronis atau unduh Template.', 'Format Tidak Dikenali');
           return;
         }
 
+        let countLengkapBatch = 0;
+        let countBelumBatch = 0;
+        let totalTagihanBatch = 0;
+        parsedBatch.forEach(function(it) {
+          if (it.status_kelengkapan === 'LENGKAP') countLengkapBatch++;
+          else countBelumBatch++;
+          totalTagihanBatch += parseKronisTagihanClient_(it.by_tagihan);
+        });
+
         showConfirmDialog(
-          'Ditemukan ' + parsedBatch.length + ' baris pasien Obat Kronis dari file "' + file.name + '". Simpan ke Sheet Obat_Kronis sekarang?',
+          'Ditemukan ' + parsedBatch.length + ' berkas Obat Kronis dari file "' + file.name + '" ' +
+          '(Total Tagihan: ' + formatKronisRupiah_(totalTagihanBatch, true) + ' · Otomatis Lengkap: ' + countLengkapBatch + ' · Belum Lengkap/Ada Note: ' + countBelumBatch + '). ' +
+          'Simpan ke Sheet Obat_Kronis sekarang?',
           function() {
             if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
-              showInfoDialog('Import ke Google Spreadsheet hanya aktif saat dijalankan di Web App Google Apps Script.', 'Mode Pratinjau');
+              _obatKronisList = parsedBatch.map(function(it, idx) {
+                return normalizeKronisItemShape_(Object.assign({}, it, { row_number: idx + 2 }));
+              });
+              saveKronisCacheLocal_();
+              syncKronisYearDropdownUI_();
+              renderObatKronisPageUI(true);
+              showInfoDialog('Berhasil memuat ' + parsedBatch.length + ' berkas Rekap Kronis pada mode pratinjau.', 'Import Selesai');
               return;
             }
             google.script.run
               .withSuccessHandler(function(res) {
                 if (res && res.success) {
                   loadObatKronisFromServer(false);
-                  showInfoDialog(res.message || 'Import data Obat Kronis selesai.', 'Import Berhasil');
+                  showInfoDialog(res.message || 'Import Rekap Obat Kronis selesai.', 'Import Berhasil');
                 } else {
                   showInfoDialog((res && res.message) || 'Gagal mengimpor data Obat Kronis.', 'Import Gagal');
                 }
@@ -25036,7 +25562,7 @@
         );
       } catch (errParse) {
         e.target.value = '';
-        showInfoDialog('Gagal membaca file Excel/CSV: ' + errParse.message, 'Error File');
+        showInfoDialog('Gagal membaca file Excel/CSV Rekap Kronis: ' + errParse.message, 'Error File');
       }
     };
     reader.readAsArrayBuffer(file);
