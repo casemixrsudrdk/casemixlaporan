@@ -4672,7 +4672,7 @@
                   <span class="small text-muted mono-num" id="kr-table-count-label">(0 berkas)</span>
                 </div>
                 <small class="text-muted d-block mt-1">
-                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note &amp; Tindak Lanjut</b>) · Saat import, baris dengan <b>Note</b> otomatis berstatus <b>Belum Lengkap</b> dan tanpa Note berstatus <b>Lengkap</b>.
+                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry Apotek Online/Obat, By Tagihan, Note &amp; Tindak Lanjut</b>) · <b>Tgl Entry</b> adalah tanggal input Apotek Online / pemberian obat pada file rekap (bukan tanggal upload ke dashboard).
                 </small>
               </div>
 
@@ -4680,7 +4680,7 @@
                 <button type="button" class="btn-donezo-primary py-1.5 px-3 kronis-mutasi-control" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)">
                   <i class="fa-solid fa-plus"></i> Tambah Berkas Kronis
                 </button>
-                <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 kronis-mutasi-control" style="font-size:0.76rem; background:#f0fdfa; border-color:#99f6e4; color:#0f766e; cursor:pointer;" title="Import file Rekap Kronis (.xlsx / .xls / .csv) ke Sheet Obat_Kronis">
+                <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 kronis-mutasi-control" style="font-size:0.76rem; background:#f0fdfa; border-color:#99f6e4; color:#0f766e; cursor:pointer;" title="Import / Perbarui file Rekap Kronis (.xlsx / .xls / .csv) ke Sheet Obat_Kronis (Otomatis menimpa Tgl Entry sesuai file Excel)">
                   <i class="fa-solid fa-file-import"></i> Import Rekap Kronis
                   <input type="file" id="excel_kronis_upload" accept=".xlsx, .xls, .csv" class="d-none" onchange="uploadExcelObatKronis(event)">
                 </label>
@@ -4689,6 +4689,9 @@
                 </button>
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasKronis()" title="Export Rekap Kelengkapan Berkas Obat Kronis beserta Tabel Jumlah Berkas per Tanggal ke Excel (.xlsx)">
                   <i class="fa-solid fa-file-excel text-success"></i> Export Rekap Excel
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 kronis-mutasi-control" style="font-size:0.75rem; background:#fff1f2; border-color:#fecdd3; color:#be123c;" id="btnResetKronisSheet" onclick="kosongkanSemuaBerkasKronis()" title="Kosongkan / Reset seluruh baris di Sheet Obat_Kronis sebelum import ulang">
+                  <i class="fa-regular fa-trash-can"></i> Reset Sheet
                 </button>
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" id="btnRefreshKronisSheet" onclick="loadObatKronisFromServer(true)" title="Tarik ulang data terbaru dari Sheet Obat_Kronis di Google Spreadsheet">
                   <i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan
@@ -4699,13 +4702,13 @@
             <!-- Baris Filter Periode & Status Kelengkapan Berkas Kronis -->
             <div class="row g-2 align-items-end pb-3 mb-3 border-bottom">
               <div class="col-xl-2 col-md-3 col-6">
-                <label class="form-label-xs">Tahun Entry</label>
+                <label class="form-label-xs">Tahun Entry Apotek</label>
                 <select id="kr-filter-tahun" class="form-select form-select-sm fw-semibold mono-num" onchange="onChangeFilterPeriodeKronis()">
                   <option value="ALL">Semua Tahun</option>
                 </select>
               </div>
               <div class="col-xl-2 col-md-3 col-6">
-                <label class="form-label-xs">Bulan Entry</label>
+                <label class="form-label-xs">Bulan Entry Apotek</label>
                 <select id="kr-filter-bulan" class="form-select form-select-sm fw-semibold" onchange="onChangeFilterPeriodeKronis()">
                   <option value="ALL">Semua Bulan</option>
                   <option value="01">Januari</option>
@@ -4723,7 +4726,7 @@
                 </select>
               </div>
               <div class="col-xl-2 col-md-3 col-6">
-                <label class="form-label-xs">Tgl Entry</label>
+                <label class="form-label-xs">Tgl Entry Apotek</label>
                 <select id="kr-filter-hari" class="form-select form-select-sm fw-semibold mono-num" onchange="renderObatKronisPageUI(true)">
                   <option value="ALL">Semua Tgl</option>
                   <option value="01">Tgl 01</option>
@@ -4780,13 +4783,21 @@
               </div>
             </div>
 
+            <!-- Banner Deteksi Otomatis Baris yang Perlu Import Ulang Tanggal Entry Apotek Online -->
+            <div id="kr-legacy-date-warning" class="d-none mb-3 p-2.5 rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:#fffbeb; border-color:#fcd34d; color:#92400e;">
+              <div class="small">
+                <i class="fa-solid fa-triangle-exclamation text-warning me-1.5"></i>
+                <b>Terdeteksi data hasil import sebelumnya yang Tgl Entry-nya masih tercatat tanggal input dashboard:</b> Silakan klik <b>Import Rekap Kronis</b> dan pilih kembali file Excel/CSV Rekap Kronis Anda untuk memperbarui <b>Tgl Entry Apotek Online</b>, <b>No Apotik</b>, <b>No Kartu</b>, dan <b>By Tagihan</b> secara otomatis.
+              </div>
+            </div>
+
             <!-- Rekap Harian TGL & JUMLAH BERKAS (Sesuai Tabel Samping KRONIS NOVEMBER.xlsx) -->
             <div id="kr-daily-rekap-box" class="mb-3 p-2.5 rounded-3 border" style="background:#f8fafc; border-color:#e2e8f0;">
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <div class="fw-bold text-dark" style="font-size:0.78rem;">
-                  <i class="fa-solid fa-calendar-check me-1.5" style="color:#0f766e;"></i>Rekap Jumlah Berkas Kronis per Tanggal Entry (<span class="mono-num" id="kr-daily-rekap-total-lbl">Total: 0 Berkas</span>)
+                  <i class="fa-solid fa-calendar-check me-1.5" style="color:#0f766e;"></i>Rekap Jumlah Berkas Kronis per Tanggal Entry Apotek Online (<span class="mono-num" id="kr-daily-rekap-total-lbl">Total: 0 Berkas</span>)
                 </div>
-                <span class="small text-muted" style="font-size:0.71rem;">Klik kartu tanggal untuk memfilter baris pada tanggal tersebut</span>
+                <span class="small text-muted" style="font-size:0.71rem;">Klik kartu tanggal pelayanan/entry Apotek Online untuk memfilter baris</span>
               </div>
               <div id="kr-daily-rekap-strip" class="d-flex flex-wrap gap-1.5">
                 <span class="small text-muted">Belum ada data rekap harian.</span>
@@ -4803,7 +4814,7 @@
                     <th style="min-width:165px;">NO.SEP / KUNJUNGAN</th>
                     <th style="min-width:118px;">NO KARTU</th>
                     <th style="min-width:165px;">NAMA</th>
-                    <th class="text-center" style="width:105px;">TGL ENTRY</th>
+                    <th class="text-center" style="width:115px;" title="Tanggal Entry ke Apotek Online / Tanggal Pemberian Obat">TGL ENTRY</th>
                     <th class="text-end" style="min-width:115px;">BY TAGIHAN</th>
                     <th style="min-width:240px;">NOTE &amp; TINDAK LANJUT</th>
                     <th class="text-center" style="min-width:170px;">STATUS &amp; PDF DRIVE</th>
@@ -7463,7 +7474,7 @@
                 <input type="text" id="kr_nama_pasien" class="form-control form-control-sm fw-semibold" placeholder="Nama Lengkap Pasien" required>
               </div>
               <div class="col-md-3">
-                <label class="form-label fw-bold">TGL ENTRY *</label>
+                <label class="form-label fw-bold" title="Tanggal Input ke Apotek Online / Tanggal Pemberian Obat (Bukan tanggal input ke dashboard)">TGL ENTRY (APOTEK/OBAT) *</label>
                 <input type="date" id="kr_tgl_entry" class="form-control form-control-sm mono-num" required onchange="updateKronisDrivePathPreview()">
               </div>
               <div class="col-md-4">
@@ -24339,7 +24350,8 @@
   function extractKronisCodeYearMonthClient_(codeStr) {
     const clean = String(codeStr || '').trim().toUpperCase();
     if (clean.length < 12) return null;
-    const mmyy = clean.substring(8, 12);
+    const bpjsMatch = clean.match(/0131[A-Z]\d{3}(\d{2})(\d{2})/);
+    const mmyy = bpjsMatch ? (bpjsMatch[1] + bpjsMatch[2]) : clean.substring(8, 12);
     if (/^\d{4}$/.test(mmyy)) {
       const mm = parseInt(mmyy.substring(0, 2), 10);
       const yy = parseInt(mmyy.substring(2, 4), 10);
@@ -24355,6 +24367,16 @@
     const hint = extractKronisCodeYearMonthClient_(noSep) || extractKronisCodeYearMonthClient_(noApotik);
     const hintMonth = hint ? hint.month : 0;
     const pad2 = function(n) { return String(n).padStart(2, '0'); };
+
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      let y = val.getFullYear();
+      let m = val.getMonth() + 1;
+      let d = val.getDate();
+      if (hintMonth >= 1 && hintMonth <= 12 && m !== hintMonth && d === hintMonth) {
+        const tmp = m; m = d; d = tmp;
+      }
+      return y + '-' + pad2(m) + '-' + pad2(d);
+    }
 
     if (typeof val === 'number' && val > 25000 && val < 80000) {
       const utcDays = Math.floor(val - 25569);
@@ -24426,7 +24448,27 @@
       }
     }
 
-    return raw;
+    const monthMap = {
+      jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2,
+      mar: 3, maret: 3, march: 3, apr: 4, april: 4, mei: 5, may: 5,
+      jun: 6, juni: 6, june: 6, jul: 7, juli: 7, july: 7,
+      agu: 8, agustus: 8, agt: 8, aug: 8, august: 8,
+      sep: 9, september: 9, sept: 9, okt: 10, oktober: 10, oct: 10, october: 10,
+      nov: 11, november: 11, nop: 11, des: 12, desember: 12, dec: 12, december: 12
+    };
+    const textMatch = raw.match(/^(\d{1,2})[\s\-\/\.]+([a-zA-Z]+)[\s\-\/\.,]+(\d{2,4})$/);
+    if (textMatch) {
+      const day = parseInt(textMatch[1], 10);
+      const mName = textMatch[2].toLowerCase();
+      let yr = parseInt(textMatch[3], 10);
+      if (yr < 100) yr += 2000;
+      const mNum = monthMap[mName] || monthMap[mName.substring(0, 3)];
+      if (mNum && day >= 1 && day <= 31) {
+        return yr + '-' + pad2(mNum) + '-' + pad2(day);
+      }
+    }
+
+    return '';
   }
 
   function formatKronisDateDisplay_(ymd) {
@@ -24440,15 +24482,44 @@
 
   function normalizeKronisItemShape_(item) {
     if (!item || typeof item !== 'object') return null;
-    const noApotik = String(item.no_apotik || '').trim() || '-';
+    const rawApotik = String(item.no_apotik || '').trim();
+    const rawBpjs = String(item.no_bpjs || '').trim();
+    const rawRm = String(item.no_rm || '').trim();
+    const rawKartu = String(item.no_kartu || '').trim();
     const noSep = String(item.no_sep || '').trim() || '-';
-    const noKartu = String(item.no_kartu || item.no_rm || '').trim() || '-';
+
+    // Dukungan backward-compatibility jika backend menyimpan No Apotik di kolom no_bpjs pada skema 11 kolom
+    let noApotik = (rawApotik && rawApotik !== '-') ? rawApotik : '-';
+    if (noApotik === '-' && rawBpjs && rawBpjs !== '-' && (rawBpjs !== rawRm || /^0131A/i.test(rawBpjs))) {
+      if (/^0131A/i.test(rawBpjs) || (rawKartu && rawKartu !== '-' && rawBpjs !== rawKartu)) {
+        noApotik = rawBpjs;
+      }
+    }
+
+    const noKartu = (rawKartu && rawKartu !== '-') ? rawKartu : ((rawRm && rawRm !== '-') ? rawRm : '-');
     const namaPasien = String(item.nama_pasien || '').trim() || '-';
     const rawTgl = item.tgl_entry || item.tgl_pelayanan || '';
     const tglEntry = normalizeKronisDateClient_(rawTgl, noSep, noApotik) || String(rawTgl || '-').trim() || '-';
-    const byTagihan = parseKronisTagihanClient_(item.by_tagihan);
-    const noteKendala = String(item.note_kendala !== undefined ? item.note_kendala : (item.keterangan_berkas || '')).trim();
-    const tindakLanjut = String(item.tindak_lanjut || '').trim();
+
+    let byTagihan = parseKronisTagihanClient_(item.by_tagihan);
+    const rawPoli = String(item.poli_klinik || '').trim();
+    if (byTagihan === 0 && rawPoli && (/^TAG:/i.test(rawPoli) || /^\d+$/.test(rawPoli))) {
+      byTagihan = parseKronisTagihanClient_(rawPoli.replace(/^TAG:/i, ''));
+    }
+
+    let noteKendala = String(item.note_kendala !== undefined ? item.note_kendala : (item.keterangan_berkas || '')).trim();
+    let tindakLanjut = String(item.tindak_lanjut || '').trim();
+    if (noteKendala.indexOf(' || TL: ') !== -1) {
+      const parts = noteKendala.split(' || TL: ');
+      noteKendala = String(parts[0] || '').trim();
+      if (!tindakLanjut) {
+        tindakLanjut = String(parts.slice(1).join(' || TL: ') || '').trim();
+      }
+    } else if (/^TL:\s*/i.test(noteKendala) && !tindakLanjut) {
+      tindakLanjut = noteKendala.replace(/^TL:\s*/i, '').trim();
+      noteKendala = '';
+    }
+
     const rawStatus = String(item.status_kelengkapan || '').trim().toUpperCase();
     let statusKelengkapan = 'LENGKAP';
     if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
@@ -24458,6 +24529,21 @@
     } else {
       statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
     }
+
+    const updatedAt = String(item.updated_at || '').trim();
+    const updatedBy = String(item.updated_by || '').trim();
+
+    // Deteksi apakah baris ini hasil import lama yang Tgl Entry-nya terisi tanggal input dashboard (misal 2026-12-02 pada SEP 1126)
+    const hint = extractKronisCodeYearMonthClient_(noSep) || extractKronisCodeYearMonthClient_(noApotik);
+    let isLegacyMisdated = false;
+    if (noApotik === '-' && byTagihan === 0 && /^\d{4}-\d{2}-\d{2}$/.test(tglEntry) && hint) {
+      const entryMonth = parseInt(tglEntry.slice(5, 7), 10);
+      const updatedYmd = updatedAt.slice(0, 10);
+      if (entryMonth !== hint.month && (!updatedYmd || updatedYmd === tglEntry)) {
+        isLegacyMisdated = true;
+      }
+    }
+
     return {
       row_number: item.row_number || 0,
       no_apotik: noApotik,
@@ -24470,12 +24556,31 @@
       tindak_lanjut: tindakLanjut,
       status_kelengkapan: statusKelengkapan,
       no_rm: noKartu,
+      no_bpjs: noApotik,
+      poli_klinik: 'TAG:' + String(byTagihan || 0),
       tgl_pelayanan: tglEntry,
-      keterangan_berkas: noteKendala,
+      keterangan_berkas: tindakLanjut ? (noteKendala ? (noteKendala + ' || TL: ' + tindakLanjut) : ('TL: ' + tindakLanjut)) : noteKendala,
       link_gdrive: String(item.link_gdrive || '').trim(),
-      updated_at: String(item.updated_at || '').trim(),
-      updated_by: String(item.updated_by || '').trim()
+      updated_at: updatedAt,
+      updated_by: updatedBy,
+      _isLegacyMisdated: isLegacyMisdated
     };
+  }
+
+  function sortObatKronisListAscending_(list) {
+    if (!Array.isArray(list)) return [];
+    return list.sort(function(a, b) {
+      const da = String((a && a.tgl_entry) || '');
+      const db = String((b && b.tgl_entry) || '');
+      if (da !== db) return da.localeCompare(db);
+      const apA = String((a && a.no_apotik) || '');
+      const apB = String((b && b.no_apotik) || '');
+      if (apA !== '-' && apB !== '-' && apA !== apB) return apA.localeCompare(apB);
+      const spA = String((a && a.no_sep) || '');
+      const spB = String((b && b.no_sep) || '');
+      if (spA !== '-' && spB !== '-' && spA !== spB) return spA.localeCompare(spB);
+      return ((a && a.row_number) || 0) - ((b && b.row_number) || 0);
+    });
   }
 
   function loadKronisCacheLocal_() {
@@ -24484,7 +24589,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          _obatKronisList = parsed.map(normalizeKronisItemShape_).filter(Boolean);
+          _obatKronisList = sortObatKronisListAscending_(parsed.map(normalizeKronisItemShape_).filter(Boolean));
         }
       }
     } catch (e) {}
@@ -24557,7 +24662,7 @@
           btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
         }
         if (res && res.success && Array.isArray(res.items)) {
-          _obatKronisList = res.items.map(normalizeKronisItemShape_).filter(Boolean);
+          _obatKronisList = sortObatKronisListAscending_(res.items.map(normalizeKronisItemShape_).filter(Boolean));
           saveKronisCacheLocal_();
           syncKronisYearDropdownUI_();
           updateKronisNavCountersUI_();
@@ -24673,7 +24778,7 @@
       const borderCol = isSelected ? '#0f766e' : '#cbd5e1';
       const bgCol = isSelected ? '#ccfbf1' : '#ffffff';
       return (
-        '<button type="button" class="btn btn-sm text-start py-1.5 px-2.5" style="border:1.5px solid ' + borderCol + '; background:' + bgCol + '; border-radius:8px; min-width:130px;" onclick="filterKronisByExactYmd(\'' + ymd + '\')" title="Klik untuk memfilter tanggal ' + formatKronisDateDisplay_(ymd) + '">' +
+        '<button type="button" class="btn btn-sm text-start py-1.5 px-2.5" style="border:1.5px solid ' + borderCol + '; background:' + bgCol + '; border-radius:8px; min-width:130px;" onclick="filterKronisByExactYmd(\'' + ymd + '\')" title="Klik untuk memfilter Tgl Entry Apotek Online ' + formatKronisDateDisplay_(ymd) + '">' +
           '<div class="d-flex justify-content-between align-items-center gap-2">' +
             '<span class="fw-bold mono-num text-dark" style="font-size:0.74rem;">' + formatKronisDateDisplay_(ymd) + '</span>' +
             '<span class="fw-bold mono-num px-1.5 py-0 rounded" style="font-size:0.72rem; background:#0f766e; color:#fff;">' + stat.count + ' berkas</span>' +
@@ -24692,6 +24797,13 @@
   function renderObatKronisPageUI(resetPage) {
     if (resetPage) _kronisCurrentPage = 1;
     updateKronisNavCountersUI_();
+
+    const warnBanner = document.getElementById('kr-legacy-date-warning');
+    if (warnBanner) {
+      const hasMisdated = (_obatKronisList || []).some(function(it) { return it && it._isLegacyMisdated; });
+      if (hasMisdated) warnBanner.classList.remove('d-none');
+      else warnBanner.classList.add('d-none');
+    }
 
     const fTahun = (document.getElementById('kr-filter-tahun') && document.getElementById('kr-filter-tahun').value) || 'ALL';
     const fBulan = (document.getElementById('kr-filter-bulan') && document.getElementById('kr-filter-bulan').value) || 'ALL';
@@ -25070,6 +25182,9 @@
     const btn = document.getElementById('btnSimpanBerkasKronis');
 
     const submitPayloadToServer_ = function(base64Data, mimeType, fileName) {
+      const packedKet = tindakLanjut
+        ? (noteKendala ? (noteKendala + ' || TL: ' + tindakLanjut) : ('TL: ' + tindakLanjut))
+        : noteKendala;
       const payload = {
         row_number: rowNumber,
         no_apotik: noApotik,
@@ -25081,6 +25196,12 @@
         note_kendala: noteKendala,
         tindak_lanjut: tindakLanjut,
         status_kelengkapan: statusKelengkapan,
+        // Properti kompatibilitas penuh 11-kolom & 12-kolom
+        tgl_pelayanan: tglEntry,
+        no_rm: noKartu,
+        no_bpjs: noApotik,
+        poli_klinik: 'TAG:' + String(byTagihan || 0),
+        keterangan_berkas: packedKet,
         link_gdrive: existingLink,
         fileData: base64Data || '',
         mimeType: mimeType || '',
@@ -25105,6 +25226,7 @@
           }
         }
         if (!replaced) _obatKronisList.push(localSaved);
+        sortObatKronisListAscending_(_obatKronisList);
         saveKronisCacheLocal_();
         syncKronisYearDropdownUI_();
         renderObatKronisPageUI(false);
@@ -25146,6 +25268,7 @@
               if (!replaced) {
                 _obatKronisList.push(normItem);
               }
+              sortObatKronisListAscending_(_obatKronisList);
               saveKronisCacheLocal_();
               syncKronisYearDropdownUI_();
               renderObatKronisPageUI(false);
@@ -25204,6 +25327,9 @@
     renderObatKronisPageUI(false);
 
     if (typeof google !== 'undefined' && google.script && google.script.run) {
+      const packedKet = item.tindak_lanjut
+        ? (item.note_kendala ? (item.note_kendala + ' || TL: ' + item.tindak_lanjut) : ('TL: ' + item.tindak_lanjut))
+        : (item.note_kendala || '');
       google.script.run
         .withSuccessHandler(function(res) {
           if (res && res.success && res.item) {
@@ -25226,6 +25352,11 @@
           note_kendala: item.note_kendala,
           tindak_lanjut: item.tindak_lanjut,
           status_kelengkapan: nextStatus,
+          tgl_pelayanan: item.tgl_entry,
+          no_rm: item.no_kartu,
+          no_bpjs: item.no_apotik,
+          poli_klinik: 'TAG:' + String(item.by_tagihan || 0),
+          keterangan_berkas: packedKet,
           link_gdrive: item.link_gdrive,
           actorRole: currentUser ? currentUser.role : 'Akses Kronis',
           actorUsername: currentUser ? currentUser.username : 'kronis'
@@ -25268,6 +25399,69 @@
               actorRole: currentUser ? currentUser.role : 'Akses Kronis'
             });
         }
+      }
+    );
+  }
+
+  function kosongkanSemuaBerkasKronis() {
+    if (!canMutateKronisUI_()) {
+      showInfoDialog('Akses ditolak: Role Anda tidak diizinkan mengosongkan Sheet Obat_Kronis.', 'Akses Dibatasi');
+      return;
+    }
+    const totalNow = Array.isArray(_obatKronisList) ? _obatKronisList.length : 0;
+    if (totalNow === 0) {
+      showInfoDialog('Tabel Obat_Kronis saat ini sudah kosong.', 'Informasi');
+      return;
+    }
+
+    showConfirmDialog(
+      'Kosongkan / reset seluruh ' + totalNow.toLocaleString('id-ID') + ' baris data di Sheet Obat_Kronis? Tindakan ini berguna jika Anda ingin membersihkan data lama sebelum mengimpor ulang file Rekap Kronis.',
+      function() {
+        if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+          _obatKronisList = [];
+          saveKronisCacheLocal_();
+          syncKronisYearDropdownUI_();
+          renderObatKronisPageUI(true);
+          if (typeof showToast === 'function') showToast('Tabel Obat_Kronis berhasil dikosongkan.', 'info');
+          return;
+        }
+
+        const btnReset = document.getElementById('btnResetKronisSheet');
+        if (btnReset) {
+          btnReset.disabled = true;
+          btnReset.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengosongkan...';
+        }
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (btnReset) {
+              btnReset.disabled = false;
+              btnReset.innerHTML = '<i class="fa-regular fa-trash-can"></i> Reset Sheet';
+            }
+            if (res && res.success) {
+              _obatKronisList = [];
+              saveKronisCacheLocal_();
+              syncKronisYearDropdownUI_();
+              renderObatKronisPageUI(true);
+              loadObatKronisFromServer(false);
+              if (typeof showToast === 'function') {
+                showToast(res.message || 'Sheet Obat_Kronis berhasil dikosongkan.', 'info');
+              }
+            } else {
+              showInfoDialog((res && res.message) || 'Gagal mengosongkan Sheet Obat_Kronis.', 'Gagal Reset');
+            }
+          })
+          .withFailureHandler(function(err) {
+            if (btnReset) {
+              btnReset.disabled = false;
+              btnReset.innerHTML = '<i class="fa-regular fa-trash-can"></i> Reset Sheet';
+            }
+            showInfoDialog('Gagal mengosongkan Sheet Obat_Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
+          })
+          .clearAllObatKronisRecords({
+            actorRole: currentUser ? currentUser.role : 'Akses Kronis',
+            actorUsername: currentUser ? currentUser.username : 'kronis'
+          });
       }
     );
   }
@@ -25358,7 +25552,10 @@
     workbook.SheetNames.forEach(function(sheetName) {
       const sheet = workbook.Sheets[sheetName];
       if (!sheet) return;
-      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      // Baca matriks mentah (raw: true) sekaligus matriks tampilan terformat (raw: false) agar sel Tanggal Excel & nominal akurat
+      const rawMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+      const fmtMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+      const matrix = (Array.isArray(fmtMatrix) && fmtMatrix.length > 0) ? fmtMatrix : rawMatrix;
       if (!Array.isArray(matrix) || matrix.length === 0) return;
 
       let headerRowIdx = -1;
@@ -25388,15 +25585,37 @@
           const idxNama = normCols.findIndex(function(c) {
             return c === 'NAMA' || c.indexOf('NAMA PASIEN') !== -1 || c === 'NAMA_PASIEN' || c === 'PASIEN';
           });
-          const idxTgl = normCols.findIndex(function(c, cIdx) {
-            return cIdx > Math.max(idxApotik, idxSep) && (c.indexOf('TGL ENTRY') !== -1 || c === 'TGL_ENTRY' || c.indexOf('TANGGAL') !== -1 || c === 'TGL');
-          });
           const idxTagihan = normCols.findIndex(function(c) {
             return c.indexOf('TAGIHAN') !== -1 || c.indexOf('BIAYA') !== -1 || c === 'BY_TAGIHAN';
           });
           const idxNote = normCols.findIndex(function(c) {
             return c === 'NOTE' || c.indexOf('NOTE') !== -1 || c === 'NOTE_KENDALA' || c.indexOf('KETERANGAN') !== -1 || c.indexOf('CATATAN') !== -1;
           });
+
+          // Prioritaskan kolom TGL ENTRY / TGL PELAYANAN / TGL OBAT pada tabel utama (sebelum kolom TAGIHAN / NOTE)
+          let idxTgl = normCols.findIndex(function(c) {
+            return c.indexOf('TGL ENTRY') !== -1 ||
+                   c.indexOf('TGL. ENTRY') !== -1 ||
+                   c.indexOf('TGL.ENTRY') !== -1 ||
+                   c === 'TGL_ENTRY' ||
+                   c.indexOf('TGL ENTRI') !== -1 ||
+                   c.indexOf('TANGGAL ENTRY') !== -1 ||
+                   c.indexOf('TGL PELAYANAN') !== -1 ||
+                   c === 'TGL_PELAYANAN' ||
+                   c.indexOf('TGL OBAT') !== -1 ||
+                   c.indexOf('TGL RESEP') !== -1 ||
+                   c.indexOf('TGL INPUT') !== -1;
+          });
+          if (idxTgl === -1) {
+            const maxMainIdx = idxNote !== -1 ? idxNote : (idxTagihan !== -1 ? (idxTagihan + 1) : normCols.length);
+            idxTgl = normCols.findIndex(function(c, cIdx) {
+              return cIdx > Math.max(idxApotik, idxSep) && cIdx <= maxMainIdx && (c.indexOf('TANGGAL') !== -1 || c === 'TGL' || c.indexOf('TGL.') === 0);
+            });
+          }
+          if (idxTgl === -1 && idxNama !== -1 && idxTagihan === idxNama + 2) {
+            idxTgl = idxNama + 1;
+          }
+
           let idxTindakLanjut = normCols.findIndex(function(c) {
             return c.indexOf('TINDAK LANJUT') !== -1 || c === 'TINDAK_LANJUT';
           });
@@ -25431,12 +25650,18 @@
 
       if (headerRowIdx === -1 || !colMap) return;
 
+      let lastValidTglInSheet = '';
+
       for (let r = headerRowIdx + 1; r < matrix.length; r++) {
-        const row = matrix[r] || [];
+        const fmtRow = (fmtMatrix && fmtMatrix[r]) ? fmtMatrix[r] : (matrix[r] || []);
+        const rawRow = (rawMatrix && rawMatrix[r]) ? rawMatrix[r] : fmtRow;
+
         const getCell = function(idx) {
-          if (idx === undefined || idx === null || idx < 0 || idx >= row.length) return '';
-          const v = row[idx];
-          return v === null || v === undefined ? '' : String(v).trim();
+          if (idx === undefined || idx === null || idx < 0) return '';
+          const vFmt = idx < fmtRow.length ? fmtRow[idx] : '';
+          const vRaw = idx < rawRow.length ? rawRow[idx] : '';
+          const chosen = (vFmt !== null && vFmt !== undefined && String(vFmt).trim() !== '') ? vFmt : vRaw;
+          return chosen === null || chosen === undefined ? '' : String(chosen).trim();
         };
 
         const noApotik = getCell(colMap.apotik);
@@ -25451,16 +25676,33 @@
             /^(?:NO\.?|NO APOTIK)$/i.test(noApotik)) {
           continue;
         }
-        // Abaikan baris yang hanya berisi TOTAL di kolom B sementara No Apotik & No SEP kosong
-        const firstTwoText = (String(row[0] || '') + ' ' + String(row[1] || '')).trim().toUpperCase();
+        const firstTwoText = (String(fmtRow[0] || '') + ' ' + String(fmtRow[1] || '')).trim().toUpperCase();
         if (firstTwoText === 'TOTAL' && !noApotik && !noSep) continue;
 
-        const rawTglVal = colMap.tgl >= 0 ? row[colMap.tgl] : '';
-        const tglEntry = normalizeKronisDateClient_(rawTglVal, noSep, noApotik) || new Date().toISOString().slice(0, 10);
-        const byTagihan = colMap.tagihan >= 0 ? parseKronisTagihanClient_(row[colMap.tagihan]) : 0;
+        const fmtTglVal = (colMap.tgl >= 0 && colMap.tgl < fmtRow.length) ? fmtRow[colMap.tgl] : '';
+        const rawTglVal = (colMap.tgl >= 0 && colMap.tgl < rawRow.length) ? rawRow[colMap.tgl] : '';
+
+        // Pastikan membaca Tanggal Entry Apotek Online dari sel terformat maupun serial date Excel (TIDAK PERNAH fallback ke tanggal hari ini!)
+        let tglEntry = normalizeKronisDateClient_(fmtTglVal, noSep, noApotik) ||
+                       normalizeKronisDateClient_(rawTglVal, noSep, noApotik);
+
+        if (tglEntry && /^\d{4}-\d{2}-\d{2}$/.test(tglEntry)) {
+          lastValidTglInSheet = tglEntry;
+        } else if (lastValidTglInSheet) {
+          // Carry-forward tanggal dari baris di atasnya jika sel tanggal di Excel kosong / di-merge
+          tglEntry = lastValidTglInSheet;
+        } else {
+          // Jika tetap kosong di baris pertama, ambil bulan & tahun dari kode No SEP / No Apotik (misal 1126 -> 2026-11-01)
+          const hint = extractKronisCodeYearMonthClient_(noSep) || extractKronisCodeYearMonthClient_(noApotik);
+          tglEntry = hint ? (hint.year + '-' + String(hint.month).padStart(2, '0') + '-01') : '-';
+        }
+
+        const rawTagVal = (colMap.tagihan >= 0 && colMap.tagihan < rawRow.length && rawRow[colMap.tagihan] !== '')
+          ? rawRow[colMap.tagihan]
+          : ((colMap.tagihan >= 0 && colMap.tagihan < fmtRow.length) ? fmtRow[colMap.tagihan] : 0);
+        const byTagihan = parseKronisTagihanClient_(rawTagVal);
         const noteKendala = getCell(colMap.note);
         let tindakLanjut = getCell(colMap.tindakLanjut);
-        // Pastikan kolom tindakLanjut tidak membaca kolom TGL dari tabel rekap samping
         if (tindakLanjut && (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(tindakLanjut) || /^TOTAL$/i.test(tindakLanjut))) {
           tindakLanjut = '';
         }
@@ -25472,11 +25714,13 @@
         } else if (rawStatusCell === 'LENGKAP' || rawStatusCell === 'SIAP KLAIM') {
           statusKelengkapan = 'LENGKAP';
         } else {
-          // Aturan otomatis sesuai konfirmasi user: Belum Lengkap jika ada Note, Lengkap jika tanpa Note
           statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
         }
 
         const linkGdrive = getCell(colMap.link);
+        const packedKet = tindakLanjut
+          ? (noteKendala ? (noteKendala + ' || TL: ' + tindakLanjut) : ('TL: ' + tindakLanjut))
+          : noteKendala;
 
         parsedBatch.push({
           no_apotik: noApotik || '-',
@@ -25488,12 +25732,87 @@
           note_kendala: noteKendala,
           tindak_lanjut: tindakLanjut,
           status_kelengkapan: statusKelengkapan,
+          // Sertakan properti kompatibilitas penuh agar backend 11-kolom maupun 12-kolom menyimpan Tgl Entry Apotek Online dengan benar
+          tgl_pelayanan: tglEntry,
+          no_rm: noKartu || '-',
+          no_bpjs: noApotik || '-',
+          poli_klinik: 'TAG:' + String(byTagihan || 0),
+          keterangan_berkas: packedKet,
           link_gdrive: linkGdrive
         });
       }
     });
 
     return parsedBatch;
+  }
+
+  function repairLegacySkippedKronisRows_(parsedBatch, onDone) {
+    if (!Array.isArray(parsedBatch) || parsedBatch.length === 0) {
+      if (typeof onDone === 'function') onDone(0);
+      return;
+    }
+    const existingBySep = {};
+    (_obatKronisList || []).forEach(function(it) {
+      if (it && it.no_sep && it.no_sep !== '-') {
+        existingBySep[String(it.no_sep).toUpperCase()] = it;
+      }
+    });
+
+    const queue = parsedBatch.filter(function(it) {
+      const sp = String(it.no_sep || '').toUpperCase();
+      return sp && sp !== '-' && existingBySep[sp];
+    });
+
+    if (queue.length === 0) {
+      if (typeof onDone === 'function') onDone(0);
+      return;
+    }
+
+    let idx = 0;
+    let updated = 0;
+    const CONCURRENCY = 4;
+    let active = 0;
+
+    const btnRef = document.getElementById('btnRefreshKronisSheet');
+
+    const stepNext = function() {
+      if (idx >= queue.length && active === 0) {
+        if (btnRef) {
+          btnRef.disabled = false;
+          btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
+        }
+        if (typeof onDone === 'function') onDone(updated);
+        return;
+      }
+      while (active < CONCURRENCY && idx < queue.length) {
+        const item = queue[idx++];
+        active++;
+        if (btnRef) {
+          btnRef.disabled = true;
+          btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-success"></i> Sinkron Tgl Entry (' + idx + '/' + queue.length + ')...';
+        }
+        const matchExisting = existingBySep[String(item.no_sep || '').toUpperCase()];
+        const payload = Object.assign({}, item, {
+          row_number: matchExisting ? (matchExisting.row_number || 0) : 0,
+          link_gdrive: item.link_gdrive || (matchExisting ? matchExisting.link_gdrive : '') || '',
+          actorRole: currentUser ? currentUser.role : 'Akses Kronis',
+          actorUsername: currentUser ? currentUser.username : 'kronis'
+        });
+        google.script.run
+          .withSuccessHandler(function() {
+            updated++;
+            active--;
+            stepNext();
+          })
+          .withFailureHandler(function() {
+            active--;
+            stepNext();
+          })
+          .saveObatKronisRecord(payload);
+      }
+    };
+
+    stepNext();
   }
 
   function uploadExcelObatKronis(e) {
@@ -25521,37 +25840,94 @@
         let countLengkapBatch = 0;
         let countBelumBatch = 0;
         let totalTagihanBatch = 0;
+        const datesFoundMap = {};
         parsedBatch.forEach(function(it) {
           if (it.status_kelengkapan === 'LENGKAP') countLengkapBatch++;
           else countBelumBatch++;
           totalTagihanBatch += parseKronisTagihanClient_(it.by_tagihan);
+          if (it.tgl_entry && it.tgl_entry !== '-') datesFoundMap[it.tgl_entry] = true;
         });
+        const sortedDatesFound = Object.keys(datesFoundMap).sort();
+        const dateRangeInfo = sortedDatesFound.length > 0
+          ? (' · Tgl Entry Apotek Online: ' + formatKronisDateDisplay_(sortedDatesFound[0]) +
+             (sortedDatesFound.length > 1 ? (' s/d ' + formatKronisDateDisplay_(sortedDatesFound[sortedDatesFound.length - 1]) + ' [' + sortedDatesFound.length + ' hari]') : ''))
+          : '';
 
         showConfirmDialog(
           'Ditemukan ' + parsedBatch.length + ' berkas Obat Kronis dari file "' + file.name + '" ' +
-          '(Total Tagihan: ' + formatKronisRupiah_(totalTagihanBatch, true) + ' · Otomatis Lengkap: ' + countLengkapBatch + ' · Belum Lengkap/Ada Note: ' + countBelumBatch + '). ' +
-          'Simpan ke Sheet Obat_Kronis sekarang?',
+          '(Total Tagihan: ' + formatKronisRupiah_(totalTagihanBatch, true) +
+          dateRangeInfo +
+          ' · Otomatis Lengkap: ' + countLengkapBatch + ' · Belum Lengkap/Ada Note: ' + countBelumBatch + '). ' +
+          'Simpan & perbarui Tanggal Entry Apotek Online ke Sheet Obat_Kronis sekarang?',
           function() {
+            // Perbarui langsung tampilan di memori & cache lokal agar user langsung melihat Tgl Entry Apotek Online yang benar
+            const existingBySepLocal = {};
+            (_obatKronisList || []).forEach(function(oldIt) {
+              if (oldIt && oldIt.no_sep && oldIt.no_sep !== '-') {
+                existingBySepLocal[String(oldIt.no_sep).toUpperCase()] = oldIt;
+              }
+            });
+
+            const mergedLocal = parsedBatch.map(function(it, idx) {
+              const prev = existingBySepLocal[String(it.no_sep || '').toUpperCase()];
+              return normalizeKronisItemShape_(Object.assign({}, it, {
+                row_number: prev ? prev.row_number : (idx + 2),
+                link_gdrive: it.link_gdrive || (prev ? prev.link_gdrive : '') || '',
+                updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+                updated_by: currentUser ? currentUser.username : 'kronis'
+              }));
+            });
+            _obatKronisList = sortObatKronisListAscending_(mergedLocal);
+            saveKronisCacheLocal_();
+            syncKronisYearDropdownUI_();
+            renderObatKronisPageUI(true);
+
             if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
-              _obatKronisList = parsedBatch.map(function(it, idx) {
-                return normalizeKronisItemShape_(Object.assign({}, it, { row_number: idx + 2 }));
-              });
-              saveKronisCacheLocal_();
-              syncKronisYearDropdownUI_();
-              renderObatKronisPageUI(true);
-              showInfoDialog('Berhasil memuat ' + parsedBatch.length + ' berkas Rekap Kronis pada mode pratinjau.', 'Import Selesai');
+              showInfoDialog('Berhasil memuat ' + parsedBatch.length + ' berkas Rekap Kronis dengan Tgl Entry Apotek Online pada mode pratinjau.', 'Import Selesai');
               return;
             }
+
+            const btnRef = document.getElementById('btnRefreshKronisSheet');
+            if (btnRef) {
+              btnRef.disabled = true;
+              btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-success"></i> Menyimpan...';
+            }
+
             google.script.run
               .withSuccessHandler(function(res) {
                 if (res && res.success) {
+                  // Jika backend masih menjalankan Code.gs versi lama yang melewati (skip) SEP duplikat, perbarui otomatis baris lama
+                  if (res.skippedCount > 0 && res.updatedCount === undefined) {
+                    repairLegacySkippedKronisRows_(parsedBatch, function(repairedCount) {
+                      loadObatKronisFromServer(false);
+                      showInfoDialog(
+                        'Import & Perbaikan Tgl Entry Apotek Online selesai: ' +
+                        (res.addedCount || 0) + ' baris baru ditambahkan dan ' +
+                        repairedCount + ' baris lama berhasil diperbarui sesuai Tgl Entry Apotek Online.',
+                        'Import & Perbaikan Berhasil'
+                      );
+                    });
+                    return;
+                  }
+                  if (btnRef) {
+                    btnRef.disabled = false;
+                    btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
+                  }
                   loadObatKronisFromServer(false);
                   showInfoDialog(res.message || 'Import Rekap Obat Kronis selesai.', 'Import Berhasil');
                 } else {
+                  if (btnRef) {
+                    btnRef.disabled = false;
+                    btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
+                  }
                   showInfoDialog((res && res.message) || 'Gagal mengimpor data Obat Kronis.', 'Import Gagal');
                 }
               })
               .withFailureHandler(function(err) {
+                if (btnRef) {
+                  btnRef.disabled = false;
+                  btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-success"></i> Segarkan';
+                }
                 showInfoDialog('Error server saat import Obat Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
               })
               .importObatKronisBatch(parsedBatch, {
