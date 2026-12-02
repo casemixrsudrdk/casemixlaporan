@@ -4672,7 +4672,7 @@
                   <span class="small text-muted mono-num" id="kr-table-count-label">(0 berkas)</span>
                 </div>
                 <small class="text-muted d-block mt-1">
-                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry Apotek Online/Obat, By Tagihan, Note &amp; Tindak Lanjut</b>) · <b>Tgl Entry</b> adalah tanggal input Apotek Online / pemberian obat pada file rekap (bukan tanggal upload ke dashboard).
+                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry Apotek Online/Obat, By Tagihan, Note</b>) · Hanya membaca sampai kolom <b>NOTE</b> &amp; <b>Tgl Entry</b> sesuai tanggal input Apotek Online.
                 </small>
               </div>
 
@@ -4768,7 +4768,7 @@
                   <option value="ALL">Semua Status Kelengkapan</option>
                   <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP / Ada Note</option>
-                  <option value="ADA_NOTE">Memiliki Catatan NOTE / Tindak Lanjut</option>
+                  <option value="ADA_NOTE">Memiliki Catatan NOTE</option>
                   <option value="SUDAH_PDF">Sudah Upload File PDF Drive</option>
                   <option value="TANPA_PDF">Belum Upload File PDF Drive</option>
                 </select>
@@ -4816,7 +4816,7 @@
                     <th style="min-width:165px;">NAMA</th>
                     <th class="text-center" style="width:115px;" title="Tanggal Entry ke Apotek Online / Tanggal Pemberian Obat">TGL ENTRY</th>
                     <th class="text-end" style="min-width:115px;">BY TAGIHAN</th>
-                    <th style="min-width:240px;">NOTE &amp; TINDAK LANJUT</th>
+                    <th style="min-width:240px;">NOTE</th>
                     <th class="text-center" style="min-width:170px;">STATUS &amp; PDF DRIVE</th>
                     <th class="text-center" style="width:130px;">AKSI</th>
                   </tr>
@@ -7484,7 +7484,7 @@
             </div>
           </div>
 
-          <!-- BAGIAN 2: NOTE, TINDAK LANJUT, STATUS KELENGKAPAN & UPLOAD PDF KRONIS -->
+          <!-- BAGIAN 2: NOTE, STATUS KELENGKAPAN & UPLOAD PDF KRONIS -->
           <div class="modal-bento-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
               <div class="fw-bold text-dark" style="font-size:0.86rem;">
@@ -7509,10 +7509,10 @@
               <div class="col-md-6">
                 <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
                 <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold">
-                  <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
+                  <option value="LENGKAP">LENGKAP (Tanpa Note / Sudah Lengkap)</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP (Ada Note / Kekurangan)</option>
                 </select>
-                <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala yang belum selesai, atau pilih <b>LENGKAP</b> jika sudah PDF &amp; Cek.</div>
+                <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala, atau <b>LENGKAP</b> jika tanpa Note.</div>
               </div>
 
               <div class="col-md-12">
@@ -7525,18 +7525,6 @@
                   <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('HASIL LAB LDL / GULA BELUM DILAMPIRKAN')">+ Hasil Lab LDL/Gula</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('RESEP OBAT KRONIS BELUM ADA')">+ Resep Kronis Belum Ada</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendKronisNoteChip('PROTOKOL TERAPI KRONIS BELUM ADA')">+ Protokol Terapi</button>
-                </div>
-              </div>
-
-              <div class="col-md-12">
-                <label class="form-label fw-bold" style="color:#0f766e;">TINDAK LANJUT / KETERANGAN PENYELESAIAN (Kolom Kanan Note)</label>
-                <input type="text" id="kr_tindak_lanjut" class="form-control form-control-sm" placeholder="Contoh: SUDAH DILAMPIRKAN / SIMVAS TIDAK JADI DIKRONISKAN / SUDAH PDF & CEK...">
-                <div class="d-flex flex-wrap gap-1.5 mt-1.5">
-                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Tindak Lanjut Cepat:</span>
-                  <button type="button" class="btn btn-sm btn-outline-success py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('SUDAH DILAMPIRKAN', true)">+ Sudah Dilampirkan (Set Lengkap)</button>
-                  <button type="button" class="btn btn-sm btn-outline-success py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('SUDAH PDF & CEK', true)">+ Sudah PDF &amp; Cek (Set Lengkap)</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('SUDAH DIPERBAIKI BILLING & RESEP', true)">+ Sudah Diperbaiki Billing/Resep</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="setKronisTindakLanjutChip('TIDAK JADI DIKRONISKAN', false)">+ Tidak Jadi Dikroniskan</button>
                 </div>
               </div>
             </div>
@@ -24320,10 +24308,27 @@
 
   function parseKronisTagihanClient_(val) {
     if (val === null || val === undefined || val === '') return 0;
-    if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
+    if (typeof val === 'number') {
+      if (isNaN(val)) return 0;
+      // Jika Excel membaca angka ribuan bertitik Indonesia (misal 218.351 atau 19.460) sebagai float desimal (< 10000)
+      if (!Number.isInteger(val) && Math.abs(val) > 0 && Math.abs(val) < 10000) {
+        return Math.round(val * 1000);
+      }
+      return Math.round(val);
+    }
     let s = String(val).trim();
     if (!s || s === '-') return 0;
     s = s.replace(/^[Rr][Pp]\.?\s*/, '').trim();
+    // Hapus sen .00 atau ,00 di akhir HANYA jika didahului pemisah ribuan (misal 218.351,00 atau 218,351.00)
+    s = s.replace(/^(\d{1,3}(?:[.,]\d{3})+)[.,]00$/, '$1');
+    if (/^\d{1,3}([.,]\d{3})+$/.test(s)) {
+      const n = parseInt(s.replace(/[^\d-]/g, ''), 10);
+      return isNaN(n) ? 0 : n;
+    }
+    if (/^\d{1,3}\.\d{1,2}$/.test(s)) {
+      const f = parseFloat(s);
+      return isNaN(f) ? 0 : Math.round(f * 1000);
+    }
     s = s.replace(/[.,]00$/, '');
     const digits = s.replace(/[^\d-]/g, '');
     const num = parseInt(digits, 10);
@@ -24508,15 +24513,9 @@
     }
 
     let noteKendala = String(item.note_kendala !== undefined ? item.note_kendala : (item.keterangan_berkas || '')).trim();
-    let tindakLanjut = String(item.tindak_lanjut || '').trim();
     if (noteKendala.indexOf(' || TL: ') !== -1) {
-      const parts = noteKendala.split(' || TL: ');
-      noteKendala = String(parts[0] || '').trim();
-      if (!tindakLanjut) {
-        tindakLanjut = String(parts.slice(1).join(' || TL: ') || '').trim();
-      }
-    } else if (/^TL:\s*/i.test(noteKendala) && !tindakLanjut) {
-      tindakLanjut = noteKendala.replace(/^TL:\s*/i, '').trim();
+      noteKendala = String(noteKendala.split(' || TL: ')[0] || '').trim();
+    } else if (/^TL:\s*/i.test(noteKendala)) {
       noteKendala = '';
     }
 
@@ -24553,13 +24552,12 @@
       tgl_entry: tglEntry,
       by_tagihan: byTagihan,
       note_kendala: noteKendala,
-      tindak_lanjut: tindakLanjut,
       status_kelengkapan: statusKelengkapan,
       no_rm: noKartu,
       no_bpjs: noApotik,
       poli_klinik: 'TAG:' + String(byTagihan || 0),
       tgl_pelayanan: tglEntry,
-      keterangan_berkas: tindakLanjut ? (noteKendala ? (noteKendala + ' || TL: ' + tindakLanjut) : ('TL: ' + tindakLanjut)) : noteKendala,
+      keterangan_berkas: noteKendala,
       link_gdrive: String(item.link_gdrive || '').trim(),
       updated_at: updatedAt,
       updated_by: updatedBy,
@@ -24878,7 +24876,7 @@
     _filteredObatKronisList = periodMatched.filter(function(item) {
       const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
-      const hasNote = Boolean(String(item.note_kendala || '').trim() || String(item.tindak_lanjut || '').trim());
+      const hasNote = Boolean(String(item.note_kendala || '').trim());
       if (fStatus === 'LENGKAP' && !isLengkap) return false;
       if (fStatus === 'BELUM LENGKAP' && isLengkap) return false;
       if (fStatus === 'ADA_NOTE' && !hasNote) return false;
@@ -24895,7 +24893,6 @@
           formatKronisDateDisplay_(item.tgl_entry),
           item.by_tagihan,
           item.note_kendala,
-          item.tindak_lanjut,
           item.status_kelengkapan
         ].join(' ').toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -24965,7 +24962,6 @@
       const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
       const noteKendala = String(item.note_kendala || '').trim();
-      const tindakLanjut = String(item.tindak_lanjut || '').trim();
       const tagihanNum = parseKronisTagihanClient_(item.by_tagihan);
 
       let noteCellHtml = '';
@@ -24973,9 +24969,6 @@
         noteCellHtml += '<div class="fw-semibold text-danger" style="font-size:0.76rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + escapeHtmlUI(noteKendala) + '</div>';
       } else {
         noteCellHtml += '<div class="text-success fw-semibold" style="font-size:0.75rem;"><i class="fa-solid fa-check me-1"></i>Tanpa Catatan Kendala</div>';
-      }
-      if (tindakLanjut) {
-        noteCellHtml += '<div class="mt-1 px-2 py-0.5 rounded d-inline-block fw-semibold" style="font-size:0.71rem; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4;"><i class="fa-solid fa-reply me-1"></i>' + escapeHtmlUI(tindakLanjut) + '</div>';
       }
       if (item.updated_by) {
         noteCellHtml += '<div class="text-muted mt-0.5" style="font-size:0.65rem;">Oleh: ' + escapeHtmlUI(item.updated_by) + (item.updated_at ? ' · ' + escapeHtmlUI(item.updated_at) : '') + '</div>';
@@ -25049,16 +25042,10 @@
 
   function onKronisNoteInputChangedUI() {
     const noteEl = document.getElementById('kr_note_kendala');
-    const tlEl = document.getElementById('kr_tindak_lanjut');
     const stEl = document.getElementById('kr_status_kelengkapan');
     if (!noteEl || !stEl) return;
     const hasNote = Boolean(noteEl.value.trim());
-    const hasTl = Boolean(tlEl && tlEl.value.trim());
-    if (hasNote && !hasTl) {
-      stEl.value = 'BELUM LENGKAP';
-    } else if (!hasNote) {
-      stEl.value = 'LENGKAP';
-    }
+    stEl.value = hasNote ? 'BELUM LENGKAP' : 'LENGKAP';
   }
 
   function appendKronisNoteChip(label) {
@@ -25072,18 +25059,6 @@
     }
     onKronisNoteInputChangedUI();
     inp.focus();
-  }
-
-  function setKronisTindakLanjutChip(label, markComplete) {
-    const inp = document.getElementById('kr_tindak_lanjut');
-    if (inp) {
-      const cur = inp.value.trim();
-      inp.value = !cur ? label : (cur.toLowerCase().indexOf(label.toLowerCase()) === -1 ? (cur + ' · ' + label) : cur);
-    }
-    const stEl = document.getElementById('kr_status_kelengkapan');
-    if (stEl && markComplete) {
-      stEl.value = 'LENGKAP';
-    }
   }
 
   function updateKronisDrivePathPreview() {
@@ -25128,7 +25103,6 @@
     const tagNum = item ? parseKronisTagihanClient_(item.by_tagihan) : 0;
     document.getElementById('kr_by_tagihan').value = tagNum > 0 ? tagNum.toLocaleString('id-ID') : '';
     document.getElementById('kr_note_kendala').value = item ? (item.note_kendala || '') : '';
-    document.getElementById('kr_tindak_lanjut').value = item ? (item.tindak_lanjut || '') : '';
     document.getElementById('kr_status_kelengkapan').value = item
       ? (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP' ? 'LENGKAP' : 'BELUM LENGKAP')
       : 'LENGKAP';
@@ -25174,7 +25148,6 @@
     const tglEntry = document.getElementById('kr_tgl_entry').value.trim() || new Date().toISOString().slice(0, 10);
     const byTagihan = parseKronisTagihanClient_(document.getElementById('kr_by_tagihan').value);
     const noteKendala = document.getElementById('kr_note_kendala').value.trim();
-    const tindakLanjut = document.getElementById('kr_tindak_lanjut').value.trim();
     const statusKelengkapan = document.getElementById('kr_status_kelengkapan').value;
 
     const fileInput = document.getElementById('kr_file_upload');
@@ -25182,9 +25155,6 @@
     const btn = document.getElementById('btnSimpanBerkasKronis');
 
     const submitPayloadToServer_ = function(base64Data, mimeType, fileName) {
-      const packedKet = tindakLanjut
-        ? (noteKendala ? (noteKendala + ' || TL: ' + tindakLanjut) : ('TL: ' + tindakLanjut))
-        : noteKendala;
       const payload = {
         row_number: rowNumber,
         no_apotik: noApotik,
@@ -25194,14 +25164,13 @@
         tgl_entry: tglEntry,
         by_tagihan: byTagihan,
         note_kendala: noteKendala,
-        tindak_lanjut: tindakLanjut,
         status_kelengkapan: statusKelengkapan,
-        // Properti kompatibilitas penuh 11-kolom & 12-kolom
+        // Properti kompatibilitas penuh 11-kolom
         tgl_pelayanan: tglEntry,
         no_rm: noKartu,
         no_bpjs: noApotik,
         poli_klinik: 'TAG:' + String(byTagihan || 0),
-        keterangan_berkas: packedKet,
+        keterangan_berkas: noteKendala,
         link_gdrive: existingLink,
         fileData: base64Data || '',
         mimeType: mimeType || '',
@@ -25327,9 +25296,6 @@
     renderObatKronisPageUI(false);
 
     if (typeof google !== 'undefined' && google.script && google.script.run) {
-      const packedKet = item.tindak_lanjut
-        ? (item.note_kendala ? (item.note_kendala + ' || TL: ' + item.tindak_lanjut) : ('TL: ' + item.tindak_lanjut))
-        : (item.note_kendala || '');
       google.script.run
         .withSuccessHandler(function(res) {
           if (res && res.success && res.item) {
@@ -25350,13 +25316,12 @@
           tgl_entry: item.tgl_entry,
           by_tagihan: item.by_tagihan,
           note_kendala: item.note_kendala,
-          tindak_lanjut: item.tindak_lanjut,
           status_kelengkapan: nextStatus,
           tgl_pelayanan: item.tgl_entry,
           no_rm: item.no_kartu,
           no_bpjs: item.no_apotik,
           poli_klinik: 'TAG:' + String(item.by_tagihan || 0),
-          keterangan_berkas: packedKet,
+          keterangan_berkas: item.note_kendala || '',
           link_gdrive: item.link_gdrive,
           actorRole: currentUser ? currentUser.role : 'Akses Kronis',
           actorUsername: currentUser ? currentUser.username : 'kronis'
@@ -25472,10 +25437,10 @@
       return;
     }
     const aoa = [
-      ['', 'REKAP KRONIS TANGGAL 1-8', '', '', '', '', '', '', '', '', '', ''],
-      ['', 'NO.', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE', 'TINDAK LANJUT', 'TGL', 'JUMLAH BERKAS'],
-      ['', 1, '0131A05311260000006', '0131R0411126V000046', '1466507349', 'HAMIDAH', '2026-11-02', 9068, '', '', '2026-11-02', 2],
-      ['', 2, '0131A05311260000007', '0131R0411126V000076', '488092195', 'DASIM', '2026-11-02', 461013, 'UBAH INPUTAN BILLINGAN DAN RESEP SANSULIN LOG JADI 2', 'DIKASIH KE PASIENNYA HANYA 1', 'TOTAL', 2]
+      ['', 'REKAP KRONIS TANGGAL 1-8', '', '', '', '', '', '', ''],
+      ['', 'NO.', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE'],
+      ['', 1, '0131A05311260000006', '0131R0411126V000046', '1466507349', 'HAMIDAH', '02/11/2026', 9068, ''],
+      ['', 2, '0131A05311260000007', '0131R0411126V000076', '488092195', 'DASIM', '02/11/2026', 461013, 'UBAH INPUTAN BILLINGAN DAN RESEP SANSULIN LOG JADI 2']
     ];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     const wb = XLSX.utils.book_new();
@@ -25494,49 +25459,34 @@
       return;
     }
 
-    const dailyMap = {};
     let totalTagihan = 0;
     list.forEach(function(item) {
-      const tgl = String(item.tgl_entry || '-').trim();
-      dailyMap[tgl] = (dailyMap[tgl] || 0) + 1;
       totalTagihan += parseKronisTagihanClient_(item.by_tagihan);
     });
-    const sortedDates = Object.keys(dailyMap).sort();
 
     const aoa = [
-      ['', 'REKAP KELENGKAPAN BERKAS OBAT KRONIS', '', '', '', '', '', '', '', '', '', '', ''],
-      ['', 'NO.', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE', 'TINDAK LANJUT', 'STATUS KELENGKAPAN', 'LINK PDF DRIVE', 'TGL', 'JUMLAH BERKAS']
+      ['', 'REKAP KELENGKAPAN BERKAS OBAT KRONIS', '', '', '', '', '', '', '', '', ''],
+      ['', 'NO.', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE', 'STATUS KELENGKAPAN', 'LINK PDF DRIVE']
     ];
 
-    const maxRows = Math.max(list.length, sortedDates.length + 1);
-    for (let i = 0; i < maxRows; i++) {
+    for (let i = 0; i < list.length; i++) {
       const item = list[i];
-      const dKey = i < sortedDates.length ? sortedDates[i] : (i === sortedDates.length ? 'TOTAL' : '');
-      const dVal = i < sortedDates.length ? dailyMap[sortedDates[i]] : (i === sortedDates.length ? list.length : '');
-
-      if (item) {
-        aoa.push([
-          '',
-          i + 1,
-          item.no_apotik || '-',
-          item.no_sep || '-',
-          item.no_kartu || '-',
-          item.nama_pasien || '-',
-          formatKronisDateDisplay_(item.tgl_entry),
-          parseKronisTagihanClient_(item.by_tagihan),
-          item.note_kendala || '',
-          item.tindak_lanjut || '',
-          item.status_kelengkapan || 'LENGKAP',
-          item.link_gdrive || '',
-          dKey === 'TOTAL' ? 'TOTAL' : (dKey ? formatKronisDateDisplay_(dKey) : ''),
-          dVal
-        ]);
-      } else {
-        aoa.push(['', '', '', '', '', '', '', '', '', '', '', '', dKey === 'TOTAL' ? 'TOTAL' : (dKey ? formatKronisDateDisplay_(dKey) : ''), dVal]);
-      }
+      aoa.push([
+        '',
+        i + 1,
+        item.no_apotik || '-',
+        item.no_sep || '-',
+        item.no_kartu || '-',
+        item.nama_pasien || '-',
+        formatKronisDateDisplay_(item.tgl_entry),
+        parseKronisTagihanClient_(item.by_tagihan),
+        item.note_kendala || '',
+        item.status_kelengkapan || 'LENGKAP',
+        item.link_gdrive || ''
+      ]);
     }
 
-    aoa.push(['', 'TOTAL', '', '', '', '', '', totalTagihan, '', '', '', '', '', '']);
+    aoa.push(['', 'TOTAL', '', '', '', '', '', totalTagihan, '', '', '']);
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     const wb = XLSX.utils.book_new();
@@ -25552,7 +25502,7 @@
     workbook.SheetNames.forEach(function(sheetName) {
       const sheet = workbook.Sheets[sheetName];
       if (!sheet) return;
-      // Baca matriks mentah (raw: true) sekaligus matriks tampilan terformat (raw: false) agar sel Tanggal Excel & nominal akurat
+      // Baca matriks mentah (raw: true) sekaligus matriks tampilan terformat (raw: false) agar sel Tanggal Excel & nominal ribuan akurat
       const rawMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
       const fmtMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
       const matrix = (Array.isArray(fmtMatrix) && fmtMatrix.length > 0) ? fmtMatrix : rawMatrix;
@@ -25579,21 +25529,31 @@
 
         if (idxApotik !== -1 || idxSep !== -1) {
           headerRowIdx = r;
-          const idxKartu = normCols.findIndex(function(c) {
-            return c.indexOf('NO KARTU') !== -1 || c === 'NO_KARTU' || c.indexOf('KARTU') !== -1 || c === 'NO_RM' || c === 'NO RM';
-          });
-          const idxNama = normCols.findIndex(function(c) {
-            return c === 'NAMA' || c.indexOf('NAMA PASIEN') !== -1 || c === 'NAMA_PASIEN' || c === 'PASIEN';
-          });
-          const idxTagihan = normCols.findIndex(function(c) {
-            return c.indexOf('TAGIHAN') !== -1 || c.indexOf('BIAYA') !== -1 || c === 'BY_TAGIHAN';
-          });
+          // Cari batas kolom NOTE terlebih dahulu: HANYA baca kolom sampai kolom NOTE saja!
           const idxNote = normCols.findIndex(function(c) {
             return c === 'NOTE' || c.indexOf('NOTE') !== -1 || c === 'NOTE_KENDALA' || c.indexOf('KETERANGAN') !== -1 || c.indexOf('CATATAN') !== -1;
           });
+          const maxColIdx = idxNote !== -1 ? idxNote : (normCols.length - 1);
 
-          // Prioritaskan kolom TGL ENTRY / TGL PELAYANAN / TGL OBAT pada tabel utama (sebelum kolom TAGIHAN / NOTE)
-          let idxTgl = normCols.findIndex(function(c) {
+          const findColUpToNote = function(predicate) {
+            for (let cIdx = 0; cIdx <= maxColIdx && cIdx < normCols.length; cIdx++) {
+              if (predicate(normCols[cIdx], cIdx)) return cIdx;
+            }
+            return -1;
+          };
+
+          const idxKartu = findColUpToNote(function(c) {
+            return c.indexOf('NO KARTU') !== -1 || c === 'NO_KARTU' || c.indexOf('KARTU') !== -1 || c === 'NO_RM' || c === 'NO RM';
+          });
+          const idxNama = findColUpToNote(function(c) {
+            return c === 'NAMA' || c.indexOf('NAMA PASIEN') !== -1 || c === 'NAMA_PASIEN' || c === 'PASIEN';
+          });
+          const idxTagihan = findColUpToNote(function(c) {
+            return c.indexOf('TAGIHAN') !== -1 || c.indexOf('BIAYA') !== -1 || c === 'BY_TAGIHAN';
+          });
+
+          // Prioritaskan kolom TGL ENTRY / TGL PELAYANAN / TGL OBAT pada tabel utama (sebelum/sampai kolom NOTE)
+          let idxTgl = findColUpToNote(function(c) {
             return c.indexOf('TGL ENTRY') !== -1 ||
                    c.indexOf('TGL. ENTRY') !== -1 ||
                    c.indexOf('TGL.ENTRY') !== -1 ||
@@ -25607,31 +25567,15 @@
                    c.indexOf('TGL INPUT') !== -1;
           });
           if (idxTgl === -1) {
-            const maxMainIdx = idxNote !== -1 ? idxNote : (idxTagihan !== -1 ? (idxTagihan + 1) : normCols.length);
-            idxTgl = normCols.findIndex(function(c, cIdx) {
-              return cIdx > Math.max(idxApotik, idxSep) && cIdx <= maxMainIdx && (c.indexOf('TANGGAL') !== -1 || c === 'TGL' || c.indexOf('TGL.') === 0);
+            idxTgl = findColUpToNote(function(c, cIdx) {
+              return cIdx > Math.max(idxApotik, idxSep) && (c.indexOf('TANGGAL') !== -1 || c === 'TGL' || c.indexOf('TGL.') === 0);
             });
           }
           if (idxTgl === -1 && idxNama !== -1 && idxTagihan === idxNama + 2) {
             idxTgl = idxNama + 1;
           }
 
-          let idxTindakLanjut = normCols.findIndex(function(c) {
-            return c.indexOf('TINDAK LANJUT') !== -1 || c === 'TINDAK_LANJUT';
-          });
-          if (idxTindakLanjut === -1 && idxNote !== -1) {
-            const nextColHeader = normCols[idxNote + 1];
-            if (nextColHeader === '') {
-              idxTindakLanjut = idxNote + 1;
-            }
-          }
-          const idxStatus = normCols.findIndex(function(c) {
-            return c.indexOf('STATUS') !== -1;
-          });
-          const idxLink = normCols.findIndex(function(c) {
-            return c.indexOf('LINK') !== -1 || c.indexOf('GDRIVE') !== -1 || c.indexOf('PDF') !== -1;
-          });
-
+          // Hanya baca kolom sampai kolom NOTE saja (seluruh kolom di sebelah kanan NOTE diabaikan)
           colMap = {
             apotik: idxApotik,
             sep: idxSep,
@@ -25640,9 +25584,7 @@
             tgl: idxTgl,
             tagihan: idxTagihan,
             note: idxNote,
-            tindakLanjut: idxTindakLanjut,
-            status: idxStatus,
-            link: idxLink
+            maxCol: maxColIdx
           };
           break;
         }
@@ -25653,8 +25595,12 @@
       let lastValidTglInSheet = '';
 
       for (let r = headerRowIdx + 1; r < matrix.length; r++) {
-        const fmtRow = (fmtMatrix && fmtMatrix[r]) ? fmtMatrix[r] : (matrix[r] || []);
-        const rawRow = (rawMatrix && rawMatrix[r]) ? rawMatrix[r] : fmtRow;
+        // Potong pembacaan baris hanya sampai kolom NOTE (maxCol + 1)
+        const sliceLimit = colMap.maxCol >= 0 ? (colMap.maxCol + 1) : undefined;
+        const fmtRowFull = (fmtMatrix && fmtMatrix[r]) ? fmtMatrix[r] : (matrix[r] || []);
+        const rawRowFull = (rawMatrix && rawMatrix[r]) ? rawMatrix[r] : fmtRowFull;
+        const fmtRow = sliceLimit !== undefined ? fmtRowFull.slice(0, sliceLimit) : fmtRowFull;
+        const rawRow = sliceLimit !== undefined ? rawRowFull.slice(0, sliceLimit) : rawRowFull;
 
         const getCell = function(idx) {
           if (idx === undefined || idx === null || idx < 0) return '';
@@ -25697,30 +25643,16 @@
           tglEntry = hint ? (hint.year + '-' + String(hint.month).padStart(2, '0') + '-01') : '-';
         }
 
+        // Prioritaskan teks terformat pada BY TAGIHAN (misal "218.351") agar pemisah titik ribuan tidak dibaca sebagai desimal
+        const fmtTagVal = (colMap.tagihan >= 0 && colMap.tagihan < fmtRow.length && String(fmtRow[colMap.tagihan]).trim() !== '')
+          ? fmtRow[colMap.tagihan]
+          : '';
         const rawTagVal = (colMap.tagihan >= 0 && colMap.tagihan < rawRow.length && rawRow[colMap.tagihan] !== '')
           ? rawRow[colMap.tagihan]
-          : ((colMap.tagihan >= 0 && colMap.tagihan < fmtRow.length) ? fmtRow[colMap.tagihan] : 0);
-        const byTagihan = parseKronisTagihanClient_(rawTagVal);
+          : 0;
+        const byTagihan = parseKronisTagihanClient_(fmtTagVal !== '' ? fmtTagVal : rawTagVal);
         const noteKendala = getCell(colMap.note);
-        let tindakLanjut = getCell(colMap.tindakLanjut);
-        if (tindakLanjut && (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(tindakLanjut) || /^TOTAL$/i.test(tindakLanjut))) {
-          tindakLanjut = '';
-        }
-
-        const rawStatusCell = getCell(colMap.status).toUpperCase();
-        let statusKelengkapan = 'LENGKAP';
-        if (rawStatusCell === 'BELUM LENGKAP') {
-          statusKelengkapan = 'BELUM LENGKAP';
-        } else if (rawStatusCell === 'LENGKAP' || rawStatusCell === 'SIAP KLAIM') {
-          statusKelengkapan = 'LENGKAP';
-        } else {
-          statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
-        }
-
-        const linkGdrive = getCell(colMap.link);
-        const packedKet = tindakLanjut
-          ? (noteKendala ? (noteKendala + ' || TL: ' + tindakLanjut) : ('TL: ' + tindakLanjut))
-          : noteKendala;
+        const statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
 
         parsedBatch.push({
           no_apotik: noApotik || '-',
@@ -25730,15 +25662,14 @@
           tgl_entry: tglEntry,
           by_tagihan: byTagihan,
           note_kendala: noteKendala,
-          tindak_lanjut: tindakLanjut,
           status_kelengkapan: statusKelengkapan,
-          // Sertakan properti kompatibilitas penuh agar backend 11-kolom maupun 12-kolom menyimpan Tgl Entry Apotek Online dengan benar
+          // Sertakan properti kompatibilitas penuh 11-kolom
           tgl_pelayanan: tglEntry,
           no_rm: noKartu || '-',
           no_bpjs: noApotik || '-',
           poli_klinik: 'TAG:' + String(byTagihan || 0),
-          keterangan_berkas: packedKet,
-          link_gdrive: linkGdrive
+          keterangan_berkas: noteKendala,
+          link_gdrive: ''
         });
       }
     });
