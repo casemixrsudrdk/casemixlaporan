@@ -24308,6 +24308,11 @@
 
   function parseKronisTagihanClient_(val) {
     if (val === null || val === undefined || val === '') return 0;
+    if (val instanceof Date) {
+      if (isNaN(val.getTime())) return 0;
+      const serial = Math.round(Date.UTC(val.getFullYear(), val.getMonth(), val.getDate()) / 86400000 + 25569);
+      return serial > 0 ? serial : 0;
+    }
     if (typeof val === 'number') {
       if (isNaN(val)) return 0;
       // Jika Excel membaca angka ribuan bertitik Indonesia (misal 218.351 atau 19.460) sebagai float desimal (< 10000)
@@ -24318,11 +24323,20 @@
     }
     let s = String(val).trim();
     if (!s || s === '-') return 0;
+    // Jika sel Kolom F di Google Sheets sempat terformat Tanggal YYYY-MM-DD (misal "1924-10-28" dari angka 9068)
+    const ymdSerialMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (ymdSerialMatch) {
+      const yr = parseInt(ymdSerialMatch[1], 10);
+      const mo = parseInt(ymdSerialMatch[2], 10);
+      const dy = parseInt(ymdSerialMatch[3], 10);
+      const serial = Math.round(Date.UTC(yr, mo - 1, dy) / 86400000 + 25569);
+      if (serial > 0) return serial;
+    }
     s = s.replace(/^[Rr][Pp]\.?\s*/, '').trim();
     // Hapus sen .00 atau ,00 di akhir HANYA jika didahului pemisah ribuan (misal 218.351,00 atau 218,351.00)
     s = s.replace(/^(\d{1,3}(?:[.,]\d{3})+)[.,]00$/, '$1');
     if (/^\d{1,3}([.,]\d{3})+$/.test(s)) {
-      const n = parseInt(s.replace(/[^\d-]/g, ''), 10);
+      const n = parseInt(s.replace(/[^\d]/g, ''), 10);
       return isNaN(n) ? 0 : n;
     }
     if (/^\d{1,3}\.\d{1,2}$/.test(s)) {
@@ -24330,7 +24344,7 @@
       return isNaN(f) ? 0 : Math.round(f * 1000);
     }
     s = s.replace(/[.,]00$/, '');
-    const digits = s.replace(/[^\d-]/g, '');
+    const digits = s.replace(/[^\d]/g, '');
     const num = parseInt(digits, 10);
     return isNaN(num) ? 0 : num;
   }
