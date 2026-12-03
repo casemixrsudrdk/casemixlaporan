@@ -2650,22 +2650,24 @@ function inferPoliFromDpjp_(dpjpStr, jenisRawat) {
   if (!d || d === "-") {
     return String(jenisRawat || "").toUpperCase().indexOf("IGD") !== -1 ? "IGD" : "IGD / Umum";
   }
-  if (/\bsp\.?\s*pd(\b|,|\(|-|$)/i.test(d)) return "Penyakit Dalam";
-  if (/\bsp\.?\s*a(\b|,|\(|$)/i.test(d) && !/\bsp\.?\s*an(\b|,|\(|$)/i.test(d)) return "Anak";
-  if (/\bsp\.?\s*og(\b|,|\(|$)/i.test(d)) return "Obgyn";
-  if (/\bsp\.?\s*b(\b|,|\(|$)/i.test(d) && !/\bsp\.?\s*(bm|bs|bp|ba|btkv)(\b|,|\(|$)/i.test(d)) return "Bedah";
-  if (/\bsp\.?\s*(n|s)(\b|,|\(|$)/i.test(d)) return "Neurologi";
-  if (/\bsp\.?\s*jp(\b|,|\(|$)/i.test(d)) return "Jantung";
-  if (/\bsp\.?\s*p(\b|,|\(|$)/i.test(d)) return "Paru";
+  if (/\bsp\.?\s*p\.?\s*d(\b|,|\(|-|$)/i.test(d) || /\b(?:rury\s+maharani|ryan\s+tresna)\b/i.test(d)) return "Penyakit Dalam";
+  if ((/\bsp\.?\s*a(\b|,|\(|$)/i.test(d) && !/\bsp\.?\s*an(\b|,|\(|-|$)/i.test(d)) || /\berick\s+kristianto\b/i.test(d)) return "Anak";
+  if (/\bsp\.?\s*o\.?\s*g(\b|,|\(|$)/i.test(d) || /\b(?:jeffr[iy]\s+syaputra|yandi\s+jayaprana|pasca\s+alfajra)\b/i.test(d)) return "Obgyn";
+  if ((/\bsp\.?\s*b(\b|,|\(|$)/i.test(d) && !/\bsp\.?\s*(bm|bs|bp|ba|btkv)(\b|,|\(|$)/i.test(d)) || /\bditto\s+ruldifar\b/i.test(d)) return "Bedah";
+  if (/\bsp\.?\s*(n|s)(\b|,|\(|$)/i.test(d) || /\bfitriani\s+tri\s+rahayu\b/i.test(d)) return "Neurologi";
+  if (/\bsp\.?\s*j\.?\s*p(\b|,|\(|$)/i.test(d)) return "Jantung";
+  if (/\bsp\.?\s*p(\b|,|\(|$)/i.test(d) && !/\bsp\.?\s*(?:pd|pk|pa)(\b|,|\(|$)/i.test(d)) return "Paru";
   if (/\bsp\.?\s*m(\b|,|\(|$)/i.test(d)) return "Mata";
   if (/\bsp\.?\s*tht/i.test(d)) return "THT";
   if (/\bsp\.?\s*(kk|dve)(\b|,|\(|$)/i.test(d)) return "Kulit & Kelamin";
   if (/\bsp\.?\s*kj(\b|,|\(|$)/i.test(d)) return "Jiwa";
   if (/\bsp\.?\s*(kfr|rm)(\b|,|\(|$)/i.test(d)) return "Rehabilitasi Medik";
-  if (/\bsp\.?\s*ot(\b|,|\(|$)/i.test(d)) return "Orthopedi";
+  if (/\bsp\.?\s*o\.?\s*t(\b|,|\(|$)/i.test(d)) return "Orthopedi";
   if (/\bsp\.?\s*u(\b|,|\(|$)/i.test(d)) return "Urologi";
-  if (/\bsp\.?\s*an(\b|,|\(|$)/i.test(d)) return "Anestesi";
-  if (/\bdrg\.?\b|\bsp\.?\s*(bm|kg|ort|perio|pros)(\b|,|\(|$)/i.test(d)) return "Gigi & Mulut";
+  if (/\bsp\.?\s*an(\b|,|\(|-|$)/i.test(d) || /\b(?:muhammad\s+husein|fuad\s+nasrulhaq)\b/i.test(d)) return "Anestesi";
+  if (/\bsp\.?\s*rad(\b|,|\(|$)/i.test(d) || /\bbernadin\s+rexy\b/i.test(d)) return "Radiologi";
+  if (/\bsp\.?\s*p\.?\s*k(\b|,|\(|$)/i.test(d) || /\bnurlisha\s+ardhilla\b/i.test(d)) return "Patologi Klinik";
+  if (/\bdrg\.?\b|\bsp\.?\s*(bm|kg|ort|perio|pros)(\b|,|\(|$)/i.test(d) || /\berlinda\b/i.test(d)) return "Gigi & Mulut";
   if (String(jenisRawat || "").toUpperCase().indexOf("IGD") !== -1) return "IGD";
   return "IGD / Umum";
 }
@@ -3070,12 +3072,20 @@ function resolveRuanganOrPoli_(jenisRawat, namaRuangan, dpjp, nomorKamar, namaPa
     const fromBed = lookupInpatientRoomFromBed_(nomorKamar || "", roomRules);
     return fromBed || "-";
   }
+  const isEmergencyContext = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawRuang) || String(jenisRawat || "").toUpperCase().indexOf("IGD") !== -1;
+  const dpjpSpecialtyPoli = inferPoliFromDpjp_(dpjp, isEmergencyContext ? "IGD" : jenisRawat);
+
+  // Apabila DPJP memiliki spesialisasi klinis yang spesifik (mis. Sp.PD -> Penyakit Dalam, Sp.B -> Bedah, Sp.A -> Anak, Sp.OG -> Obgyn, Sp.N -> Neurologi, drg -> Gigi & Mulut),
+  // maka Poliklinik Rawat Jalan WAJIB mengikuti spesialisasi DPJP tersebut agar tidak tertukar pada kasus Rujuk Internal antar-poli.
+  if (dpjpSpecialtyPoli && dpjpSpecialtyPoli !== "IGD" && dpjpSpecialtyPoli !== "IGD / Umum") {
+    return dpjpSpecialtyPoli;
+  }
+
   if (!isGenericRuangOrInstalasi_(rawRuang) && !isInvalidRoomOrPoliValue_(rawRuang, namaPasien)) {
     const cleanPoli = normalizeOutpatientPoliName_(rawRuang);
     if (cleanPoli) return cleanPoli;
   }
-  const isEmergencyContext = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawRuang) || String(jenisRawat || "").toUpperCase().indexOf("IGD") !== -1;
-  return inferPoliFromDpjp_(dpjp, isEmergencyContext ? "IGD" : jenisRawat);
+  return dpjpSpecialtyPoli;
 }
 
 function evaluateRawatInapVsJalan(kelasRawat, tglRegistrasi, tglPulang, defaultLayanan) {
