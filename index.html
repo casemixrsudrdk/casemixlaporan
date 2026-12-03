@@ -27644,87 +27644,485 @@
     }
   }
 
+  function detectJsPdfImageFormat_(dataUri) {
+    var s = String(dataUri || "").trim();
+    if (/^data:image\/jpe?g/i.test(s)) return "JPEG";
+    if (/^data:image\/webp/i.test(s)) return "WEBP";
+    return "PNG";
+  }
+
+  function stripNotulenHtmlToPlainLines_(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return [];
+    if (/<(?:ul|ol|li|div|p|b|strong)\b/i.test(s)) {
+      s = s
+        .replace(/<li\b[^>]*>/gi, "\n• ")
+        .replace(/<\/(?:li|div|p|ul|ol)>/gi, "\n")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<(?:b|strong)\b[^>]*>([\s\S]*?)<\/(?:b|strong)>/gi, "**$1**")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, "\"")
+        .replace(/&#39;/g, "'");
+    }
+    return s.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+  }
+
+  function drawRichInlineTokensJsPdf_(doc, textStr, startX, startY, maxWidth, lineHeight, pageBottomY, onNewPage) {
+    var raw = String(textStr || "").trim();
+    if (!raw) return startY;
+
+    // Ubah pola "Sub-Judul: isi" menjadi "**Sub-Judul:** isi" bila belum ada tanda **
+    if (raw.indexOf("**") === -1) {
+      raw = raw.replace(/^([^:]{3,75}:)\s*/, "**$1** ");
+    }
+
+    var segments = [];
+    var regex = /\*\*([^*]+)\*\*/g;
+    var lastIdx = 0;
+    var match;
+    while ((match = regex.exec(raw)) !== null) {
+      if (match.index > lastIdx) {
+        segments.push({ text: raw.slice(lastIdx, match.index), bold: false });
+      }
+      segments.push({ text: match[1], bold: true });
+      lastIdx = regex.lastIndex;
+    }
+    if (lastIdx < raw.length) {
+      segments.push({ text: raw.slice(lastIdx), bold: false });
+    }
+
+    var words = [];
+    for (var s = 0; s < segments.length; s++) {
+      var seg = segments[s];
+      var parts = seg.text.split(/(\s+)/);
+      for (var p = 0; p < parts.length; p++) {
+        var tk = parts[p];
+        if (!tk) continue;
+        if (/^\s+$/.test(tk)) {
+          words.push({ text: " ", bold: seg.bold, isSpace: true });
+        } else {
+          words.push({ text: tk, bold: seg.bold, isSpace: false });
+        }
+      }
+    }
+
+    var lines = [];
+    var currentLine = [];
+    var currentWidth = 0;
+
+    for (var w = 0; w < words.length; w++) {
+      var wordObj = words[w];
+      if (wordObj.isSpace && currentLine.length === 0) continue;
+      doc.setFont("helvetica", wordObj.bold ? "bold" : "normal");
+      var wWidth = doc.getTextWidth(wordObj.text);
+
+      if (currentLine.length > 0 && currentWidth + wWidth > maxWidth) {
+        // Hapus spasi di ujung kanan baris
+        if (currentLine[currentLine.length - 1].isSpace) {
+          currentLine.pop();
+        }
+        lines.push(currentLine);
+        currentLine = [];
+        currentWidth = 0;
+        if (wordObj.isSpace) continue;
+      }
+      currentLine.push({ text: wordObj.text, bold: wordObj.bold, isSpace: wordObj.isSpace, width: wWidth });
+      currentWidth += wWidth;
+    }
+    if (currentLine.length > 0) {
+      if (currentLine[currentLine.length - 1].isSpace) {
+        currentLine.pop();
+      }
+      lines.push(currentLine);
+    }
+
+    var curY = startY;
+    for (var l = 0; l < lines.length; l++) {
+      if (curY + lineHeight > pageBottomY) {
+        curY = onNewPage();
+      }
+      var lineTokens = lines[l];
+      var isLastLine = (l === lines.length - 1);
+      var nonSpaceCount = 0;
+      var totalTokensWidth = 0;
+      var spaceCount = 0;
+      for (var t = 0; t < lineTokens.length; t++) {
+        totalTokensWidth += lineTokens[t].width;
+        if (lineTokens[t].isSpace) spaceCount++;
+        else nonSpaceCount++;
+      }
+
+      // Justify baris penuh (kecuali baris terakhir paragraf) agar rapi rata kiri-kanan seperti PDF resmi
+      var extraSpace = (!isLastLine && spaceCount > 0 && totalTokensWidth > maxWidth * 0.72)
+        ? (maxWidth - totalTokensWidth) / spaceCount
+        : 0;
+
+      var curX = startX;
+      for (var k = 0; k < lineTokens.length; k++) {
+        var tok = lineTokens[k];
+        if (tok.isSpace) {
+          curX += tok.width + extraSpace;
+        } else {
+          doc.setFont("helvetica", tok.bold ? "bold" : "normal");
+          doc.text(tok.text, curX, curY);
+          curX += tok.width;
+        }
+      }
+      curY += lineHeight;
+    }
+
+    doc.setFont("helvetica", "normal");
+    return curY;
+  }
+
+  function generateVectorNotulensiPdfWithJsPdf_(rec, fileName) {
+    var JsPdfCtor = (typeof window !== "undefined" && window.jspdf && window.jspdf.jsPDF)
+      || (typeof jsPDF !== "undefined" ? jsPDF : null);
+    if (!JsPdfCtor) return false;
+
+    var doc = new JsPdfCtor({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4",
+      compress: true
+    });
+
+    var pageW = 210;
+    var pageH = 297;
+    var marginL = 20;
+    var marginR = 20;
+    var contentW = pageW - marginL - marginR; // 170 mm
+    var pageBottomY = pageH - 18;
+
+    var logos = resolveNotulensiTwoLogosFromDrive_();
+    var karawangLogo = logos.leftLogo || KARAWANG_LOGO_PNG_DATA_URI_;
+    var rsudLogo = logos.rightLogo || RSUD_LOGO_PNG_DATA_URI_;
+    var signImg = String((rec && (rec.sign_photo || rec.ttd_data_uri)) || "").trim() || getDefaultChandraSignatureSvgDataUri_();
+
+    function drawKopSuratOnCurrentPage() {
+      var topY = 12;
+      // Logo Kiri: Pemkab Karawang
+      try {
+        if (karawangLogo) {
+          doc.addImage(karawangLogo, detectJsPdfImageFormat_(karawangLogo), marginL + 1, topY, 19, 22, undefined, "FAST");
+        }
+      } catch (e1) {}
+
+      // Logo Kanan: RSUD Rengasdengklok (tanpa Kemenkes)
+      try {
+        if (rsudLogo) {
+          doc.addImage(rsudLogo, detectJsPdfImageFormat_(rsudLogo), pageW - marginR - 21, topY + 0.5, 20, 21, undefined, "FAST");
+        }
+      } catch (e2) {}
+
+      var centerX = pageW / 2;
+      doc.setTextColor(0, 0, 0);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(11.5);
+      doc.text("PEMERINTAH KABUPATEN KARAWANG", centerX, topY + 5, { align: "center" });
+      doc.text("DINAS KESEHATAN", centerX, topY + 10, { align: "center" });
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text("RUMAH SAKIT UMUM DAERAH RENGASDENGKLOK", centerX, topY + 15.5, { align: "center" });
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.2);
+      doc.text("Jl.Tugu Proklamasi Desa Amansari Kec.Rengasdengklok Telp:(0267) 4866789", centerX, topY + 19.8, { align: "center" });
+
+      // Baris Email dengan warna biru pada email seperti PDF resmi
+      var emailPrefix = "E-mail : ";
+      var emailAddr = "rsud.rengasdengklok@karawangkab.go.id";
+      var emailSuffix = " Kode pos : 41352";
+      var wPref = doc.getTextWidth(emailPrefix);
+      var wAddr = doc.getTextWidth(emailAddr);
+      var wSuff = doc.getTextWidth(emailSuffix);
+      var totalEmailW = wPref + wAddr + wSuff;
+      var emailStartX = centerX - (totalEmailW / 2);
+      var emailY = topY + 23.6;
+
+      doc.setTextColor(0, 0, 0);
+      doc.text(emailPrefix, emailStartX, emailY);
+      doc.setTextColor(0, 0, 238);
+      doc.text(emailAddr, emailStartX + wPref, emailY);
+      doc.setDrawColor(0, 0, 238);
+      doc.setLineWidth(0.2);
+      doc.line(emailStartX + wPref, emailY + 0.5, emailStartX + wPref + wAddr, emailY + 0.5);
+      doc.setTextColor(0, 0, 0);
+      doc.text(emailSuffix, emailStartX + wPref + wAddr, emailY);
+
+      // Garis Ganda Kop Surat
+      var lineY = topY + 27.2;
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.75);
+      doc.line(marginL, lineY, pageW - marginR, lineY);
+      doc.setLineWidth(0.25);
+      doc.line(marginL, lineY + 1.1, pageW - marginR, lineY + 1.1);
+
+      return lineY + 8.5;
+    }
+
+    var curY = drawKopSuratOnCurrentPage();
+
+    // Judul NOTULEN
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11.5);
+    doc.setTextColor(0, 0, 0);
+    doc.text("NOTULEN", pageW / 2, curY, { align: "center" });
+    curY += 7.5;
+
+    // Metadata Rapat
+    var hariTanggal = formatHariTanggalIndoNotulen_(rec && rec.tanggal_rapat);
+    var waktuStr = String((rec && rec.waktu_rapat) || "10.30 - selesai").trim() || "10.30 - selesai";
+    var tempatStr = String((rec && (rec.tempat_lokasi || rec.tempat_rapat)) || "Aula RSUD Rengasdengklok").trim() || "Aula RSUD Rengasdengklok";
+    var pimpinanStr = String((rec && rec.pimpinan_rapat) || "dr. Dhian Novianti").trim() || "dr. Dhian Novianti";
+    var notulisStr = String((rec && rec.notulis) || "Chandra Muhammad, S.T").trim() || "Chandra Muhammad, S.T";
+    var rawPeserta = String((rec && (rec.peserta_rapat || rec.jumlah_peserta)) || "18 Partisipan").trim() || "18 Partisipan";
+    var pesertaStr = /^\d+$/.test(rawPeserta) ? (rawPeserta + " Partisipan") : rawPeserta;
+    var kegiatanStr = resolveEffectiveNotulensiKegiatanTitle_(rec);
+
+    var metaRows = [
+      ["Kegiatan", kegiatanStr],
+      ["Hari/Tanggal", hariTanggal],
+      ["Waktu", waktuStr],
+      ["Tempat", tempatStr],
+      ["Pimpinan Kegiatan", pimpinanStr],
+      ["Notulis", notulisStr],
+      ["Peserta", pesertaStr]
+    ];
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    var labelColW = 36;
+    var colonColW = 4;
+    var valColW = contentW - labelColW - colonColW;
+
+    for (var m = 0; m < metaRows.length; m++) {
+      var lbl = metaRows[m][0];
+      var val = String(metaRows[m][1] || "-");
+      var wrappedVal = doc.splitTextToSize(val, valColW);
+      doc.text(lbl, marginL, curY);
+      doc.text(":", marginL + labelColW, curY);
+      for (var v = 0; v < wrappedVal.length; v++) {
+        doc.text(wrappedVal[v], marginL + labelColW + colonColW, curY);
+        if (v < wrappedVal.length - 1) curY += 4.8;
+      }
+      curY += 5.4;
+    }
+
+    curY += 2.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Pembahasan:", marginL, curY);
+    curY += 5.8;
+
+    var rawPembahasan = String((rec && (rec.ringkasan_pembahasan || rec.pembahasan_html || rec.ringkasan_eksekutif)) || "").trim();
+    var rawKeputusan = String((rec && rec.poin_keputusan) || "").trim();
+    var rawTindakLanjut = String((rec && rec.tindak_lanjut) || "").trim();
+
+    if (!rawPembahasan && rec && (rec.transkrip_sumber || rec.transkrip_mentah)) {
+      var extracted = extractStructuredNotulensiClient_(rec.transkrip_sumber || rec.transkrip_mentah || "", kegiatanStr);
+      rawPembahasan = extracted.ringkasan_pembahasan || "";
+      if (!rawKeputusan) rawKeputusan = extracted.poin_keputusan || "";
+      if (!rawTindakLanjut) rawTindakLanjut = extracted.tindak_lanjut || "";
+    }
+
+    var pembahasanLines = stripNotulenHtmlToPlainLines_(rawPembahasan);
+    var lineH = 4.9;
+
+    function startStandardNewPage() {
+      doc.addPage();
+      return 18;
+    }
+
+    for (var i = 0; i < pembahasanLines.length; i++) {
+      var pLine = pembahasanLines[i];
+      if (/^\d+\.\s+/.test(pLine)) {
+        // Judul Bab Bernomor
+        if (curY > 22) curY += 2.2;
+        if (curY + lineH * 2 > pageBottomY) {
+          curY = startStandardNewPage();
+        }
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        var cleanHeading = pLine.replace(/\*\*/g, "");
+        var wrappedHead = doc.splitTextToSize(cleanHeading, contentW);
+        for (var h = 0; h < wrappedHead.length; h++) {
+          if (curY + lineH > pageBottomY) curY = startStandardNewPage();
+          doc.text(wrappedHead[h], marginL, curY);
+          curY += lineH;
+        }
+        doc.setFont("helvetica", "normal");
+        curY += 1.0;
+      } else if (/^[•\-*]\s+/.test(pLine)) {
+        // Bullet Item
+        var cleanBullet = pLine.replace(/^[•\-*]\s+/, "").trim();
+        if (curY + lineH > pageBottomY) {
+          curY = startStandardNewPage();
+        }
+        var bulletIndentX = marginL + 5.5;
+        var bulletTextX = marginL + 9.2;
+        var bulletMaxW = contentW - 9.2;
+        doc.setFont("helvetica", "bold");
+        doc.text("•", bulletIndentX, curY);
+        doc.setFont("helvetica", "normal");
+        curY = drawRichInlineTokensJsPdf_(doc, cleanBullet, bulletTextX, curY, bulletMaxW, lineH, pageBottomY, startStandardNewPage);
+        curY += 1.4;
+      } else {
+        if (curY + lineH > pageBottomY) {
+          curY = startStandardNewPage();
+        }
+        curY = drawRichInlineTokensJsPdf_(doc, pLine, marginL, curY, contentW, lineH, pageBottomY, startStandardNewPage);
+        curY += 1.4;
+      }
+    }
+
+    // Bagian KESIMPULAN DAN TINDAK LANJUT
+    var kesimpulanSrc = String(rawTindakLanjut || rawKeputusan || "").trim();
+    var kesimpulanLines = stripNotulenHtmlToPlainLines_(kesimpulanSrc).map(function(l) {
+      return l.replace(/^\d+[.)]\s*|^[-*•]\s*/, "").trim();
+    }).filter(Boolean);
+
+    if (kesimpulanLines.length > 0) {
+      if (curY + 28 > pageBottomY) {
+        doc.addPage();
+        curY = drawKopSuratOnCurrentPage();
+      } else {
+        curY += 5.5;
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10.5);
+      doc.text("KESIMPULAN DAN TINDAK LANJUT", marginL, curY);
+      curY += 6.2;
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      for (var kIdx = 0; kIdx < kesimpulanLines.length; kIdx++) {
+        if (curY + lineH > pageBottomY) {
+          curY = startStandardNewPage();
+        }
+        var numStr = (kIdx + 1) + ".";
+        var numX = marginL + 3.5;
+        var itemX = marginL + 9.5;
+        var itemMaxW = contentW - 9.5;
+        doc.setFont("helvetica", "normal");
+        doc.text(numStr, numX, curY);
+        curY = drawRichInlineTokensJsPdf_(doc, kesimpulanLines[kIdx], itemX, curY, itemMaxW, lineH, pageBottomY, startStandardNewPage);
+        curY += 1.5;
+      }
+    }
+
+    // Blok Tanda Tangan Notulis di Kanan Bawah
+    if (curY + 38 > pageBottomY) {
+      curY = startStandardNewPage();
+    } else {
+      curY += 8;
+    }
+
+    var signCenterX = pageW - marginR - 32;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Notulis", signCenterX, curY, { align: "center" });
+
+    try {
+      if (signImg) {
+        doc.addImage(signImg, detectJsPdfImageFormat_(signImg), signCenterX - 18, curY + 2, 36, 17, undefined, "FAST");
+      }
+    } catch (eSign) {}
+
+    doc.text(notulisStr, signCenterX, curY + 23, { align: "center" });
+
+    // Halaman Lampiran DOKUMENTASI (bila ada foto dokumentasi)
+    var activeDocPhotos = (rec && Array.isArray(rec.doc_photos)) ? rec.doc_photos.filter(Boolean) : [];
+    if (activeDocPhotos.length > 0) {
+      doc.addPage();
+      var docY = drawKopSuratOnCurrentPage();
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11.5);
+      doc.text("DOKUMENTASI", pageW / 2, docY, { align: "center" });
+      docY += 6;
+
+      var boxTop = docY;
+      var boxH = pageH - boxTop - 18;
+      doc.setDrawColor(120, 120, 120);
+      doc.setLineWidth(0.3);
+      doc.rect(marginL, boxTop, contentW, boxH);
+
+      var countP = Math.min(activeDocPhotos.length, 2);
+      var slotH = (boxH - 16) / countP;
+      for (var dp = 0; dp < countP; dp++) {
+        try {
+          var photoUri = activeDocPhotos[dp];
+          var pW = contentW - 20;
+          var pH = Math.min(slotH - 4, 96);
+          var pX = marginL + 10;
+          var pY = boxTop + 6 + dp * (slotH + 2);
+          doc.addImage(photoUri, detectJsPdfImageFormat_(photoUri), pX, pY, pW, pH, undefined, "FAST");
+        } catch (ePhoto) {}
+      }
+    }
+
+    // Halaman Lampiran ABSENSI (bila ada foto lembar absensi)
+    var activeAbsensi = String((rec && rec.absensi_photo) || "").trim();
+    if (activeAbsensi) {
+      doc.addPage();
+      var absY = drawKopSuratOnCurrentPage();
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11.5);
+      doc.text("ABSENSI", pageW / 2, absY, { align: "center" });
+      absY += 6;
+
+      var absBoxTop = absY;
+      var absBoxH = pageH - absBoxTop - 18;
+      doc.setDrawColor(120, 120, 120);
+      doc.setLineWidth(0.3);
+      doc.rect(marginL, absBoxTop, contentW, absBoxH);
+
+      try {
+        doc.addImage(activeAbsensi, detectJsPdfImageFormat_(activeAbsensi), marginL + 8, absBoxTop + 6, contentW - 16, absBoxH - 12, undefined, "FAST");
+      } catch (eAbs) {}
+    }
+
+    doc.save(fileName);
+    return true;
+  }
+
   function exportNotulensiRecordToPdf_(rec) {
     if (!rec) return;
-    setNotulensiStatusBanner_("Menyiapkan logo Kop Surat & dokumen PDF Notulen...", "amber");
+    setNotulensiStatusBanner_("Menyiapkan logo Kop Surat & membuat PDF Resmi Notulen...", "amber");
 
     ensureNotulensiDriveLogosReady_(function() {
-      var docHtml = buildOfficialNotulenDocumentHtml_(rec, false);
       var fileName = buildOfficialNotulenFileName_(rec, "pdf");
+      try {
+        var ok = generateVectorNotulensiPdfWithJsPdf_(rec, fileName);
+        if (ok) {
+          setNotulensiStatusBanner_("File PDF resmi (" + fileName + ") berhasil diunduh.", "emerald");
+          return;
+        }
+      } catch (vecErr) {
+        console.error("Vector jsPDF error:", vecErr);
+      }
 
-      if (typeof html2pdf !== "undefined") {
-        var prevScrollX = window.scrollX || window.pageXOffset || 0;
-        var prevScrollY = window.scrollY || window.pageYOffset || 0;
-        window.scrollTo(0, 0);
-
-        var wrapper = document.createElement("div");
-        wrapper.style.position = "fixed";
-        wrapper.style.top = "0";
-        wrapper.style.left = "0";
-        wrapper.style.width = "740px";
-        wrapper.style.background = "#ffffff";
-        wrapper.style.padding = "0";
-        wrapper.style.margin = "0";
-        wrapper.style.zIndex = "-9999";
-        wrapper.style.opacity = "1";
-        wrapper.style.pointerEvents = "none";
-        wrapper.innerHTML = docHtml;
-        document.body.appendChild(wrapper);
-
-        var targetEl = wrapper.firstElementChild || wrapper;
-
-        waitForImagesInContainer_(wrapper, function() {
-          var opt = {
-            margin: [12, 14, 14, 14],
-            filename: fileName,
-            image: { type: "jpeg", quality: 0.98 },
-            html2canvas: {
-              scale: 2,
-              useCORS: true,
-              allowTaint: true,
-              logging: false,
-              scrollY: 0,
-              scrollX: 0,
-              windowWidth: 740,
-              backgroundColor: "#ffffff"
-            },
-            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-            pagebreak: { mode: ["css", "legacy"] }
-          };
-
-          html2pdf().set(opt).from(targetEl).save().then(function() {
-            if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
-            window.scrollTo(prevScrollX, prevScrollY);
-            setNotulensiStatusBanner_("File PDF resmi (" + fileName + ") berhasil diunduh.", "emerald");
-          }).catch(function(err) {
-            if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
-            window.scrollTo(prevScrollX, prevScrollY);
-            setNotulensiStatusBanner_("Gagal membuat PDF otomatis: " + (err && err.message ? err.message : err), "rose");
-          });
+      // Fallback apabila jsPDF CDN sedang dimuat
+      if (typeof ensureJsPdfLoaded_ === "function") {
+        ensureJsPdfLoaded_(function() {
+          try {
+            var okRetry = generateVectorNotulensiPdfWithJsPdf_(rec, fileName);
+            if (okRetry) {
+              setNotulensiStatusBanner_("File PDF resmi (" + fileName + ") berhasil diunduh.", "emerald");
+              return;
+            }
+          } catch (e2) {}
+          setNotulensiStatusBanner_("Gagal memuat pustaka PDF. Silakan gunakan Ekspor Word (.doc).", "rose");
         });
         return;
       }
 
-      // Fallback print dialog
-      var iframe = document.createElement("iframe");
-      iframe.style.position = "fixed";
-      iframe.style.right = "0";
-      iframe.style.bottom = "0";
-      iframe.style.width = "0";
-      iframe.style.height = "0";
-      iframe.style.border = "0";
-      document.body.appendChild(iframe);
-      var pri = iframe.contentWindow;
-      pri.document.open();
-      pri.document.write("<!DOCTYPE html><html><head><title>" + escapeNotulenHtml_(fileName) + "</title><style>@page { size: A4 portrait; margin: 14mm 16mm; } body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }</style></head><body>" + docHtml + "</body></html>");
-      pri.document.close();
-      setTimeout(function() {
-        pri.focus();
-        pri.print();
-        setTimeout(function() {
-          if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 2000);
-      }, 450);
+      setNotulensiStatusBanner_("Gagal membuat PDF. Silakan coba lagi.", "rose");
     });
   }
 
