@@ -27312,37 +27312,78 @@
     var rightLogo = RSUD_LOGO_PNG_DATA_URI_;
     if (typeof driveReportLogosState !== "undefined" && driveReportLogosState && Array.isArray(driveReportLogosState.logos) && driveReportLogosState.logos.length > 0) {
       // Ambil dari folder logo Drive (https://drive.google.com/drive/folders/1m6UTpXBjfKmsaW11auba_AuqfMKWCMRT)
-      // Hanya 2 logo: Pemda Karawang (kiri) & RSUD Rengasdengklok (kanan), TANPA logo Kemenkes
+      // Wajib: KIRI = Logo Pemkab Karawang (perisai tinggi, aspect ~0.79), KANAN = Logo RSUD Rengasdengklok (bulat/persegi, aspect ~0.95–1.05), TANPA Kemenkes
       var nonKemenkes = [];
       for (var i = 0; i < driveReportLogosState.logos.length; i++) {
         var item = driveReportLogosState.logos[i];
         var uri = item && (item.dataUri || item.dataUrl);
         if (!uri) continue;
         var slot = String(item.slot || "").toLowerCase();
-        var name = String(item.name || item.label || "").toLowerCase();
-        if (slot === "kemenkes" || /kemenkes|kementerian|kesehatan\s*ri|bakti\s*husada/i.test(name)) {
+        var rawFileName = String(item.name || "").toLowerCase();
+        var rawLabel = String(item.label || "").toLowerCase();
+        if (slot === "kemenkes" || /kemenkes|kementerian|kesehatan\s*ri|bakti\s*husada/i.test(rawFileName) || /kemenkes|kementerian/i.test(rawLabel)) {
           continue;
         }
-        nonKemenkes.push({ slot: slot, name: name, uri: uri });
+        nonKemenkes.push({
+          slot: slot,
+          fileName: rawFileName,
+          label: rawLabel,
+          aspect: Number(item.aspect) || 0,
+          uri: uri
+        });
       }
-      var pemdaLogo = null;
-      var rsudLogo = null;
+
+      var pemdaItem = null;
+      var rsudItem = null;
+
+      // Prioritas 1: Deteksi dari nama file asli di Google Drive (bukan label slot)
       for (var j = 0; j < nonKemenkes.length; j++) {
         var it = nonKemenkes[j];
-        if (!pemdaLogo && (it.slot === "pemda" || /karawang|pemda|pemkab|kabupaten/i.test(it.name))) {
-          pemdaLogo = it.uri;
-        } else if (!rsudLogo && (it.slot === "rsud" || /rsud|rengasdengklok|rumah\s*sakit|logo\s*rs/i.test(it.name))) {
-          rsudLogo = it.uri;
+        var fn = it.fileName;
+        var isExplicitRsud = /rsud|rengasdengklok|rumah[\s_-]*sakit|\brs\b/i.test(fn);
+        var isExplicitPemda = (/pemda|pemkab|kabupaten|pangkal/i.test(fn) || (/karawang/i.test(fn) && !isExplicitRsud));
+        if (!rsudItem && isExplicitRsud && !/pemda|pemkab/i.test(fn)) {
+          rsudItem = it;
+        } else if (!pemdaItem && isExplicitPemda) {
+          pemdaItem = it;
         }
       }
-      if (!pemdaLogo && nonKemenkes.length >= 1 && nonKemenkes[0].uri !== rsudLogo) {
-        pemdaLogo = nonKemenkes[0].uri;
+
+      // Prioritas 2: Apabila ada 2 logo dan keduanya memiliki rasio aspect dari normalizeSingleReportLogoAsync,
+      // Logo Pemkab Karawang berbentuk perisai vertikal (aspect ~0.75-0.88), sedangkan Logo RSUD Rengasdengklok bulat/lebar (aspect ~0.93-1.15)
+      if (nonKemenkes.length >= 2) {
+        var c0 = pemdaItem || nonKemenkes[0];
+        var c1 = rsudItem || (nonKemenkes[1] === c0 ? nonKemenkes[0] : nonKemenkes[1]);
+        if (c0 && c1 && c0 !== c1 && c0.aspect > 0 && c1.aspect > 0 && Math.abs(c0.aspect - c1.aspect) >= 0.05) {
+          if (c0.aspect < c1.aspect) {
+            pemdaItem = c0;
+            rsudItem = c1;
+          } else {
+            pemdaItem = c1;
+            rsudItem = c0;
+          }
+        }
       }
-      if (!rsudLogo && nonKemenkes.length >= 2) {
-        rsudLogo = nonKemenkes[nonKemenkes.length - 1].uri;
+
+      // Prioritas 3: Fallback ke kandidat yang tersisa
+      if (!pemdaItem || !rsudItem) {
+        for (var k = 0; k < nonKemenkes.length; k++) {
+          var cand = nonKemenkes[k];
+          if (!pemdaItem && cand !== rsudItem) {
+            if (cand.aspect > 0 && cand.aspect < 0.89) {
+              pemdaItem = cand;
+            }
+          }
+          if (!rsudItem && cand !== pemdaItem) {
+            if (cand.aspect >= 0.89) {
+              rsudItem = cand;
+            }
+          }
+        }
       }
-      if (pemdaLogo) leftLogo = pemdaLogo;
-      if (rsudLogo) rightLogo = rsudLogo;
+
+      if (pemdaItem && pemdaItem.uri) leftLogo = pemdaItem.uri;
+      if (rsudItem && rsudItem.uri) rightLogo = rsudItem.uri;
     }
     return { leftLogo: leftLogo, rightLogo: rightLogo };
   }

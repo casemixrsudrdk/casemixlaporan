@@ -12145,14 +12145,17 @@ function detectImageMimeTypeForReportLogo_(file) {
 
 function classifyReportLogoSlot_(fileName) {
   const s = String(fileName || '').toLowerCase();
-  if (/rsud|rengasdengklok/.test(s) || /^0?1[\s._\-]/.test(s)) return 'rsud';
-  if (/pemda|karawang|kabupaten|\bkrw\b/.test(s) || /^0?2[\s._\-]/.test(s)) return 'pemda';
-  if (/kemenkes|kesehatan|bakti[\s_\-]*husada|republik[\s_\-]*indonesia/.test(s) || /^0?3[\s._\-]/.test(s)) return 'kemenkes';
+  if (/kemenkes|kementerian|bakti[\s_\-]*husada|republik[\s_\-]*indonesia/.test(s)) return 'kemenkes';
+  if (/pemda|pemkab|kabupaten|pangkal|\bkrw\b/.test(s) || (/karawang/.test(s) && !/rsud|rengasdengklok/.test(s))) return 'pemda';
+  if (/rsud|rengasdengklok|rumah[\s_\-]*sakit/.test(s)) return 'rsud';
+  if (/^0?1[\s._\-]/.test(s)) return 'rsud';
+  if (/^0?2[\s._\-]/.test(s)) return 'pemda';
+  if (/^0?3[\s._\-]/.test(s)) return 'kemenkes';
   return '';
 }
 
 function getReportLogosFromDrive(forceRefresh) {
-  const cacheKey = 'casemix_report_logos_v1';
+  const cacheKey = 'casemix_report_logos_v2';
   const cache = CacheService.getScriptCache();
 
   if (!forceRefresh) {
