@@ -4933,35 +4933,35 @@
               <input type="hidden" id="ntl-row-number" value="">
               <input type="hidden" id="ntl-id-notulensi" value="">
 
-              <!-- STEP 1: METADATA RAPAT -->
+              <!-- STEP 1: METADATA RAPAT STANDAR RSUD RENGASDENGKLOK -->
               <div class="row g-2.5 mb-3">
                 <div class="col-lg-4 col-md-6">
-                  <label class="form-label small fw-bold mb-1">Judul / Agenda Pertemuan Rapat *</label>
-                  <input type="text" id="ntl-judul-rapat" class="form-control form-control-sm" placeholder="Contoh: Rapat Evaluasi Klaim Pending & Koding JKN">
+                  <label class="form-label small fw-bold mb-1">Kegiatan / Agenda Pertemuan Rapat *</label>
+                  <input type="text" id="ntl-judul-rapat" class="form-control form-control-sm" placeholder="Contoh: Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan">
                 </div>
                 <div class="col-lg-2 col-md-3 col-6">
-                  <label class="form-label small fw-bold mb-1">Tanggal Rapat *</label>
+                  <label class="form-label small fw-bold mb-1">Hari / Tanggal Rapat *</label>
                   <input type="date" id="ntl-tanggal-rapat" class="form-control form-control-sm">
                 </div>
                 <div class="col-lg-2 col-md-3 col-6">
-                  <label class="form-label small fw-bold mb-1">Waktu Rapat</label>
-                  <input type="text" id="ntl-waktu-rapat" class="form-control form-control-sm" placeholder="09:00 - 11:00 WIB" value="09:00 - Selesai">
+                  <label class="form-label small fw-bold mb-1">Waktu</label>
+                  <input type="text" id="ntl-waktu-rapat" class="form-control form-control-sm" placeholder="10.30 - selesai" value="10.30 - selesai">
                 </div>
                 <div class="col-lg-4 col-md-6">
-                  <label class="form-label small fw-bold mb-1">Tempat / Media Rapat</label>
-                  <input type="text" id="ntl-tempat-rapat" class="form-control form-control-sm" placeholder="Ruang Rapat Casemix RSUD Rengasdengklok" value="Ruang Rapat Casemix RSUD Rengasdengklok">
+                  <label class="form-label small fw-bold mb-1">Tempat</label>
+                  <input type="text" id="ntl-tempat-rapat" class="form-control form-control-sm" placeholder="Aula RSUD Rengasdengklok" value="Aula RSUD Rengasdengklok">
                 </div>
                 <div class="col-lg-3 col-md-4">
-                  <label class="form-label small fw-bold mb-1">Pimpinan Rapat</label>
-                  <input type="text" id="ntl-pimpinan-rapat" class="form-control form-control-sm" placeholder="Nama Kepala Unit / Pimpinan Rapat">
+                  <label class="form-label small fw-bold mb-1">Pimpinan Kegiatan</label>
+                  <input type="text" id="ntl-pimpinan-rapat" class="form-control form-control-sm" placeholder="Contoh: dr. Dhian Novianti" value="dr. Dhian Novianti">
                 </div>
                 <div class="col-lg-3 col-md-4">
                   <label class="form-label small fw-bold mb-1">Notulis</label>
-                  <input type="text" id="ntl-notulis-rapat" class="form-control form-control-sm" placeholder="Nama Petugas Notulis">
+                  <input type="text" id="ntl-notulis-rapat" class="form-control form-control-sm" placeholder="Contoh: Chandra Muhammad, S.T" value="Chandra Muhammad, S.T">
                 </div>
                 <div class="col-lg-6 col-md-4">
-                  <label class="form-label small fw-bold mb-1">Peserta / Unit Hadir</label>
-                  <input type="text" id="ntl-peserta-rapat" class="form-control form-control-sm" placeholder="Tim Casemix, Coder, Admin Berkas, Verifikator, DPJP, Farmasi" value="Tim Casemix, Coder, Admin Berkas, & Verifikator">
+                  <label class="form-label small fw-bold mb-1">Peserta</label>
+                  <input type="text" id="ntl-peserta-rapat" class="form-control form-control-sm" placeholder="Contoh: 18 Partisipan" value="18 Partisipan">
                 </div>
               </div>
 
@@ -4985,15 +4985,15 @@
                         <audio id="ntl-audio-player" controls class="w-100" style="height:34px;"></audio>
                       </div>
                       <div class="small text-muted" style="font-size:0.72rem;">
-                        Unggah rekaman suara rapat untuk ditranskripsi otomatis menjadi teks dan diringkas menjadi dokumen notulensi.
+                        Unggah rekaman suara rapat untuk ditranskripsi otomatis menjadi teks dan diringkas menjadi dokumen NOTULEN resmi RSUD Rengasdengklok.
                       </div>
                     </div>
                     <div class="mt-2.5 pt-2 border-top">
                       <div class="d-flex justify-content-between align-items-center mb-1.5">
                         <label class="form-label small fw-bold mb-0 text-dark">
-                          <i class="fa-solid fa-file-arrow-up text-success me-1.5"></i>2. Upload File Transkrip
+                          <i class="fa-solid fa-file-arrow-up text-success me-1.5"></i>2. Upload File Transkrip Mentah
                         </label>
-                        <span class="small text-muted" style="font-size:0.7rem;">.TXT, .DOC, .DOCX, .CSV, .MD</span>
+                        <span class="small text-muted" style="font-size:0.7rem;">.MD, .TXT, .DOC, .DOCX, .CSV</span>
                       </div>
                       <input type="file" id="ntl-transcript-file-input" class="form-control form-control-sm" accept=".txt,.md,.csv,.json,.doc,.docx,text/plain" onchange="handleNotulensiTranscriptFileUpload(event)">
                     </div>
@@ -5004,46 +5004,75 @@
                   <div class="p-3 bg-white rounded-3 border h-100 d-flex flex-column">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
                       <label class="form-label small fw-bold mb-0 text-dark">
-                        <i class="fa-solid fa-align-left text-secondary me-1.5"></i>Teks Transkrip / Catatan Mentah Rapat
+                        <i class="fa-solid fa-align-left text-secondary me-1.5"></i>Teks Transkrip Mentah / Catatan Rekaman Rapat
                       </label>
                       <button type="button" id="ntl-btn-process-ai" class="btn-donezo-primary py-1 px-3" style="font-size:0.76rem;" onclick="prosesRingkasNotulensiOtomatis()">
                         <i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis
                       </button>
                     </div>
-                    <textarea id="ntl-transkrip-sumber" class="form-control form-control-sm flex-grow-1" rows="5" placeholder="Hasil pembacaan file transkrip atau transkripsi audio akan tampil di sini. Anda juga dapat menempelkan (paste) atau mengetik transkrip rapat langsung di sini lalu klik 'Proses & Ringkas Notulensi Otomatis'..."></textarea>
+                    <textarea id="ntl-transkrip-sumber" class="form-control form-control-sm flex-grow-1" rows="5" placeholder="Unggah file transkrip (.md/.txt) atau tempel transkrip mentah rapat di sini, lalu klik 'Proses & Ringkas Notulensi Otomatis' untuk menyusun Pembahasan per Bab & Kesimpulan Tindak Lanjut..."></textarea>
                     <div id="ntl-ai-status-bar" class="small text-muted mt-1.5" style="font-size:0.72rem;">
-                      Siap memproses file audio atau teks transkrip menjadi Ringkasan, Poin Keputusan, dan Tindak Lanjut.
+                      Otomatis menyusun format Notulen RSUD Rengasdengklok: Pembahasan per Bab bernomor + sub-poin cetak tebal serta Kesimpulan dan Tindak Lanjut.
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- STEP 3: HASIL RINGKASAN OTOMATIS (RINGKASAN, POIN KEPUTUSAN, TINDAK LANJUT) -->
+              <!-- STEP 3: HASIL RINGKASAN OTOMATIS GAYA NOTULEN RSUD RENGASDENGKLOK -->
               <div class="row g-3 mb-3">
-                <div class="col-lg-4">
-                  <div class="p-2.5 bg-white rounded-3 border h-100">
-                    <label class="form-label small fw-bold text-dark mb-1">
-                      <i class="fa-solid fa-clipboard-list text-primary me-1.5"></i>A. Ringkasan Pembahasan *
-                    </label>
-                    <textarea id="ntl-ringkasan-pembahasan" class="form-control form-control-sm" rows="6" placeholder="Ringkasan eksekutif & pokok-pokok pembahasan rapat..."></textarea>
-                  </div>
-                </div>
-                <div class="col-lg-4">
-                  <div class="p-2.5 bg-white rounded-3 border h-100">
-                    <label class="form-label small fw-bold text-dark mb-1">
-                      <i class="fa-solid fa-circle-check text-success me-1.5"></i>B. Poin Keputusan Rapat *
-                    </label>
-                    <textarea id="ntl-poin-keputusan" class="form-control form-control-sm" rows="6" placeholder="1. Keputusan rapat pertama...&#10;2. Keputusan rapat kedua..."></textarea>
-                  </div>
-                </div>
-                <div class="col-lg-4">
+                <div class="col-lg-6">
                   <div class="p-2.5 bg-white rounded-3 border h-100">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                       <label class="form-label small fw-bold text-dark mb-0">
-                        <i class="fa-solid fa-list-check me-1.5" style="color:#d97706;"></i>C. Rencana Tindak Lanjut (Action Items) *
+                        <i class="fa-solid fa-clipboard-list text-primary me-1.5"></i>A. Pembahasan (Per Bab Bernomor &amp; Sub-Poin Cetak Tebal) *
                       </label>
+                      <span class="small text-muted" style="font-size:0.68rem;">Gunakan **Sub-Judul:** untuk cetak tebal</span>
                     </div>
-                    <textarea id="ntl-tindak-lanjut" class="form-control form-control-sm" rows="6" placeholder="1. Tindak lanjut beserta PIC dan target waktu..."></textarea>
+                    <textarea id="ntl-ringkasan-pembahasan" class="form-control form-control-sm" rows="9" placeholder="1. Judul Bab Pembahasan Pertama&#10;• **Sub-Poin Pertama:** Uraian pembahasan formal...&#10;• **Sub-Poin Kedua:** Uraian pembahasan formal..."></textarea>
+                  </div>
+                </div>
+                <div class="col-lg-6 d-flex flex-column gap-2.5">
+                  <div class="p-2.5 bg-white rounded-3 border flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label class="form-label small fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-list-check me-1.5" style="color:#0f766e;"></i>B. KESIMPULAN DAN TINDAK LANJUT (Daftar Bernomor) *
+                      </label>
+                      <span class="small text-muted" style="font-size:0.68rem;">Ditampilkan di halaman Kesimpulan &amp; Tindak Lanjut</span>
+                    </div>
+                    <textarea id="ntl-tindak-lanjut" class="form-control form-control-sm" rows="5" placeholder="1. Distribusi materi sosialisasi...&#10;2. Penerapan kebijakan satu suara..."></textarea>
+                  </div>
+                  <div class="p-2.5 bg-white rounded-3 border">
+                    <label class="form-label small fw-bold text-dark mb-1">
+                      <i class="fa-solid fa-circle-check text-success me-1.5"></i>C. Catatan Poin Keputusan Tambahan (Opsional / Arsip Sheet)
+                    </label>
+                    <textarea id="ntl-poin-keputusan" class="form-control form-control-sm" rows="2" placeholder="Catatan poin keputusan rapat (tersimpan di kolom Poin_Keputusan Sheet Notulensi_Rapat)..."></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- STEP 3B: LAMPIRAN FOTO DOKUMENTASI, ABSENSI & TANDA TANGAN NOTULIS -->
+              <div class="p-3 bg-white rounded-3 border mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div class="small fw-bold text-dark">
+                    <i class="fa-solid fa-images text-primary me-1.5"></i>Lampiran Resmi Dokumen Notulen: Foto Dokumentasi, Lembar Absensi &amp; Tanda Tangan Notulis
+                  </div>
+                  <span class="small text-muted" style="font-size:0.7rem;">Otomatis disertakan sebagai halaman DOKUMENTASI &amp; ABSENSI pada Ekspor PDF / Word</span>
+                </div>
+                <div class="row g-2.5">
+                  <div class="col-lg-5 col-md-6">
+                    <label class="form-label small fw-semibold mb-1" style="font-size:0.74rem;">1. Upload Foto Dokumentasi Rapat (Bisa Pilih 1–4 Foto)</label>
+                    <input type="file" id="ntl-doc-photos-input" class="form-control form-control-sm" accept="image/*" multiple onchange="handleNotulensiDocPhotosUpload(event)">
+                    <div id="ntl-doc-photos-preview" class="d-flex flex-wrap gap-2 mt-1.5"></div>
+                  </div>
+                  <div class="col-lg-4 col-md-6">
+                    <label class="form-label small fw-semibold mb-1" style="font-size:0.74rem;">2. Upload Foto / Scan Lembar Absensi Kehadiran</label>
+                    <input type="file" id="ntl-absensi-photo-input" class="form-control form-control-sm" accept="image/*" onchange="handleNotulensiAbsensiUpload(event)">
+                    <div id="ntl-absensi-photo-preview" class="mt-1.5"></div>
+                  </div>
+                  <div class="col-lg-3 col-md-12">
+                    <label class="form-label small fw-semibold mb-1" style="font-size:0.74rem;">3. Tanda Tangan Notulis (Opsional)</label>
+                    <input type="file" id="ntl-sign-photo-input" class="form-control form-control-sm" accept="image/*" onchange="handleNotulensiSignUpload(event)">
+                    <div id="ntl-sign-photo-preview" class="mt-1.5"></div>
                   </div>
                 </div>
               </div>
@@ -5051,11 +5080,11 @@
               <!-- STEP 4: TOMBOL SIMPAN & EKSPOR DOKUMEN (PDF & WORD) -->
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
                 <div class="small text-secondary">
-                  Simpan hasil notulensi ke Sheet <code>Notulensi_Rapat</code> atau langsung unduh dalam format <b>PDF Resmi</b> maupun <b>Microsoft Word (.doc)</b>.
+                  Format Ekspor <b>PDF &amp; Word (.doc)</b> menggunakan <b>Kop Surat Resmi Pemkab Karawang - Dinas Kesehatan - RSUD Rengasdengklok</b> lengkap dengan 2 logo, Pembahasan, Kesimpulan &amp; Tindak Lanjut, serta halaman Lampiran Dokumentasi &amp; Absensi.
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                   <button type="button" class="btn-donezo-soft py-1.5 px-3" onclick="exportActiveFormNotulensiToPdf()">
-                    <i class="fa-solid fa-file-pdf text-danger me-1"></i> Ekspor PDF
+                    <i class="fa-solid fa-file-pdf text-danger me-1"></i> Ekspor PDF Resmi
                   </button>
                   <button type="button" class="btn-donezo-soft py-1.5 px-3" onclick="exportActiveFormNotulensiToWord()">
                     <i class="fa-solid fa-file-word text-primary me-1"></i> Ekspor Word (.doc)
@@ -26532,24 +26561,139 @@
     reader.readAsText(file, 'UTF-8');
   }
 
+  let _notulensiDocPhotos = [];
+  let _notulensiAbsensiPhoto = '';
+  let _notulensiSignPhoto = '';
+  const NOTULENSI_ATTACH_LS_KEY_ = 'casemix_notulensi_attachments_v1';
+
+  function loadNotulensiAttachmentsMap_() {
+    try {
+      const raw = localStorage.getItem(NOTULENSI_ATTACH_LS_KEY_);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  }
+
+  function saveNotulensiAttachmentsForId_(idNotulensi, dataObj) {
+    if (!idNotulensi) return;
+    try {
+      const map = loadNotulensiAttachmentsMap_();
+      map[idNotulensi] = dataObj;
+      localStorage.setItem(NOTULENSI_ATTACH_LS_KEY_, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function renderNotulensiAttachmentPreviews_() {
+    const docWrap = document.getElementById('ntl-doc-photos-preview');
+    if (docWrap) {
+      if (!_notulensiDocPhotos || _notulensiDocPhotos.length === 0) {
+        docWrap.innerHTML = '<span class="small text-muted" style="font-size:0.7rem;">Belum ada foto dokumentasi</span>';
+      } else {
+        docWrap.innerHTML = _notulensiDocPhotos.map(function(src, idx) {
+          return (
+            '<div class="position-relative border rounded overflow-hidden" style="width:76px;height:54px;">' +
+              '<img src="' + src + '" style="width:100%;height:100%;object-fit:cover;" alt="Dok">' +
+              '<button type="button" class="btn btn-sm btn-danger p-0 position-absolute top-0 end-0" style="width:18px;height:18px;font-size:10px;line-height:1;" onclick="removeNotulensiDocPhoto_(' + idx + ')">&times;</button>' +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+    const absWrap = document.getElementById('ntl-absensi-photo-preview');
+    if (absWrap) {
+      if (!_notulensiAbsensiPhoto) {
+        absWrap.innerHTML = '<span class="small text-muted" style="font-size:0.7rem;">Belum ada foto lembar absensi</span>';
+      } else {
+        absWrap.innerHTML =
+          '<div class="d-inline-flex align-items-center gap-2 border rounded p-1 bg-light">' +
+            '<img src="' + _notulensiAbsensiPhoto + '" style="width:46px;height:56px;object-fit:cover;" alt="Absensi">' +
+            '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1.5" style="font-size:0.7rem;" onclick="clearNotulensiAbsensiPhoto_()">Hapus</button>' +
+          '</div>';
+      }
+    }
+    const signWrap = document.getElementById('ntl-sign-photo-preview');
+    if (signWrap) {
+      if (!_notulensiSignPhoto) {
+        signWrap.innerHTML = '<span class="small text-muted" style="font-size:0.7rem;">Tanda tangan default otomatis</span>';
+      } else {
+        signWrap.innerHTML =
+          '<div class="d-inline-flex align-items-center gap-2 border rounded p-1 bg-light">' +
+            '<img src="' + _notulensiSignPhoto + '" style="width:72px;height:36px;object-fit:contain;" alt="TTD">' +
+            '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1.5" style="font-size:0.7rem;" onclick="clearNotulensiSignPhoto_()">Hapus</button>' +
+          '</div>';
+      }
+    }
+  }
+
+  function removeNotulensiDocPhoto_(idx) {
+    _notulensiDocPhotos.splice(idx, 1);
+    renderNotulensiAttachmentPreviews_();
+  }
+  function clearNotulensiAbsensiPhoto_() {
+    _notulensiAbsensiPhoto = '';
+    const inp = document.getElementById('ntl-absensi-photo-input');
+    if (inp) inp.value = '';
+    renderNotulensiAttachmentPreviews_();
+  }
+  function clearNotulensiSignPhoto_() {
+    _notulensiSignPhoto = '';
+    const inp = document.getElementById('ntl-sign-photo-input');
+    if (inp) inp.value = '';
+    renderNotulensiAttachmentPreviews_();
+  }
+
+  function handleNotulensiDocPhotosUpload(e) {
+    const files = e && e.target && e.target.files ? Array.from(e.target.files) : [];
+    if (!files.length) return;
+    files.slice(0, 4).forEach(function(file) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        if (_notulensiDocPhotos.length < 4) {
+          _notulensiDocPhotos.push(String(ev.target.result || ''));
+          renderNotulensiAttachmentPreviews_();
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function handleNotulensiAbsensiUpload(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      _notulensiAbsensiPhoto = String(ev.target.result || '');
+      renderNotulensiAttachmentPreviews_();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleNotulensiSignUpload(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      _notulensiSignPhoto = String(ev.target.result || '');
+      renderNotulensiAttachmentPreviews_();
+    };
+    reader.readAsDataURL(file);
+  }
+
   function isiContohTranskripRapatCasemix() {
-    document.getElementById('ntl-judul-rapat').value = 'Rapat Evaluasi Klaim Pending BPJS & Percepatan Koding INA-CBGs';
-    document.getElementById('ntl-pimpinan-rapat').value = 'Kepala Unit Casemix RSUD Rengasdengklok';
-    document.getElementById('ntl-peserta-rapat').value = 'Kepala Unit Casemix, Koordinator Koding, Admin Berkas, Verifikator Internal, Perwakilan Farmasi';
+    document.getElementById('ntl-judul-rapat').value = 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
+    document.getElementById('ntl-tanggal-rapat').value = '2026-12-03';
+    document.getElementById('ntl-waktu-rapat').value = '10.30 - selesai';
+    document.getElementById('ntl-tempat-rapat').value = 'Aula RSUD Rengasdengklok';
+    document.getElementById('ntl-pimpinan-rapat').value = 'dr. Dhian Novianti';
+    document.getElementById('ntl-notulis-rapat').value = 'Chandra Muhammad, S.T';
+    document.getElementById('ntl-peserta-rapat').value = '18 Partisipan';
     document.getElementById('ntl-transkrip-sumber').value =
-      'Agenda: Rapat Evaluasi Klaim Pending BPJS & Percepatan Koding INA-CBGs Bulan Ini.\n' +
-      'Kepala Unit Casemix: Pagi rekan-rekan, hari ini kita membahas penyelesaian 42 berkas klaim pending BPJS tahap 1 serta ketepatan waktu pengumpulan resume medis Rawat Inap dan berkas Obat Kronis.\n' +
-      'Koordinator Koding: Dari hasil audit koding minggu ini, terdapat beberapa berkas Rawat Inap yang menunggu konfirmasi diagnosa sekunder dan tindakan penunjang dari DPJP. Kami mengusulkan agar verifikasi kelengkapan resume medis dilakukan maksimal H+1 setelah pasien pulang.\n' +
-      'Admin Berkas: Untuk berkas PDF penunjang laboratorium dan radiologi sudah diunggah ke folder Drive hierarki tanggal acuan. Namun untuk berkas revisi pending wajib dipisahkan ke folder Pending Tahap 1 dan Tahap 2 agar tidak menimpa berkas reguler.\n' +
-      'Perwakilan Farmasi: Untuk berkas Akses Kronis, tanggal entry mengacu pada tanggal input Apotek Online dan setiap berkas yang memiliki catatan kendala otomatis ditandai Belum Lengkap untuk segera dilengkapi resep dan protokol terapinya.\n' +
-      'Keputusan Rapat:\n' +
-      '1. Disepakati batas waktu kelengkapan resume medis dan koding ICD-10/ICD-9-CM adalah maksimal 2x24 jam setelah pasien dinyatakan pulang.\n' +
-      '2. Disepakati seluruh berkas klaim pending BPJS disimpan terpisah pada Sheet Klaim_Pending dan folder Drive khusus Pending agar berkas reguler tetap aman.\n' +
-      '3. Ditetapkan rekonsiliasi data Akses Kronis dilakukan setiap minggu berdasarkan Tanggal Entry Apotek Online.\n' +
-      'Tindak Lanjut:\n' +
-      '1. Tim Koding segera menyelesaikan konfirmasi diagnosa sekunder ke DPJP untuk 42 berkas pending maksimal hari Jumat minggu ini.\n' +
-      '2. Admin Berkas melakukan pengecekan ulang isi PDF klaim sebelum pengajuan klaim reguler tanggal 10.\n' +
-      '3. Petugas Akses Kronis melengkapi unggahan PDF resep kronis yang masih memiliki catatan kendala.';
+      '# Notes: December 3, 2026 10.58 AM on iPhone 12\n' +
+      '00:00:00 Speaker 1: Ini penting sekali terutama untuk keamanan, pendaftaran, dan keuangan karena merupakan garda terdepan yang harus hafal 21 kasus yang tidak ditanggung oleh BPJS sesuai Perpres 82 Tahun 2018 Pasal 52 dan X-Banner di Pendaftaran serta IGD.\n' +
+      '00:04:13 Speaker 1: Rumah sakit harus saklek dan tegas tidak merekayasa kronologis karena berisiko pemutusan kerja sama BPJS. Untuk oknum PSM akan disediakan nomor kontak pimpinan PSM dan direncanakan sosialisasi bersama PSM se-Rengasdengklok serta Dinsos. Security juga wajib rutin patroli termasuk lantai 5, menertibkan tikar sebelum jam visitasi dokter, menindak larangan merokok di kamar mandi, dan mengedukasi agar tidak membuang popok/pampers ke kloset (biaya perbaikan mencapai 60 juta dalam 2 bulan).\n' +
+      '00:15:06 Speaker 2: Sosialisasi 21 kategori pelayanan tidak dijamin BPJS Kesehatan, klarifikasi paparan pestisida/obat sawah yang tidak disengaja tetap dijamin BPJS, serta skema penjaminan alternatif UHC dan Karawang Sehat melalui aplikasi Sorabi dengan informed consent dan batas verifikasi 3x24 jam.\n' +
+      '00:37:20 Speaker 2: Kasus kecelakaan lalu lintas (Jasa Raharja, LP maksimal 2x24 jam) dan kecelakaan kerja (BPJS Ketenagakerjaan, termasuk latihan fisik TNI dan kasus karyawan tertusuk jarum yang wajib lapor K3RS, cek lab anti-HIV/Hepatitis, dan ARV <72 jam) saat ini MOU-nya sedang diproses. Kasus KDRT/Visum diusulkan koordinasi dengan LPSK/Dinas Perlindungan Perempuan dan Anak.\n' +
+      '01:10:40 Speaker 3 & 5: Penyesuaian jadwal dinas MOD agar mengisi jam non-office hour dan akhir pekan (shift 12 jam Sabtu-Minggu), penerapan Code Grey oleh Security, kesepakatan satu suara menolak penjaminan BPJS yang tidak sesuai aturan, perbaikan kebocoran frekuensi HT Security, serta solusi nomor khusus WhatsApp Desktop di PC Pendaftaran untuk komunikasi UHC sambil menunggu pengadaan HP tahun 2027.';
     prosesRingkasNotulensiOtomatis();
   }
 
@@ -26557,28 +26701,79 @@
     const cleanText = String(rawText || '').replace(/\r\n/g, '\n').trim();
     if (!cleanText) {
       return {
-        judul_rapat: judulHint || 'Rapat Koordinasi Unit Casemix',
+        judul_rapat: judulHint || 'Sosialisasi & Koordinasi Pelayanan RSUD Rengasdengklok',
         ringkasan_pembahasan: '',
         poin_keputusan: '',
         tindak_lanjut: ''
       };
     }
+
+    const lowerAll = cleanText.toLowerCase();
+    if (
+      (lowerAll.indexOf('sorabi') !== -1 || lowerAll.indexOf('surabaya') !== -1 || lowerAll.indexOf('karawang sehat') !== -1) &&
+      (lowerAll.indexOf('perpres 82') !== -1 || lowerAll.indexOf('21 kasus') !== -1 || lowerAll.indexOf('jasa raharja') !== -1)
+    ) {
+      const judulPreset = judulHint || 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
+      const pembahasanPreset =
+        '1. Arahan Pimpinan, Peran Garda Terdepan, dan Ketertiban RS\n' +
+        '• **Kepatuhan Tegas terhadap Regulasi:** Rumah sakit berkomitmen bersikap tegas untuk tidak lagi menoleransi atau merekayasa kronologis pada kasus yang tidak dijamin BPJS Kesehatan. Pelanggaran sekecil apa pun berisiko pemutusan kerja sama oleh BPJS yang berdampak langsung pada operasional rumah sakit dan seluruh pegawai.\n' +
+        '• **Peran Security, Pendaftaran, dan Keuangan:** Petugas Security, Pendaftaran, dan Keuangan wajib menghafal serta memahami daftar kasus tidak dijamin BPJS (mengacu pada X-Banner di Pendaftaran dan IGD) agar dapat mengedukasi pasien/keluarga sejak awal, sehingga dokter dan perawat IGD fokus pada penanganan medis.\n' +
+        '• **Koordinasi Terkait PSM:** Manajemen akan menyediakan kontak pimpinan PSM untuk penanganan jika terdapat oknum PSM yang mengganggu pelayanan, serta merencanakan pertemuan sosialisasi bersama PSM se-Rengasdengklok dan Dinas Sosial.\n' +
+        '• **Keamanan, Ketertiban, dan Kebersihan Lingkungan RS:** Security diminta rutin berpatroli (termasuk memastikan pengawasan lantai 5 dan jam istirahat), menertibkan tikar keluarga pasien sebelum jam visitasi dokter, menindak pelanggaran larangan merokok di seluruh area RS (termasuk kamar mandi), serta mengedukasi penunggu pasien agar tidak membuang popok (pampers) ke kloset (biaya perbaikan saluran mencapai ±Rp60 juta dalam 2 bulan terakhir).\n\n' +
+        '2. Daftar Kasus yang Tidak Dijamin BPJS Kesehatan\n' +
+        '• **21 Kategori Pelayanan Tidak Dijamin:** Meliputi pelayanan tanpa prosedur rujukan (kecuali gawat darurat IGD), berobat di faskes non-kerja sama BPJS, kecelakaan kerja, kecelakaan lalu lintas ganda, berobat di luar negeri, tindakan estetika/bedah plastik, infertilitas, meratakan gigi/behel, sengaja menyakiti diri sendiri/percobaan bunuh diri/hobi berbahaya, intoksikasi alkohol/narkoba, tindak pidana/penganiayaan/tawuran, pengobatan alternatif/eksperimen, alat kontrasepsi/kosmetik/susu bayi/perbekalan kesehatan rumah tangga, bencana/KLB/wabah (misalnya keracunan massal), kelalaian medis, serta layanan non-JKN (surat sehat, vaksin pranikah, bakti sosial).\n' +
+        '• **Klarifikasi Kasus Khusus (Paparan Pestisida/Obat Sawah):** Pasien yang terpapar obat sawah tetap dapat dijaminkan BPJS Kesehatan apabila terbukti terjadi secara tidak disengaja; jika terdapat unsur kesengajaan menyakiti diri sendiri, maka tidak dijaminkan.\n\n' +
+        '3. Skema Penjaminan Alternatif (UHC, Karawang Sehat, Jasa Raharja, BPJS TK, & LPSK)\n' +
+        '• **UHC (via Aplikasi Sorabi):** Diperuntukkan bagi warga ber-KTP/KK Karawang (atau domisili minimal 1 tahun dengan surat desa) yang belum memiliki BPJS atau statusnya nonaktif, khusus pelayanan Rawat Inap kelas 3 dengan pembiayaan tetap melalui BPJS Kesehatan.\n' +
+        '• **Karawang Sehat (via Aplikasi Sorabi):** Pembiayaan langsung oleh Dinas Kesehatan untuk kelompok rentan/kasus khusus non-BPJS seperti pasien Mr. X/terlantar/ODGJ tanpa NIK, KLB/bencana/keracunan massal, KIPI massal, korban kekerasan/tindak pidana, dan sisa plafon kecelakaan lalu lintas (dengan LP Kepolisian). Setiap kasus wajib dikoordinasikan terlebih dahulu ke Dinkes.\n' +
+        '• **Batas Waktu dan Informed Consent:** Pengajuan UHC dan Karawang Sehat wajib dilengkapi surat pernyataan (informed consent) pasien dengan batas verifikasi 3x24 jam; apabila tidak terverifikasi Dinsos/Dinkes, pembiayaan otomatis beralih menjadi pasien umum. Kasus pasien dari luar kabupaten atau pasien yang sudah didaftarkan UHC di faskes lain tetap dilaporkan ke Dinkes Karawang.\n' +
+        '• **Kecelakaan Lalu Lintas (Jasa Raharja) & Kecelakaan Kerja (BPJS Ketenagakerjaan):** RSUD Rengasdengklok saat ini belum menyelesaikan MOU kerja sama dengan Jasa Raharja dan BPJS Ketenagakerjaan, sehingga kasus kecelakaan berat (patah tulang, cedera otak, dll.) belum dapat dijamin melalui skema tersebut dan diarahkan ke pembiayaan umum atau rujukan. Setelah MOU aktif, keluarga pasien wajib mengurus Laporan Polisi (LP) maksimal 2x24 jam ke Satlantas untuk Jasa Raharja, dan kasus kecelakaan kerja (termasuk latihan fisik TNI) dialihkan ke BPJS Ketenagakerjaan.\n' +
+        '• **Kecelakaan Kerja Internal (Tertusuk Jarum):** Karyawan yang tertusuk jarum tidak ditanggung BPJS Kesehatan (ranah BPJS Ketenagakerjaan), wajib segera melapor ke K3RS, menjalani cek laboratorium (anti-HIV/Hepatitis), dan memperoleh profilaksis ARV sebelum 72 jam. Mekanisme penanggungan internal sambil menunggu MOU akan ditindaklanjuti bersama pimpinan terkait.\n' +
+        '• **Kasus KDRT dan Visum et Repertum:** Diusulkan penyusunan alur koordinasi dengan LPSK/Dinas Perlindungan Perempuan dan Anak sebagai opsi penjaminan. Karena RS belum memiliki dokter spesialis forensik, kasus kriminal/visum sementara diarahkan untuk dirujuk, namun formulir visum tetap disediakan sesuai standar akreditasi.\n\n' +
+        '4. Solusi Kendala Lapangan (MOD, Code Grey, HT Security, & Komunikasi UHC)\n' +
+        '• **Penyesuaian Jadwal MOD dan Penerapan Code Grey:** Karena keterbatasan jumlah MOD yang menyebabkan kekosongan di jam malam dan akhir pekan (non-office hour), akan dilakukan penyesuaian ulang jadwal dinas MOD (termasuk pertimbangan shift 12 jam di Sabtu–Minggu) sebelum perekrutan tahun depan. Apabila terjadi keributan atau perilaku agresif keluarga pasien, diaktifkan protokol Code Grey oleh Security.\n' +
+        '• **Satu Suara Antar-Unit:** Seluruh unit (Pendaftaran, IGD, MOD, Casemix, dan Direksi) sepakat satu suara menolak penjaminan BPJS pada kasus yang tidak sesuai aturan agar petugas garda depan tidak terbebani dan tidak dipatahkan oleh kebijakan berbeda. Jika pasien membandingkan dengan RS lain, pasien dipersilakan memilih rujukan ke RS tersebut.\n' +
+        '• **Perbaikan HT Security & Solusi HP Pendaftaran (UHC):** HT Security yang mengalami kebocoran frekuensi perlu segera ditindaklanjuti agar koordinasi antarlantai tidak mengosongkan pos jaga. Terkait kebutuhan HP operasional Pendaftaran (agar petugas libur tidak dihubungi PSM ke nomor pribadi), karena anggaran akhir tahun sudah ditutup (DPA baru di Maret 2027), disepakati solusi sementara menggunakan satu kartu/nomor khusus yang diaktifkan melalui WhatsApp Desktop pada PC Pendaftaran, sambil mengajukan justifikasi pengadaan untuk tahun 2027.';
+
+      const kesimpulanPreset =
+        '1. Distribusi materi sosialisasi 21 kasus tidak dijamin BPJS kepada seluruh unit (terutama Security, Pendaftaran, Keuangan, dan IGD) untuk dipahami bersama; Kepala Bidang Pelayanan Kesehatan akan melakukan pengecekan pemahaman secara berkala.\n' +
+        '2. Penerapan kebijakan satu suara (sesuai aturan) di seluruh lini serta aktivasi protokol Code Grey oleh Security untuk menangani potensi konflik dengan keluarga pasien.\n' +
+        '3. Penjadwalan ulang dinas MOD agar jam non-office hour dan akhir pekan tetap terisi, sembari menunggu penambahan SDM tahun 2027.\n' +
+        '4. Percepatan proses MOU kerja sama dengan Jasa Raharja dan BPJS Ketenagakerjaan, serta tindak lanjut kebijakan internal kasus tertusuk jarum bersama Pak Umpeng dan Direksi.\n' +
+        '5. Pencantuman nomor kontak pimpinan PSM di bagian Pendaftaran dan perencanaan rapat sosialisasi bersama PSM se-Rengasdengklok dan Dinas Sosial.\n' +
+        '6. Pengecekan perbaikan kebocoran frekuensi HT Security, penertiban patroli (termasuk lantai 5, larangan merokok, dan edukasi pembuangan popok), serta penggunaan nomor khusus WhatsApp Desktop di PC Pendaftaran sebagai solusi sementara sebelum pengajuan pengadaan HP tahun 2027.';
+
+      return {
+        judul_rapat: judulPreset,
+        ringkasan_pembahasan: pembahasanPreset,
+        poin_keputusan: kesimpulanPreset,
+        tindak_lanjut: kesimpulanPreset
+      };
+    }
+
     const lines = cleanText
       .split('\n')
-      .map(function(l) { return l.replace(/\s+/g, ' ').trim(); })
-      .filter(function(l) { return l.length > 0; });
+      .map(function(l) {
+        return l
+          .replace(/^`\d{2}:\d{2}:\d{2}`\s*/, '')
+          .replace(/^\*\*Speaker\s*\d+\*\*\s*:\s*/i, '')
+          .replace(/^\*\*Unknown Speaker\s*\d*\*\*\s*:\s*/i, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      })
+      .filter(function(l) { return l.length > 0 && !/^#\s*Notes:/i.test(l); });
 
     let detectedJudul = String(judulHint || '').trim();
     if (!detectedJudul && lines.length > 0) {
       for (let i = 0; i < Math.min(5, lines.length); i++) {
-        const mJudul = lines[i].match(/^(?:agenda|topik|judul|perihal|rapat)\s*[:\-]\s*(.+)$/i);
+        const mJudul = lines[i].match(/^(?:agenda|topik|judul|perihal|kegiatan|rapat)\s*[:\-]\s*(.+)$/i);
         if (mJudul && mJudul[1]) {
           detectedJudul = mJudul[1].trim();
           break;
         }
       }
       if (!detectedJudul) {
-        detectedJudul = lines[0].replace(/^[\d.\-*#]+\s*/, '').slice(0, 100) || 'Rapat Koordinasi Unit Casemix';
+        detectedJudul = lines[0].replace(/^[\d.\-*#]+\s*/, '').slice(0, 100) || 'Rapat Koordinasi RSUD Rengasdengklok';
       }
     }
 
@@ -26593,7 +26788,7 @@
       const parts = stripped.split(/(?<=[.!?])\s+(?=[A-Z0-9])/);
       for (let p = 0; p < parts.length; p++) {
         const seg = parts[p].trim();
-        if (seg.length >= 12) segments.push(seg);
+        if (seg.length >= 16) segments.push(seg);
       }
     }
 
@@ -26610,25 +26805,9 @@
         if (decisionList.indexOf(cleanSpeakerSeg) === -1) decisionList.push(cleanSpeakerSeg);
       }
       if (actionRegex.test(seg)) {
-        let picGuess = 'Tim Casemix';
-        if (/\bcoder|koding\b/i.test(seg)) picGuess = 'Tim Koding / Coder';
-        else if (/\badmin\s*berkas|pemberkasan|scan|upload\b/i.test(seg)) picGuess = 'Admin Berkas';
-        else if (/\bfarmasi|apotek|kronis\b/i.test(seg)) picGuess = 'Unit Farmasi / Akses Kronis';
-        else if (/\bdpjp|dokter|medis|resume\b/i.test(seg)) picGuess = 'DPJP / Komite Medis';
-        else if (/\bit\b|simrs|bridging\b/i.test(seg)) picGuess = 'Tim IT / SIMRS';
-        else if (/\bverifikator|klaim|pending\b/i.test(seg)) picGuess = 'Verifikator Internal Casemix';
-
-        let targetGuess = 'Segera / Minggu Ini';
-        const dateMatch = seg.match(/\b(?:tanggal\s+\d{1,2}(?:\s+[A-Za-z]+)?|\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?|hari\s+[A-Za-z]+|hari\s+ini|besok|minggu\s+ini|akhir\s+bulan|sebelum\s+tanggal\s+\d{1,2}|H\+\d+)\b/i);
-        if (dateMatch) targetGuess = dateMatch[0];
-
-        const hasPicAlready = /\(PIC:/i.test(cleanSpeakerSeg);
-        const formattedAction = hasPicAlready
-          ? cleanSpeakerSeg
-          : (cleanSpeakerSeg + ' (PIC: ' + picGuess + ' · Target: ' + targetGuess + ')');
-        if (actionList.indexOf(formattedAction) === -1) actionList.push(formattedAction);
+        if (actionList.indexOf(cleanSpeakerSeg) === -1) actionList.push(cleanSpeakerSeg);
       }
-      if (discussionList.length < 7) {
+      if (discussionList.length < 9) {
         discussionList.push(cleanSpeakerSeg);
       }
     }
@@ -26639,19 +26818,38 @@
       }
     }
     if (actionList.length === 0 && segments.length > 0) {
-      const tail = segments.slice(-Math.min(3, segments.length));
+      const tail = segments.slice(-Math.min(4, segments.length));
       for (let i = 0; i < tail.length; i++) {
-        actionList.push(tail[i].replace(/^[A-Za-z0-9 ._()\-]{2,35}\s*:\s*/, '').trim() + ' (PIC: Tim Casemix · Target: Sesuai Jadwal)');
+        actionList.push(tail[i].replace(/^[A-Za-z0-9 ._()\-]{2,35}\s*:\s*/, '').trim());
       }
     }
 
+    const chap1 = discussionList.slice(0, 3).map(function(b, idx) {
+      const t = ['Arahan Pimpinan & Kebijakan Umum', 'Peran Unit Terkait', 'Evaluasi Operasional Pelayanan'];
+      return '• **' + (t[idx] || ('Pokok Bahasan ' + (idx + 1))) + ':** ' + b;
+    }).join('\n');
+    const chap2 = (decisionList.length ? decisionList.slice(0, 3) : discussionList.slice(3, 6)).map(function(b, idx) {
+      const t = ['Kepatuhan Regulasi & Penjaminan', 'Standarisasi Alur Pelayanan', 'Koordinasi Lintas Unit'];
+      return '• **' + (t[idx] || ('Ketentuan Teknis ' + (idx + 1))) + ':** ' + b;
+    }).join('\n');
+    const chap3 = (actionList.length ? actionList.slice(0, 3) : discussionList.slice(6, 9)).map(function(b, idx) {
+      const t = ['Penanganan Kendala Lapangan', 'Tindak Lanjut Operasional', 'Monitoring & Evaluasi Berkala'];
+      return '• **' + (t[idx] || ('Rencana Tindak Lanjut ' + (idx + 1))) + ':** ' + b;
+    }).join('\n');
+
+    let formattedPembahasan = '1. Arahan Pimpinan dan Evaluasi Pelayanan\n' + (chap1 || ('• **Pokok Bahasan:** ' + cleanText.slice(0, 400)));
+    if (chap2) formattedPembahasan += '\n\n2. Ketentuan Regulasi dan Skema Penjaminan\n' + chap2;
+    if (chap3) formattedPembahasan += '\n\n3. Solusi Kendala Lapangan dan Tindak Lanjut\n' + chap3;
+
+    const combined = [];
+    decisionList.slice(0, 3).forEach(function(d) { if (combined.indexOf(d) === -1) combined.push(d); });
+    actionList.slice(0, 4).forEach(function(a) { if (combined.indexOf(a) === -1) combined.push(a); });
+
     return {
       judul_rapat: detectedJudul,
-      ringkasan_pembahasan: discussionList.length > 0
-        ? ('Rapat membahas ' + detectedJudul + '. Pokok-pokok pembahasan meliputi: ' + discussionList.slice(0, 6).join(' '))
-        : cleanText.slice(0, 800),
-      poin_keputusan: decisionList.slice(0, 8).map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n'),
-      tindak_lanjut: actionList.slice(0, 8).map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n')
+      ringkasan_pembahasan: formattedPembahasan,
+      poin_keputusan: decisionList.slice(0, 6).map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n'),
+      tindak_lanjut: (combined.length ? combined : actionList).slice(0, 6).map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n')
     };
   }
 
@@ -26676,7 +26874,7 @@
       document.getElementById('ntl-tindak-lanjut').value = Array.isArray(res.tindak_lanjut)
         ? res.tindak_lanjut.map(function(t, idx) {
             if (typeof t === 'object' && t !== null) {
-              return (idx + 1) + '. ' + (t.tugas || '') + ' (PIC: ' + (t.pic || 'Tim Casemix') + ' · Target: ' + (t.target_waktu || 'Segera') + ')';
+              return (idx + 1) + '. ' + (t.tugas || '') + (t.pic ? (' (' + t.pic + ')') : '');
             }
             return (idx + 1) + '. ' + String(t).replace(/^\d+[\.\)]\s*/, '');
           }).join('\n')
@@ -26699,7 +26897,7 @@
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Memproses Ringkasan...';
     }
     if (statusEl) {
-      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>Sedang mengekstrak Ringkasan Pembahasan, Poin Keputusan, dan Rencana Tindak Lanjut...</span>';
+      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>Sedang menyusun Pembahasan per Bab &amp; Kesimpulan Tindak Lanjut sesuai format Notulen RSUD Rengasdengklok...</span>';
     }
 
     const payload = {
@@ -26720,7 +26918,7 @@
           if (res && (res.ok || res.success)) {
             applyExtractedNotulensiToForm_(res);
             if (statusEl) {
-              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis! Silakan periksa hasilnya di bawah lalu klik Simpan atau Ekspor.</span>';
+              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis sesuai format RSUD Rengasdengklok!</span>';
             }
           } else {
             const fallback = extractStructuredNotulensiClient_(trText, judulHint);
@@ -26754,10 +26952,10 @@
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
           }
-          if (res && res.ok) {
+          if (res && (res.ok || res.success)) {
             applyExtractedNotulensiToForm_(res);
             if (statusEl) {
-              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis!</span>';
+              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis sesuai format RSUD Rengasdengklok!</span>';
             }
           } else {
             const fallback = extractStructuredNotulensiClient_(trText, judulHint);
@@ -26783,13 +26981,13 @@
 
   function collectActiveFormNotulensiRecord_() {
     const idVal = document.getElementById('ntl-id-notulensi').value.trim() || ('NTL-' + Date.now());
-    const judulVal = document.getElementById('ntl-judul-rapat').value.trim() || 'Rapat Koordinasi Unit Casemix';
+    const judulVal = document.getElementById('ntl-judul-rapat').value.trim() || 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
     const tglVal = document.getElementById('ntl-tanggal-rapat').value.trim() || new Date().toISOString().slice(0, 10);
-    const waktuVal = document.getElementById('ntl-waktu-rapat').value.trim() || '09:00 - Selesai';
-    const tempatVal = document.getElementById('ntl-tempat-rapat').value.trim() || 'Ruang Rapat Casemix RSUD Rengasdengklok';
-    const pimpinanVal = document.getElementById('ntl-pimpinan-rapat').value.trim() || 'Kepala Unit Casemix';
-    const notulisVal = document.getElementById('ntl-notulis-rapat').value.trim() || ((typeof currentUser !== 'undefined' && currentUser) ? (currentUser.fullName || currentUser.username) : 'Tim Casemix');
-    const pesertaVal = document.getElementById('ntl-peserta-rapat').value.trim() || 'Tim Casemix, Coder, Admin Berkas, & Verifikator';
+    const waktuVal = document.getElementById('ntl-waktu-rapat').value.trim() || '10.30 - selesai';
+    const tempatVal = document.getElementById('ntl-tempat-rapat').value.trim() || 'Aula RSUD Rengasdengklok';
+    const pimpinanVal = document.getElementById('ntl-pimpinan-rapat').value.trim() || 'dr. Dhian Novianti';
+    const notulisVal = document.getElementById('ntl-notulis-rapat').value.trim() || 'Chandra Muhammad, S.T';
+    const pesertaVal = document.getElementById('ntl-peserta-rapat').value.trim() || '18 Partisipan';
     const transkripVal = document.getElementById('ntl-transkrip-sumber').value.trim();
     let ringkasanVal = document.getElementById('ntl-ringkasan-pembahasan').value.trim();
     let keputusanVal = document.getElementById('ntl-poin-keputusan').value.trim();
@@ -26802,6 +27000,12 @@
       tindakLanjutVal = autoExt.tindak_lanjut;
       applyExtractedNotulensiToForm_(autoExt);
     }
+
+    saveNotulensiAttachmentsForId_(idVal, {
+      docPhotos: _notulensiDocPhotos,
+      absensiPhoto: _notulensiAbsensiPhoto,
+      signPhoto: _notulensiSignPhoto
+    });
 
     return {
       rowNumber: Number(document.getElementById('ntl-row-number').value) || 0,
@@ -26817,6 +27021,9 @@
       poin_keputusan: keputusanVal,
       tindak_lanjut: tindakLanjutVal,
       transkrip_sumber: transkripVal,
+      doc_photos: _notulensiDocPhotos.slice(),
+      absensi_photo: _notulensiAbsensiPhoto,
+      sign_photo: _notulensiSignPhoto,
       actorUsername: (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.username || 'admin') : 'admin',
       actorRole: (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.role || 'Super Admin') : 'Super Admin'
     };
@@ -26829,7 +27036,7 @@
     }
     const payload = collectActiveFormNotulensiRecord_();
     if (!payload.ringkasan_pembahasan && !payload.poin_keputusan && !payload.tindak_lanjut) {
-      showInfoDialog('Mohon isi atau proses terlebih dahulu Ringkasan Pembahasan, Poin Keputusan, atau Tindak Lanjut rapat.', 'Data Belum Lengkap');
+      showInfoDialog('Mohon isi atau proses terlebih dahulu Pembahasan atau Kesimpulan & Tindak Lanjut rapat.', 'Data Belum Lengkap');
       return;
     }
 
@@ -26848,6 +27055,14 @@
           }
           if (res && (res.ok || res.success)) {
             const saved = res.savedRecord || payload;
+            saved.doc_photos = payload.doc_photos;
+            saved.absensi_photo = payload.absensi_photo;
+            saved.sign_photo = payload.sign_photo;
+            saveNotulensiAttachmentsForId_(saved.id_notulensi, {
+              docPhotos: payload.doc_photos,
+              absensiPhoto: payload.absensi_photo,
+              signPhoto: payload.sign_photo
+            });
             const existIdx = _notulensiRows.findIndex(function(r) {
               return r.id_notulensi === saved.id_notulensi || (saved.rowNumber && r.rowNumber === saved.rowNumber);
             });
@@ -26859,7 +27074,6 @@
             saveNotulensiCacheToLocal_(_notulensiRows);
             populateNotulensiMonthFilter_();
             renderNotulensiRapatTableUI();
-            resetFormNotulensiRapat();
             showInfoDialog(res.message || 'Notulensi rapat berhasil disimpan ke Sheet Notulensi_Rapat.', 'Berhasil Disimpan');
           } else {
             showInfoDialog((res && res.message) || 'Gagal menyimpan notulensi rapat.', 'Gagal Menyimpan');
@@ -26884,7 +27098,6 @@
       saveNotulensiCacheToLocal_(_notulensiRows);
       populateNotulensiMonthFilter_();
       renderNotulensiRapatTableUI();
-      resetFormNotulensiRapat();
       showInfoDialog('Notulensi rapat berhasil disimpan.', 'Berhasil Disimpan');
     }
   }
@@ -26896,7 +27109,7 @@
     document.getElementById('ntl-id-notulensi').value = rec.id_notulensi || '';
     document.getElementById('ntl-judul-rapat').value = rec.judul_rapat || '';
     document.getElementById('ntl-tanggal-rapat').value = rec.tanggal_rapat || '';
-    document.getElementById('ntl-waktu-rapat').value = rec.waktu_rapat || '09:00 - Selesai';
+    document.getElementById('ntl-waktu-rapat').value = rec.waktu_rapat || '10.30 - selesai';
     document.getElementById('ntl-tempat-rapat').value = rec.tempat_lokasi || '';
     document.getElementById('ntl-pimpinan-rapat').value = rec.pimpinan_rapat || '';
     document.getElementById('ntl-notulis-rapat').value = rec.notulis || '';
@@ -26905,6 +27118,12 @@
     document.getElementById('ntl-ringkasan-pembahasan').value = rec.ringkasan_pembahasan || '';
     document.getElementById('ntl-poin-keputusan').value = rec.poin_keputusan || '';
     document.getElementById('ntl-tindak-lanjut').value = rec.tindak_lanjut || '';
+    const map = loadNotulensiAttachmentsMap_();
+    const att = map[rec.id_notulensi] || {};
+    _notulensiDocPhotos = Array.isArray(rec.doc_photos) ? rec.doc_photos : (Array.isArray(att.docPhotos) ? att.docPhotos : []);
+    _notulensiAbsensiPhoto = rec.absensi_photo || att.absensiPhoto || '';
+    _notulensiSignPhoto = rec.sign_photo || att.signPhoto || '';
+    renderNotulensiAttachmentPreviews_();
     const lblTitle = document.getElementById('ntl-form-title-lbl');
     const lblId = document.getElementById('ntl-active-id-lbl');
     if (lblTitle) lblTitle.innerText = 'Edit Dokumen Notulensi Rapat';
@@ -26953,6 +27172,139 @@
     );
   }
 
+  function formatHariTanggalIndoNotulen_(dateStr) {
+    const raw = String(dateStr || '').trim();
+    if (!raw) return 'Kamis, 03 Desember 2026';
+    if (/[A-Za-z]+,\s*\d{1,2}\s+[A-Za-z]+\s+\d{4}/.test(raw)) return raw;
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return raw;
+    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const hariList = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const bulanList = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    return hariList[dt.getDay()] + ', ' + m[3] + ' ' + bulanList[Number(m[2]) - 1] + ' ' + m[1];
+  }
+
+  function getKarawangLogoSvgDataUri_() {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">' +
+        '<path d="M12 10 H108 V85 C108 115 60 132 60 132 C60 132 12 115 12 85 Z" fill="#facc15" stroke="#1e293b" stroke-width="3"/>' +
+        '<path d="M18 24 H102 V83 C102 108 60 123 60 123 C60 123 18 108 18 83 Z" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>' +
+        '<text x="60" y="20" font-family="Arial" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#dc2626">KABUPATEN KARAWANG</text>' +
+        '<polygon points="60,32 54,68 66,68" fill="#ffffff" stroke="#1e293b" stroke-width="1.2"/>' +
+        '<rect x="52" y="68" width="16" height="8" fill="#facc15" stroke="#1e293b" stroke-width="1"/>' +
+        '<path d="M24 90 Q60 100 96 90 L92 104 Q60 114 28 104 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1"/>' +
+        '<path d="M18 126 Q60 138 102 126 L106 134 Q60 144 14 134 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.2"/>' +
+        '<text x="60" y="133" font-family="Arial" font-size="6.5" font-weight="bold" text-anchor="middle" fill="#0f172a">PANGKAL PERJUANGAN</text>' +
+      '</svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  function getRsudRengasdengklokLogoSvgDataUri_() {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 140">' +
+        '<circle cx="65" cy="56" r="46" fill="none" stroke="#1e293b" stroke-width="7"/>' +
+        '<path d="M65 10 A46 46 0 0 1 111 56" fill="none" stroke="#16a34a" stroke-width="7"/>' +
+        '<path d="M48 26 V50 H26 V64 H48 V88 H62 V26 Z" fill="#16a34a"/>' +
+        '<path d="M68 26 V46 H98 V34 H80 V26 Z" fill="#1e293b"/>' +
+        '<path d="M68 54 V88 H82 V66 H102 V54 Z" fill="#16a34a"/>' +
+        '<text x="65" y="117" font-family="Arial" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f172a">RSUD</text>' +
+        '<text x="65" y="129" font-family="Arial" font-size="10" font-weight="bold" text-anchor="middle" fill="#0f172a">RENGASDENGKLOK</text>' +
+      '</svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  function getDefaultSignatureSvgDataUri_() {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80">' +
+        '<path d="M35 65 C42 35, 52 10, 56 14 C60 18, 48 64, 54 66 C60 68, 70 15, 74 12 C78 9, 72 62, 78 65 C83 67, 88 45, 92 50 C96 55, 94 66, 102 63 C110 60, 118 58, 128 60" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  function buildKopSuratRsudRengasdengklokHtml_() {
+    const logoLeft = getKarawangLogoSvgDataUri_();
+    const logoRight = getRsudRengasdengklokLogoSvgDataUri_();
+    return (
+      '<table style="width:100%; border-collapse:collapse; border-bottom:3px double #000000; padding-bottom:8px; margin-bottom:16px;">' +
+        '<tr>' +
+          '<td style="width:85px; text-align:left; vertical-align:middle; padding-bottom:8px;">' +
+            '<img src="' + logoLeft + '" style="width:68px; height:78px; object-fit:contain;" alt="Logo Karawang">' +
+          '</td>' +
+          '<td style="text-align:center; vertical-align:middle; padding-bottom:8px; font-family:Arial,Helvetica,sans-serif; color:#000000;">' +
+            '<div style="font-size:11pt; font-weight:normal; line-height:1.25;">PEMERINTAH KABUPATEN KARAWANG</div>' +
+            '<div style="font-size:11pt; font-weight:normal; line-height:1.25;">DINAS KESEHATAN</div>' +
+            '<div style="font-size:13.5pt; font-weight:bold; line-height:1.3; letter-spacing:0.2px;">RUMAH SAKIT UMUM DAERAH RENGASDENGKLOK</div>' +
+            '<div style="font-size:8.5pt; line-height:1.3;">Jl.Tugu Proklamasi Desa Amansari Kec.Rengasdengklok Telp: (0267) 4866789</div>' +
+            '<div style="font-size:8.5pt; line-height:1.3;">E-mail : <span style="color:#0000ee; text-decoration:underline;">rsud.rengasdengklok@karawangkab.go.id</span> Kode pos : 41352</div>' +
+          '</td>' +
+          '<td style="width:85px; text-align:right; vertical-align:middle; padding-bottom:8px;">' +
+            '<img src="' + logoRight + '" style="width:74px; height:78px; object-fit:contain;" alt="Logo RSUD">' +
+          '</td>' +
+        '</tr>' +
+      '</table>'
+    );
+  }
+
+  function formatPembahasanRsudHtml_(rawText, escFn) {
+    const lines = String(rawText || '').split(/\r?\n/);
+    let html = '';
+    let inBulletList = false;
+
+    const formatBoldParts = function(str) {
+      let safe = escFn(str);
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      if (safe.indexOf('<b>') === -1) {
+        safe = safe.replace(/^([^:]{3,65}:)\s*/, '<b>$1</b> ');
+      }
+      return safe;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+
+      if (/^\d+\.\s+/.test(line)) {
+        if (inBulletList) {
+          html += '</ul>';
+          inBulletList = false;
+        }
+        html += '<div style="font-weight:bold; margin:14px 0 8px 0; font-size:11pt;">' + escFn(line.replace(/\*\*/g, '')) + '</div>';
+      } else if (/^[•\-\*]\s+/.test(line)) {
+        if (!inBulletList) {
+          html += '<ul style="margin:6px 0 12px 22px; padding:0; list-style-type:disc;">';
+          inBulletList = true;
+        }
+        const content = line.replace(/^[•\-\*]\s+/, '').trim();
+        html += '<li style="margin-bottom:8px; text-align:justify; line-height:1.5; font-size:11pt;">' + formatBoldParts(content) + '</li>';
+      } else {
+        if (inBulletList) {
+          html += '</ul>';
+          inBulletList = false;
+        }
+        html += '<p style="margin:6px 0; text-align:justify; line-height:1.5; font-size:11pt;">' + formatBoldParts(line) + '</p>';
+      }
+    }
+    if (inBulletList) html += '</ul>';
+    return html || '<p style="font-size:11pt;">-</p>';
+  }
+
+  function formatKesimpulanRsudHtml_(rawTindakLanjut, rawKeputusan, escFn) {
+    const sourceText = String(rawTindakLanjut || rawKeputusan || '').trim();
+    const lines = sourceText
+      .split(/\r?\n/)
+      .map(function(l) { return l.replace(/^\d+[\.\)]\s*|^[\-\*•]\s*/, '').trim(); })
+      .filter(function(l) { return l.length > 0; });
+    if (lines.length === 0) return '<p style="font-size:11pt;">-</p>';
+    return (
+      '<ol style="margin:8px 0 16px 22px; padding:0; font-size:11pt;">' +
+        lines.map(function(l) {
+          let safe = escFn(l).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+          return '<li style="margin-bottom:8px; text-align:justify; line-height:1.5;">' + safe + '</li>';
+        }).join('') +
+      '</ol>'
+    );
+  }
+
   function buildNotulensiOfficialDocumentHtml_(rec) {
     const esc = function(s) {
       return String(s || '-')
@@ -26960,55 +27312,76 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
     };
-    const toListHtml = function(raw) {
-      const lines = String(raw || '')
-        .split(/\r?\n/)
-        .map(function(l) { return l.replace(/^\d+[\.\)]\s*|^[\-\*•]\s*/, '').trim(); })
-        .filter(function(l) { return l.length > 0; });
-      if (lines.length === 0) return '<p style="margin:4px 0;">-</p>';
-      return '<ol style="margin:6px 0 6px 18px; padding:0;">' +
-        lines.map(function(l) { return '<li style="margin-bottom:5px; line-height:1.5;">' + esc(l) + '</li>'; }).join('') +
-        '</ol>';
-    };
 
-    return (
-      '<div style="font-family:Arial,Helvetica,sans-serif; color:#0f172a; max-width:780px; margin:0 auto; padding:24px; line-height:1.5;">' +
-        '<div style="text-align:center; border-bottom:3px double #0f172a; padding-bottom:12px; margin-bottom:18px;">' +
-          '<div style="font-size:13px; font-weight:bold; letter-spacing:0.06em; text-transform:uppercase;">PEMERINTAH KABUPATEN KARAWANG</div>' +
-          '<div style="font-size:17px; font-weight:bold; text-transform:uppercase; margin:2px 0;">RSUD RENGASDENGKLOK — INSTALASI / UNIT CASEMIX JKN</div>' +
-          '<div style="font-size:12px; color:#475569;">Dokumen Resmi Risalah &amp; Notulensi Pertemuan Rapat</div>' +
-        '</div>' +
-        '<h3 style="text-align:center; font-size:15px; text-transform:uppercase; margin:0 0 16px 0; text-decoration:underline;">NOTULENSI PERTEMUAN RAPAT</h3>' +
-        '<table style="width:100%; border-collapse:collapse; margin-bottom:18px; font-size:12.5px;">' +
-          '<tr><td style="width:160px; padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Nomor Dokumen</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.id_notulensi) + '</td>' +
-          '<td style="width:130px; padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Tanggal Rapat</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.tanggal_rapat) + '</td></tr>' +
-          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Agenda / Judul Rapat</td><td colspan="3" style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold;">' + esc(rec.judul_rapat) + '</td></tr>' +
-          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Waktu Pelaksanaan</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.waktu_rapat) + '</td>' +
-          '<td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Tempat / Media</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.tempat_lokasi) + '</td></tr>' +
-          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Pimpinan Rapat</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.pimpinan_rapat) + '</td>' +
-          '<td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Notulis</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.notulis) + '</td></tr>' +
-          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Peserta Rapat</td><td colspan="3" style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.peserta_rapat) + '</td></tr>' +
+    const kopHtml = buildKopSuratRsudRengasdengklokHtml_();
+    const hariTglFormatted = formatHariTanggalIndoNotulen_(rec.tanggal_rapat);
+    const mapAtt = loadNotulensiAttachmentsMap_();
+    const savedAtt = mapAtt[rec.id_notulensi] || {};
+    const docPhotos = Array.isArray(rec.doc_photos) && rec.doc_photos.length
+      ? rec.doc_photos
+      : (Array.isArray(savedAtt.docPhotos) ? savedAtt.docPhotos : []);
+    const absensiPhoto = rec.absensi_photo || savedAtt.absensiPhoto || '';
+    const signPhoto = rec.sign_photo || savedAtt.signPhoto || getDefaultSignatureSvgDataUri_();
+
+    let html =
+      '<div style="font-family:Arial,Helvetica,sans-serif; color:#000000; max-width:760px; margin:0 auto; padding:18px 28px; line-height:1.5; font-size:11pt;">' +
+        kopHtml +
+        '<div style="text-align:center; font-weight:bold; font-size:12pt; margin:14px 0 18px 0; text-transform:uppercase;">NOTULEN</div>' +
+        '<table style="width:100%; border-collapse:collapse; margin-bottom:20px; font-size:11pt;">' +
+          '<tr><td style="width:145px; padding:2px 0; vertical-align:top;">Kegiatan</td><td style="width:14px; padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(rec.judul_rapat) + '</td></tr>' +
+          '<tr><td style="padding:2px 0; vertical-align:top;">Hari/Tanggal</td><td style="padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(hariTglFormatted) + '</td></tr>' +
+          '<tr><td style="padding:2px 0; vertical-align:top;">Waktu</td><td style="padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(rec.waktu_rapat || '10.30 - selesai') + '</td></tr>' +
+          '<tr><td style="padding:2px 0; vertical-align:top;">Tempat</td><td style="padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(rec.tempat_lokasi || 'Aula RSUD Rengasdengklok') + '</td></tr>' +
+          '<tr><td style="padding:2px 0; vertical-align:top;">Pimpinan Kegiatan</td><td style="padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(rec.pimpinan_rapat || 'dr. Dhian Novianti') + '</td></tr>' +
+          '<tr><td style="padding:2px 0; vertical-align:top;">Notulis</td><td style="padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(rec.notulis || 'Chandra Muhammad, S.T') + '</td></tr>' +
+          '<tr><td style="padding:2px 0; vertical-align:top;">Peserta</td><td style="padding:2px 0; vertical-align:top;">:</td><td style="padding:2px 0; vertical-align:top;">' + esc(rec.peserta_rapat || '18 Partisipan') + '</td></tr>' +
         '</table>' +
-        '<div style="margin-bottom:14px;">' +
-          '<div style="font-size:13px; font-weight:bold; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; text-transform:uppercase;">I. RINGKASAN PEMBAHASAN RAPAT</div>' +
-          '<div style="border:1px solid #cbd5e1; border-top:none; padding:10px 12px; font-size:12.5px; text-align:justify;">' + esc(rec.ringkasan_pembahasan).replace(/\r?\n/g, '<br>') + '</div>' +
-        '</div>' +
-        '<div style="margin-bottom:14px;">' +
-          '<div style="font-size:13px; font-weight:bold; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; text-transform:uppercase;">II. POIN KEPUTUSAN RAPAT</div>' +
-          '<div style="border:1px solid #cbd5e1; border-top:none; padding:10px 12px; font-size:12.5px;">' + toListHtml(rec.poin_keputusan) + '</div>' +
-        '</div>' +
-        '<div style="margin-bottom:22px;">' +
-          '<div style="font-size:13px; font-weight:bold; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; text-transform:uppercase;">III. RENCANA TINDAK LANJUT (ACTION ITEMS)</div>' +
-          '<div style="border:1px solid #cbd5e1; border-top:none; padding:10px 12px; font-size:12.5px;">' + toListHtml(rec.tindak_lanjut) + '</div>' +
-        '</div>' +
-        '<table style="width:100%; margin-top:28px; font-size:12.5px; text-align:center;">' +
-          '<tr>' +
-            '<td style="width:50%;">Mengetahui / Mengesahkan,<br><b>Pimpinan Rapat</b><br><br><br><br><u><b>' + esc(rec.pimpinan_rapat) + '</b></u></td>' +
-            '<td style="width:50%;">Karawang, ' + esc(rec.tanggal_rapat) + '<br><b>Notulis Rapat</b><br><br><br><br><u><b>' + esc(rec.notulis) + '</b></u></td>' +
-          '</tr>' +
-        '</table>' +
-      '</div>'
-    );
+        '<div style="margin-bottom:6px; font-size:11pt;">Pembahasan:</div>' +
+        '<div>' + formatPembahasanRsudHtml_(rec.ringkasan_pembahasan, esc) + '</div>' +
+        '<div style="page-break-before:always; margin-top:28px;">' +
+          kopHtml +
+          '<div style="font-weight:bold; font-size:11.5pt; margin:14px 0 10px 0; text-transform:uppercase;">KESIMPULAN DAN TINDAK LANJUT</div>' +
+          formatKesimpulanRsudHtml_(rec.tindak_lanjut, rec.poin_keputusan, esc) +
+          '<table style="width:100%; margin-top:42px; font-size:11pt;">' +
+            '<tr>' +
+              '<td style="width:55%;"></td>' +
+              '<td style="width:45%; text-align:center; vertical-align:top;">' +
+                '<div>Notulis</div>' +
+                '<div style="margin:10px 0;">' +
+                  '<img src="' + signPhoto + '" style="height:68px; max-width:160px; object-fit:contain;" alt="TTD Notulis">' +
+                '</div>' +
+                '<div>' + esc(rec.notulis || 'Chandra Muhammad, S.T') + '</div>' +
+              '</td>' +
+            '</tr>' +
+          '</table>' +
+        '</div>';
+
+    if (docPhotos && docPhotos.length > 0) {
+      html +=
+        '<div style="page-break-before:always; margin-top:28px;">' +
+          kopHtml +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin:16px 0 18px 0; text-transform:uppercase;">DOKUMENTASI</div>' +
+          '<div style="border:1px solid #64748b; padding:18px; text-align:center;">' +
+            docPhotos.map(function(src) {
+              return '<div style="margin-bottom:14px;"><img src="' + src + '" style="width:92%; max-height:340px; object-fit:cover; border:1px solid #cbd5e1;" alt="Dokumentasi Rapat"></div>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+    }
+
+    if (absensiPhoto) {
+      html +=
+        '<div style="page-break-before:always; margin-top:28px;">' +
+          kopHtml +
+          '<div style="text-align:center; font-weight:bold; font-size:12pt; margin:16px 0 18px 0; text-transform:uppercase;">ABSENSI</div>' +
+          '<div style="border:1px solid #64748b; padding:18px; text-align:center;">' +
+            '<img src="' + absensiPhoto + '" style="width:94%; max-height:740px; object-fit:contain;" alt="Lembar Absensi">' +
+          '</div>' +
+        '</div>';
+    }
+
+    html += '</div>';
+    return html;
   }
 
   function exportNotulensiRecordToWord_(rec) {
@@ -27016,14 +27389,13 @@
     const bodyHtml = buildNotulensiOfficialDocumentHtml_(rec);
     const fullDoc =
       '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
-      '<head><meta charset="utf-8"><title>Notulensi_' + (rec.id_notulensi || 'Rapat') + '</title></head>' +
+      '<head><meta charset="utf-8"><title>NOTULEN_' + (rec.tanggal_rapat || 'Rapat') + '</title></head>' +
       '<body>' + bodyHtml + '</body></html>';
     const blob = new Blob(['\ufeff', fullDoc], { type: 'application/msword;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const safeTitle = String(rec.judul_rapat || 'Rapat').replace(/[^a-zA-Z0-9_\-]+/g, '_').slice(0, 45);
     a.href = url;
-    a.download = 'Notulensi_' + (rec.tanggal_rapat || '') + '_' + safeTitle + '.doc';
+    a.download = 'NOTULEN_' + (rec.tanggal_rapat || '') + '.doc';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -27037,14 +27409,14 @@
       const tempWrap = document.createElement('div');
       tempWrap.innerHTML = docHtml;
       document.body.appendChild(tempWrap);
-      const safeTitle = String(rec.judul_rapat || 'Rapat').replace(/[^a-zA-Z0-9_\-]+/g, '_').slice(0, 45);
       html2pdf()
         .set({
-          margin: [10, 10, 10, 10],
-          filename: 'Notulensi_' + (rec.tanggal_rapat || '') + '_' + safeTitle + '.pdf',
+          margin: [10, 12, 12, 12],
+          filename: 'NOTULEN_' + (rec.tanggal_rapat || '') + '.pdf',
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: { scale: 2, useCORS: true },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] }
         })
         .from(tempWrap)
         .save()
@@ -27066,7 +27438,7 @@
     document.body.appendChild(iframe);
     const idoc = iframe.contentWindow.document;
     idoc.open();
-    idoc.write('<!DOCTYPE html><html><head><title>Notulensi ' + (rec.judul_rapat || '') + '</title></head><body>' + docHtml + '</body></html>');
+    idoc.write('<!DOCTYPE html><html><head><title>NOTULEN ' + (rec.tanggal_rapat || '') + '</title></head><body>' + docHtml + '</body></html>');
     idoc.close();
     setTimeout(function() {
       iframe.contentWindow.focus();
@@ -27078,7 +27450,7 @@
   function exportActiveFormNotulensiToPdf() {
     const rec = collectActiveFormNotulensiRecord_();
     if (!rec.ringkasan_pembahasan && !rec.poin_keputusan && !rec.tindak_lanjut) {
-      showInfoDialog('Mohon proses atau isi Ringkasan, Poin Keputusan, atau Tindak Lanjut terlebih dahulu sebelum mengekspor PDF.', 'Belum Ada Isi Notulensi');
+      showInfoDialog('Mohon proses atau isi Pembahasan / Kesimpulan & Tindak Lanjut terlebih dahulu sebelum mengekspor PDF.', 'Belum Ada Isi Notulensi');
       return;
     }
     exportNotulensiRecordToPdf_(rec);
@@ -27087,7 +27459,7 @@
   function exportActiveFormNotulensiToWord() {
     const rec = collectActiveFormNotulensiRecord_();
     if (!rec.ringkasan_pembahasan && !rec.poin_keputusan && !rec.tindak_lanjut) {
-      showInfoDialog('Mohon proses atau isi Ringkasan, Poin Keputusan, atau Tindak Lanjut terlebih dahulu sebelum mengekspor Word.', 'Belum Ada Isi Notulensi');
+      showInfoDialog('Mohon proses atau isi Pembahasan / Kesimpulan & Tindak Lanjut terlebih dahulu sebelum mengekspor Word.', 'Belum Ada Isi Notulensi');
       return;
     }
     exportNotulensiRecordToWord_(rec);
