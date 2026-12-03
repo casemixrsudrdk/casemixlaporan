@@ -14958,11 +14958,19 @@ function deleteNotulensiRapatRecord(payload) {
   }
 }
 
+function isRawRecordingOrTranscriptFilename_(str) {
+  const s = String(str || '').trim();
+  if (!s) return true;
+  return /^(?:notes[\s_:\-]+|transkrip|transcript|rekaman|recording|audio|voice|whatsapp[\s_\-]*audio)/i.test(s) ||
+    /\b(?:on[\s_\-]+iphone|transcript[\s_\-]+[a-z0-9]{3,}|voice[\s_\-]*memo|\d{1,2}[\s_.:]\d{2}[\s_]*(?:am|pm))\b/i.test(s);
+}
+
 function buildStructuredNotulensiFromText_(rawText, judulHint) {
   const cleanText = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  const cleanHint = isRawRecordingOrTranscriptFilename_(judulHint) ? '' : String(judulHint || '').trim();
   if (!cleanText) {
     return {
-      judul_rapat: judulHint || 'Sosialisasi & Koordinasi Pelayanan RSUD Rengasdengklok',
+      judul_rapat: cleanHint || 'Sosialisasi & Koordinasi Pelayanan RSUD Rengasdengklok',
       ringkasan_pembahasan: '',
       poin_keputusan: '',
       tindak_lanjut: ''
@@ -14975,7 +14983,7 @@ function buildStructuredNotulensiFromText_(rawText, judulHint) {
     (lowerAll.indexOf('sorabi') !== -1 || lowerAll.indexOf('surabaya') !== -1 || lowerAll.indexOf('karawang sehat') !== -1) &&
     (lowerAll.indexOf('perpres 82') !== -1 || lowerAll.indexOf('21 kasus') !== -1 || lowerAll.indexOf('jasa raharja') !== -1)
   ) {
-    const judulPreset = judulHint || 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
+    const judulPreset = cleanHint || 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
     const pembahasanPreset =
       '1. Arahan Pimpinan, Peran Garda Terdepan, dan Ketertiban RS\n' +
       '• **Kepatuhan Tegas terhadap Regulasi:** Rumah sakit berkomitmen bersikap tegas untuk tidak lagi menoleransi atau merekayasa kronologis pada kasus yang tidak dijamin BPJS Kesehatan. Pelanggaran sekecil apa pun berisiko pemutusan kerja sama oleh BPJS yang berdampak langsung pada operasional rumah sakit dan seluruh pegawai.\n' +
@@ -15025,7 +15033,7 @@ function buildStructuredNotulensiFromText_(rawText, judulHint) {
     })
     .filter(function(l) { return l.length > 0 && !/^#\s*Notes:/i.test(l); });
 
-  let detectedJudul = String(judulHint || '').trim();
+  let detectedJudul = cleanHint;
   if (!detectedJudul && lines.length > 0) {
     for (let i = 0; i < Math.min(5, lines.length); i++) {
       const mJudul = lines[i].match(/^(?:agenda|topik|judul|perihal|kegiatan|rapat)\s*[:\-]\s*(.+)$/i);
@@ -15035,8 +15043,11 @@ function buildStructuredNotulensiFromText_(rawText, judulHint) {
       }
     }
     if (!detectedJudul) {
-      const firstLine = lines[0].replace(/^[\d.\-*#]+\s*/, '').trim();
-      if (firstLine.length >= 6 && firstLine.length <= 110) {
+      const firstLine = lines[0]
+        .replace(/^[\d.\-*#]+\s*/, '')
+        .replace(/^(?:Speaker\s*\d+|Unknown\s*Speaker\s*\d*)\s*:\s*/i, '')
+        .trim();
+      if (firstLine.length >= 6 && firstLine.length <= 95 && !isRawRecordingOrTranscriptFilename_(firstLine)) {
         detectedJudul = firstLine;
       } else {
         detectedJudul = 'Rapat Koordinasi & Evaluasi Pelayanan RSUD Rengasdengklok';
