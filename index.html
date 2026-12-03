@@ -3442,7 +3442,7 @@
     window.google.script = window.google.script || {};
     window.google.script.run = createRunner(null, null, undefined);
   })();
-</script><script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
+</script><script src="/_aistudio-iframe.js?v=659ba4cc"></script></head>
 <body>
 
 <noscript>
@@ -18843,43 +18843,56 @@
           fileInput.value = '';
           modalSEP.hide();
 
-          // Pembaruan optimistik seketika pada baris di allData & cache lokal sambil menarik data segar dari server
-          if (Array.isArray(allData) && origRowVal && (!isPendingTargetSave || origSheetVal === 'Klaim_Pending')) {
-            const payloadSepUpper = String(payload.no_sep || '').trim().toUpperCase();
-            const payloadRmNorm = normalizeRmKeyUI(payload.no_rm);
-            const targetObj = allData.find(function(it) {
+          if (res && res.status === 'error') {
+            showInfoDialog(res.message || 'Gagal menyimpan data.');
+            return;
+          }
+
+          // Pembaruan seketika pada baris di allData & cache lokal menggunakan res.savedRecord dari server
+          if (Array.isArray(allData)) {
+            const srvRec = (res && res.savedRecord) ? res.savedRecord : null;
+            const lookupRowNum = srvRec ? srvRec.rowNumber : origRowVal;
+            const lookupSheet = srvRec ? srvRec.sheetTarget : origSheetVal;
+            const payloadSepUpper = String((srvRec && srvRec.no_sep) || payload.no_sep || '').trim().toUpperCase();
+            const payloadRmNorm = normalizeRmKeyUI((srvRec && srvRec.no_rm) || payload.no_rm);
+
+            let targetObj = allData.find(function(it) {
               if (!it) return false;
-              const samePointer = String(it.rowNumber || '') === String(origRowVal) && (!origSheetVal || String(it.sheetTarget || '') === String(origSheetVal));
-              if (samePointer) return true;
+              if (lookupRowNum && String(it.rowNumber || '') === String(lookupRowNum) && (!lookupSheet || String(it.sheetTarget || '') === String(lookupSheet))) {
+                return true;
+              }
+              if (origRowVal && String(it.rowNumber || '') === String(origRowVal) && (!origSheetVal || String(it.sheetTarget || '') === String(origSheetVal))) {
+                return (!lookupSheet || !origSheetVal || String(lookupSheet) === String(origSheetVal));
+              }
               const itSepUpper = String(it.no_sep || '').trim().toUpperCase();
-              return Boolean(payloadSepUpper && payloadSepUpper !== '-' && itSepUpper === payloadSepUpper && normalizeRmKeyUI(it.no_rm) === payloadRmNorm);
+              const sameSheet = !lookupSheet || String(it.sheetTarget || '') === String(lookupSheet);
+              return Boolean(sameSheet && payloadSepUpper && payloadSepUpper !== '-' && itSepUpper === payloadSepUpper && normalizeRmKeyUI(it.no_rm) === payloadRmNorm);
             });
-            if (targetObj) {
-              targetObj.nama_pasien = payload.nama_pasien || targetObj.nama_pasien;
-              targetObj.no_rm = payload.no_rm || targetObj.no_rm;
-              targetObj.jenis_kelamin = payload.jenis_kelamin;
-              targetObj.tgl_lahir = payload.tgl_lahir;
-              targetObj.usia_pasien = payload.usia_pasien;
-              targetObj.nama_ruangan = payload.nama_ruangan;
-              targetObj.rs_rujukan = payload.rs_rujukan;
-              targetObj.rujuk_eksternal = payload.rujuk_eksternal;
-              targetObj.tindak_lanjut = payload.tindak_lanjut;
-              if (payload.dpjp) targetObj.dpjp = payload.dpjp;
-              if (payload.icd_10) { targetObj.icd_10 = payload.icd_10; targetObj.koding = 'Sudah'; }
-              if (payload.icd_9) targetObj.icd_9 = payload.icd_9;
-              if (payload.tarif !== '' && payload.tarif !== undefined) targetObj.tarif = Number(String(payload.tarif).replace(/[^0-9]/g, '')) || 0;
-              if (payload.tgl_acuan) targetObj.tgl_acuan = payload.tgl_acuan;
-              targetObj.ket_tidak_lengkap = buildDynamicVerificationNoteUI(targetObj);
-              idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+
+            if (srvRec) {
+              if (targetObj) {
+                Object.assign(targetObj, srvRec);
+              } else {
+                targetObj = Object.assign({}, srvRec);
+                allData.unshift(targetObj);
+              }
+              targetObj.ket_tidak_lengkap = (targetObj.status_pending === 'Ya')
+                ? (targetObj.ket_tidak_lengkap || '')
+                : buildDynamicVerificationNoteUI(targetObj);
+              _lastSyncedAt = new Date().toISOString();
+              idbSetClaimsSnapshot_(allData, _lastSyncedAt);
               populatePeriodFilters();
               populatePoliFilter();
               populateDpjpFilter();
               updateDashboard();
+            } else {
+              loadData(true);
             }
+          } else {
+            loadData(true);
           }
 
-          showInfoDialog(res.message);
-          loadData(true);
+          showInfoDialog(res && res.message ? res.message : 'Data berhasil disimpan.');
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
