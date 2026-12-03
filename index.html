@@ -3681,6 +3681,14 @@
             <span class="sidebar-count-pill" style="background:#dcfce7; color:#15803d;" id="side-count-timeline">0</span>
           </button>
 
+          <button type="button" id="nav-side-notulensi" class="sidebar-link kronis-scoped-hidden" title="Notulensi Pertemuan Rapat Otomatis (Sheet Notulensi_Rapat)" onclick="switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT'); closeMobileSidebar();">
+            <span class="sidebar-link-left">
+              <i class="fa-solid fa-file-Waveform fa-microphone-lines" style="color:#0284c7;"></i>
+              <span>Notulensi Rapat</span>
+            </span>
+            <span class="sidebar-count-pill" style="background:#e0f2fe; color:#0369a1;" id="side-count-notulensi">0</span>
+          </button>
+
           <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-code-merge text-success"></i>
@@ -4362,6 +4370,11 @@
                   <span class="tab-label-txt">Berkas Kronis</span>
                   <span class="tab-count-txt" id="tab-count-kronis">(0)</span>
                 </button>
+                <button type="button" id="tab-view-notulensi" class="view-tab-btn" title="Notulensi Pertemuan Rapat Otomatis (Sheet Notulensi_Rapat)" onclick="switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT')">
+                  <i class="fa-solid fa-microphone-lines" style="color:#0284c7;"></i>
+                  <span class="tab-label-txt">Notulensi Rapat</span>
+                  <span class="tab-count-txt" id="tab-count-notulensi">(0)</span>
+                </button>
               </div>
             </div>
 
@@ -4842,6 +4855,259 @@
                   Berikutnya <i class="fa-solid fa-chevron-right"></i>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL KHUSUS NOTULENSI PERTEMUAN RAPAT OTOMATIS (SHEET: Notulensi_Rapat) -->
+        <div id="panel-notulensi-rapat" class="d-none mb-4">
+          <div class="surface-card p-4 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-3 border-bottom">
+              <div>
+                <div class="text-muted small fw-semibold mb-1">Sheet Database: <code>Notulensi_Rapat</code> · Transkripsi Audio &amp; Ringkasan Notulensi Otomatis</div>
+                <h5 class="fw-bold text-dark mb-1" data-gsap-title>Notulensi Pertemuan Rapat Unit Casemix RSUD Rengasdengklok</h5>
+                <p class="small text-secondary mb-0">
+                  Unggah file rekaman audio rapat (MP3, WAV, M4A, OGG, WebM) atau unggah file transkrip untuk meringkas otomatis menjadi <b>Ringkasan Pembahasan</b>, <b>Poin Keputusan</b>, dan <b>Rencana Tindak Lanjut</b>, lalu ekspor ke <b>PDF</b> atau <b>Word (.doc)</b>.
+                </p>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn-donezo-primary py-1.5 px-3" onclick="bukaFormNotulensiBaru()">
+                  <i class="fa-solid fa-plus"></i> Buat Notulensi Baru
+                </button>
+                <button type="button" class="btn-donezo-soft py-1.5 px-3" id="ntl-btn-refresh" onclick="loadNotulensiRapatFromServer(true)">
+                  <i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Statistik Ringkas Notulensi Rapat -->
+            <div class="row g-2.5 mb-3">
+              <div class="col-md-3 col-6">
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="text-muted" style="font-size:0.7rem; font-weight:700;">TOTAL DOKUMEN NOTULENSI</div>
+                  <div class="fw-bold text-dark mono-num mt-0.5" style="font-size:1.35rem;" id="ntl-stat-total">0</div>
+                  <div class="small text-secondary" style="font-size:0.7rem;">Tersimpan di Sheet Notulensi_Rapat</div>
+                </div>
+              </div>
+              <div class="col-md-3 col-6">
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="text-muted" style="font-size:0.7rem; font-weight:700;">RAPAT BULAN INI</div>
+                  <div class="fw-bold text-primary mono-num mt-0.5" style="font-size:1.35rem;" id="ntl-stat-month">0</div>
+                  <div class="small text-secondary" style="font-size:0.7rem;" id="ntl-stat-latest">Belum ada jadwal</div>
+                </div>
+              </div>
+              <div class="col-md-3 col-6">
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="text-muted" style="font-size:0.7rem; font-weight:700;">TOTAL POIN KEPUTUSAN</div>
+                  <div class="fw-bold text-success mono-num mt-0.5" style="font-size:1.35rem;" id="ntl-stat-keputusan">0</div>
+                  <div class="small text-secondary" style="font-size:0.7rem;">Butir kesepakatan tercatat</div>
+                </div>
+              </div>
+              <div class="col-md-3 col-6">
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="text-muted" style="font-size:0.7rem; font-weight:700;">RENCANA TINDAK LANJUT</div>
+                  <div class="fw-bold mono-num mt-0.5" style="font-size:1.35rem; color:#d97706;" id="ntl-stat-tindaklanjut">0</div>
+                  <div class="small text-secondary" style="font-size:0.7rem;">Action items &amp; PIC rapat</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- WORKSPACE PEMBUAT & EDITOR NOTULENSI OTOMATIS (UPLOAD AUDIO / UPLOAD TRANSKRIP) -->
+            <div id="ntl-editor-card" class="p-3.5 rounded-3 border mb-4" style="background:#f8fafc; border-color:#cbd5e1;">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2.5 mb-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                  <i class="fa-solid fa-wand-magic-sparkles text-primary"></i>
+                  <span class="fw-bold text-dark" id="ntl-form-title-lbl">Formulir &amp; Ringkasan Otomatis Notulensi Rapat Baru</span>
+                  <span class="small text-muted mono-num" id="ntl-active-id-lbl"></span>
+                </div>
+                <div class="d-flex align-items-center gap-1.5">
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5" onclick="isiContohTranskripRapatCasemix()">
+                    <i class="fa-regular fa-file-lines me-1"></i> Muat Contoh Transkrip
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5" onclick="resetFormNotulensiRapat()">
+                    Reset Form
+                  </button>
+                </div>
+              </div>
+
+              <input type="hidden" id="ntl-row-number" value="">
+              <input type="hidden" id="ntl-id-notulensi" value="">
+
+              <!-- STEP 1: METADATA RAPAT -->
+              <div class="row g-2.5 mb-3">
+                <div class="col-lg-4 col-md-6">
+                  <label class="form-label small fw-bold mb-1">Judul / Agenda Pertemuan Rapat *</label>
+                  <input type="text" id="ntl-judul-rapat" class="form-control form-control-sm" placeholder="Contoh: Rapat Evaluasi Klaim Pending & Koding JKN">
+                </div>
+                <div class="col-lg-2 col-md-3 col-6">
+                  <label class="form-label small fw-bold mb-1">Tanggal Rapat *</label>
+                  <input type="date" id="ntl-tanggal-rapat" class="form-control form-control-sm">
+                </div>
+                <div class="col-lg-2 col-md-3 col-6">
+                  <label class="form-label small fw-bold mb-1">Waktu Rapat</label>
+                  <input type="text" id="ntl-waktu-rapat" class="form-control form-control-sm" placeholder="09:00 - 11:00 WIB" value="09:00 - Selesai">
+                </div>
+                <div class="col-lg-4 col-md-6">
+                  <label class="form-label small fw-bold mb-1">Tempat / Media Rapat</label>
+                  <input type="text" id="ntl-tempat-rapat" class="form-control form-control-sm" placeholder="Ruang Rapat Casemix RSUD Rengasdengklok" value="Ruang Rapat Casemix RSUD Rengasdengklok">
+                </div>
+                <div class="col-lg-3 col-md-4">
+                  <label class="form-label small fw-bold mb-1">Pimpinan Rapat</label>
+                  <input type="text" id="ntl-pimpinan-rapat" class="form-control form-control-sm" placeholder="Nama Kepala Unit / Pimpinan Rapat">
+                </div>
+                <div class="col-lg-3 col-md-4">
+                  <label class="form-label small fw-bold mb-1">Notulis</label>
+                  <input type="text" id="ntl-notulis-rapat" class="form-control form-control-sm" placeholder="Nama Petugas Notulis">
+                </div>
+                <div class="col-lg-6 col-md-4">
+                  <label class="form-label small fw-bold mb-1">Peserta / Unit Hadir</label>
+                  <input type="text" id="ntl-peserta-rapat" class="form-control form-control-sm" placeholder="Tim Casemix, Coder, Admin Berkas, Verifikator, DPJP, Farmasi" value="Tim Casemix, Coder, Admin Berkas, & Verifikator">
+                </div>
+              </div>
+
+              <!-- STEP 2: UPLOAD AUDIO & UPLOAD TRANSKRIP -->
+              <div class="row g-3 mb-3">
+                <div class="col-lg-5">
+                  <div class="p-3 bg-white rounded-3 border h-100 d-flex flex-column justify-content-between">
+                    <div>
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label small fw-bold mb-0 text-dark">
+                          <i class="fa-solid fa-file-audio text-primary me-1.5"></i>1. Upload File Audio Rapat
+                        </label>
+                        <span class="small text-muted" style="font-size:0.7rem;">MP3, WAV, M4A, OGG, WebM</span>
+                      </div>
+                      <input type="file" id="ntl-audio-input" class="form-control form-control-sm mb-2" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac" onchange="handleNotulensiAudioUpload(event)">
+                      <div id="ntl-audio-preview-wrap" class="d-none p-2 rounded border bg-light mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                          <span class="small fw-semibold text-truncate" id="ntl-audio-filename-lbl" style="max-width:220px;">audio.mp3</span>
+                          <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" style="font-size:0.72rem;" onclick="hapusAudioNotulensiTerpilih()">Hapus Audio</button>
+                        </div>
+                        <audio id="ntl-audio-player" controls class="w-100" style="height:34px;"></audio>
+                      </div>
+                      <div class="small text-muted" style="font-size:0.72rem;">
+                        Unggah rekaman suara rapat untuk ditranskripsi otomatis menjadi teks dan diringkas menjadi dokumen notulensi.
+                      </div>
+                    </div>
+                    <div class="mt-2.5 pt-2 border-top">
+                      <div class="d-flex justify-content-between align-items-center mb-1.5">
+                        <label class="form-label small fw-bold mb-0 text-dark">
+                          <i class="fa-solid fa-file-arrow-up text-success me-1.5"></i>2. Upload File Transkrip
+                        </label>
+                        <span class="small text-muted" style="font-size:0.7rem;">.TXT, .DOC, .DOCX, .CSV, .MD</span>
+                      </div>
+                      <input type="file" id="ntl-transcript-file-input" class="form-control form-control-sm" accept=".txt,.md,.csv,.json,.doc,.docx,text/plain" onchange="handleNotulensiTranscriptFileUpload(event)">
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-7">
+                  <div class="p-3 bg-white rounded-3 border h-100 d-flex flex-column">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
+                      <label class="form-label small fw-bold mb-0 text-dark">
+                        <i class="fa-solid fa-align-left text-secondary me-1.5"></i>Teks Transkrip / Catatan Mentah Rapat
+                      </label>
+                      <button type="button" id="ntl-btn-process-ai" class="btn-donezo-primary py-1 px-3" style="font-size:0.76rem;" onclick="prosesRingkasNotulensiOtomatis()">
+                        <i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis
+                      </button>
+                    </div>
+                    <textarea id="ntl-transkrip-sumber" class="form-control form-control-sm flex-grow-1" rows="5" placeholder="Hasil pembacaan file transkrip atau transkripsi audio akan tampil di sini. Anda juga dapat menempelkan (paste) atau mengetik transkrip rapat langsung di sini lalu klik 'Proses & Ringkas Notulensi Otomatis'..."></textarea>
+                    <div id="ntl-ai-status-bar" class="small text-muted mt-1.5" style="font-size:0.72rem;">
+                      Siap memproses file audio atau teks transkrip menjadi Ringkasan, Poin Keputusan, dan Tindak Lanjut.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- STEP 3: HASIL RINGKASAN OTOMATIS (RINGKASAN, POIN KEPUTUSAN, TINDAK LANJUT) -->
+              <div class="row g-3 mb-3">
+                <div class="col-lg-4">
+                  <div class="p-2.5 bg-white rounded-3 border h-100">
+                    <label class="form-label small fw-bold text-dark mb-1">
+                      <i class="fa-solid fa-clipboard-list text-primary me-1.5"></i>A. Ringkasan Pembahasan *
+                    </label>
+                    <textarea id="ntl-ringkasan-pembahasan" class="form-control form-control-sm" rows="6" placeholder="Ringkasan eksekutif & pokok-pokok pembahasan rapat..."></textarea>
+                  </div>
+                </div>
+                <div class="col-lg-4">
+                  <div class="p-2.5 bg-white rounded-3 border h-100">
+                    <label class="form-label small fw-bold text-dark mb-1">
+                      <i class="fa-solid fa-circle-check text-success me-1.5"></i>B. Poin Keputusan Rapat *
+                    </label>
+                    <textarea id="ntl-poin-keputusan" class="form-control form-control-sm" rows="6" placeholder="1. Keputusan rapat pertama...&#10;2. Keputusan rapat kedua..."></textarea>
+                  </div>
+                </div>
+                <div class="col-lg-4">
+                  <div class="p-2.5 bg-white rounded-3 border h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label class="form-label small fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-list-check me-1.5" style="color:#d97706;"></i>C. Rencana Tindak Lanjut (Action Items) *
+                      </label>
+                    </div>
+                    <textarea id="ntl-tindak-lanjut" class="form-control form-control-sm" rows="6" placeholder="1. Tindak lanjut beserta PIC dan target waktu..."></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- STEP 4: TOMBOL SIMPAN & EKSPOR DOKUMEN (PDF & WORD) -->
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                <div class="small text-secondary">
+                  Simpan hasil notulensi ke Sheet <code>Notulensi_Rapat</code> atau langsung unduh dalam format <b>PDF Resmi</b> maupun <b>Microsoft Word (.doc)</b>.
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button type="button" class="btn-donezo-soft py-1.5 px-3" onclick="exportActiveFormNotulensiToPdf()">
+                    <i class="fa-solid fa-file-pdf text-danger me-1"></i> Ekspor PDF
+                  </button>
+                  <button type="button" class="btn-donezo-soft py-1.5 px-3" onclick="exportActiveFormNotulensiToWord()">
+                    <i class="fa-solid fa-file-word text-primary me-1"></i> Ekspor Word (.doc)
+                  </button>
+                  <button type="button" id="ntl-btn-save" class="btn-donezo-primary py-1.5 px-3.5" onclick="simpanNotulensiRapat()">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Simpan ke Sheet Notulensi_Rapat
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- FILTER & PENCARIAN RIWAYAT NOTULENSI RAPAT -->
+            <div class="row g-2 align-items-end mb-3">
+              <div class="col-md-3 col-6">
+                <label class="form-label small fw-bold text-secondary mb-1" style="font-size:0.7rem;">FILTER BULAN RAPAT</label>
+                <select id="ntl-filter-month" class="form-select form-select-sm" onchange="renderNotulensiRapatTableUI()">
+                  <option value="ALL">Semua Bulan</option>
+                </select>
+              </div>
+              <div class="col-md-6 col-12">
+                <label class="form-label small fw-bold text-secondary mb-1" style="font-size:0.7rem;">CARI JUDUL / PIMPINAN / RINGKASAN / KEPUTUSAN / TINDAK LANJUT</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                  <input type="text" id="ntl-search-input" class="form-control form-control-sm" placeholder="Ketik kata kunci agenda, keputusan, PIC, atau peserta..." oninput="renderNotulensiRapatTableUI()">
+                  <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('ntl-search-input').value=''; document.getElementById('ntl-filter-month').value='ALL'; renderNotulensiRapatTableUI();">Reset</button>
+                </div>
+              </div>
+              <div class="col-md-3 col-6 text-md-end">
+                <span class="small text-muted mono-num" id="ntl-table-count-lbl">0 dokumen notulensi</span>
+              </div>
+            </div>
+
+            <!-- TABEL RIWAYAT NOTULENSI RAPAT (SHEET: Notulensi_Rapat) -->
+            <div class="table-responsive">
+              <table class="table table-exec align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width:46px;">NO.</th>
+                    <th style="width:140px;">TANGGAL &amp; ID</th>
+                    <th style="min-width:200px;">AGENDA &amp; PIMPINAN RAPAT</th>
+                    <th style="min-width:240px;">RINGKASAN PEMBAHASAN</th>
+                    <th style="min-width:220px;">POIN KEPUTUSAN</th>
+                    <th style="min-width:220px;">TINDAK LANJUT</th>
+                    <th class="text-center" style="width:175px;">EKSPOR &amp; AKSI</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-notulensi-rapat">
+                  <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">Memuat riwayat Notulensi Rapat dari Sheet Notulensi_Rapat...</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -16325,6 +16591,9 @@
     if (activeDashboardView === 'OBAT_KRONIS' || activeMainPage === 'KRONIS') {
       activeMainPage = 'KRONIS';
       activeDashboardView = 'OBAT_KRONIS';
+    } else if (activeDashboardView === 'NOTULENSI_RAPAT' || activeMainPage === 'NOTULENSI') {
+      activeMainPage = 'NOTULENSI';
+      activeDashboardView = 'NOTULENSI_RAPAT';
     } else if (activeDashboardView === 'TIMELINE_KERJA' || activeMainPage === 'TIMELINE') {
       activeMainPage = 'TIMELINE';
       activeDashboardView = 'TIMELINE_KERJA';
@@ -16348,6 +16617,8 @@
     currentPage = 1;
     if (activeMainPage === 'KRONIS') {
       if (typeof renderObatKronisPageUI === 'function') renderObatKronisPageUI(false);
+    } else if (activeMainPage === 'NOTULENSI') {
+      if (typeof renderNotulensiRapatPageUI === 'function') renderNotulensiRapatPageUI(false);
     } else if (activeMainPage === 'TIMELINE') {
       if (typeof renderTimelineKerjaUI === 'function') renderTimelineKerjaUI();
     } else {
@@ -16359,6 +16630,8 @@
   function switchDashboardView(mode) {
     if (mode === 'OBAT_KRONIS' || mode === 'KRONIS') {
       switchMainPage('KRONIS', 'OBAT_KRONIS');
+    } else if (mode === 'NOTULENSI_RAPAT' || mode === 'NOTULENSI') {
+      switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
     } else if (mode === 'TIMELINE_KERJA') {
       switchMainPage('TIMELINE', 'TIMELINE_KERJA');
     } else if (mode === 'KONSUL') {
@@ -16378,6 +16651,7 @@
     const tabPending = document.getElementById('tab-view-pending');
     const tabTimeline = document.getElementById('tab-view-timeline');
     const tabKronis = document.getElementById('tab-view-kronis');
+    const tabNotulensi = document.getElementById('tab-view-notulensi');
 
     const navSideAll = document.getElementById('nav-side-all');
     const navSideMonitoring = document.getElementById('nav-side-monitoring');
@@ -16386,6 +16660,7 @@
     const navSidePending = document.getElementById('nav-side-pending');
     const navSideTimeline = document.getElementById('nav-side-timeline');
     const navSideKronis = document.getElementById('nav-side-kronis');
+    const navSideNotulensi = document.getElementById('nav-side-notulensi');
 
     const headerDashboard = document.getElementById('header-page-dashboard');
     const headerMonitoring = document.getElementById('header-page-monitoring');
@@ -16393,6 +16668,7 @@
     const panelKonsul = document.getElementById('panel-khusus-konsul');
     const panelTimeline = document.getElementById('panel-timeline-kerja');
     const panelKronis = document.getElementById('panel-berkas-kronis');
+    const panelNotulensi = document.getElementById('panel-notulensi-rapat');
     const panelAnalisa = document.getElementById('panel-analisa-utama');
     const sectionMonitoringTable = document.getElementById('section-monitoring-table');
     const cardMainPeriodFilter = document.getElementById('card-main-period-filter-bar');
@@ -16402,10 +16678,10 @@
     const monMainTitle = document.getElementById('monitoring-page-main-title');
     const monSubBadge = document.getElementById('monitoring-page-subtitle-badge');
 
-    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis].forEach(el => {
+    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis, tabNotulensi].forEach(el => {
       if (el) el.className = 'view-tab-btn';
     });
-    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis].forEach(el => {
+    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideNotulensi].forEach(el => {
       if (el) {
         const keepHidden = isAksesKronisUser_() && el !== navSideKronis;
         el.className = 'sidebar-link' + (keepHidden ? ' kronis-scoped-hidden d-none' : (el !== navSideKronis ? ' kronis-scoped-hidden' : ''));
@@ -16413,12 +16689,14 @@
     });
 
     if (cardMainPeriodFilter) {
-      if (activeMainPage === 'KRONIS' || isAksesKronisUser_()) {
+      if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI' || isAksesKronisUser_()) {
         cardMainPeriodFilter.classList.add('d-none');
       } else {
         cardMainPeriodFilter.classList.remove('d-none');
       }
     }
+
+    if (panelNotulensi) panelNotulensi.classList.add('d-none');
 
     if (activeMainPage === 'KRONIS') {
       if (tabKronis) tabKronis.className = 'view-tab-btn active';
@@ -16435,6 +16713,22 @@
 
       if (monMainTitle) monMainTitle.innerText = 'Monitoring Kelengkapan Berkas Obat Kronis';
       if (monSubBadge) monSubBadge.innerText = 'Sheet Obat_Kronis · Fokus Upload PDF & Verifikasi Kelengkapan Berkas';
+    } else if (activeMainPage === 'NOTULENSI') {
+      if (tabNotulensi) tabNotulensi.className = 'view-tab-btn active';
+      if (navSideNotulensi) navSideNotulensi.classList.add('active');
+
+      if (headerDashboard) headerDashboard.classList.add('d-none');
+      if (headerMonitoring) headerMonitoring.classList.remove('d-none');
+      if (sectionKpiCards) sectionKpiCards.classList.add('d-none');
+      if (panelAnalisa) panelAnalisa.classList.add('d-none');
+      if (panelKonsul) panelKonsul.classList.add('d-none');
+      if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
+      if (panelNotulensi) panelNotulensi.classList.remove('d-none');
+      if (sectionMonitoringTable) sectionMonitoringTable.classList.add('d-none');
+
+      if (monMainTitle) monMainTitle.innerText = 'Notulensi Pertemuan Rapat Unit Casemix';
+      if (monSubBadge) monSubBadge.innerText = 'Sheet Notulensi_Rapat · Upload Audio & Transkrip Otomatis + Ekspor PDF & Word';
     } else if (activeMainPage === 'DASHBOARD') {
       if (tabDashboard) tabDashboard.className = 'view-tab-btn active';
       if (navSideAll) navSideAll.classList.add('active');
@@ -25900,6 +26194,913 @@
       }
     };
     reader.readAsArrayBuffer(file);
+  }
+
+  // ============================================================================
+  // MODUL CLIENT NOTULENSI PERTEMUAN RAPAT (Sheet: Notulensi_Rapat)
+  // Upload Audio & Upload Transkrip -> Ringkasan, Poin Keputusan, Tindak Lanjut + Ekspor PDF & Word
+  // ============================================================================
+  let _notulensiRows = [];
+  let _notulensiLoadedOnce = false;
+  let _notulensiAudioBase64 = '';
+  let _notulensiAudioMime = '';
+  let _notulensiAudioName = '';
+  const NOTULENSI_LS_KEY_ = 'casemix_notulensi_rapat_cache_v1';
+
+  function updateNotulensiBadgesUI_() {
+    const cnt = Array.isArray(_notulensiRows) ? _notulensiRows.length : 0;
+    const sideEl = document.getElementById('side-count-notulensi');
+    const tabEl = document.getElementById('tab-count-notulensi');
+    if (sideEl) sideEl.innerText = String(cnt);
+    if (tabEl) tabEl.innerText = '(' + cnt + ')';
+  }
+
+  function loadNotulensiCacheFromLocal_() {
+    try {
+      const raw = localStorage.getItem(NOTULENSI_LS_KEY_);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          _notulensiRows = parsed;
+          updateNotulensiBadgesUI_();
+        }
+      }
+    } catch (eLsN) {}
+  }
+  loadNotulensiCacheFromLocal_();
+
+  function saveNotulensiCacheToLocal_(rows) {
+    try {
+      localStorage.setItem(NOTULENSI_LS_KEY_, JSON.stringify(rows || []));
+    } catch (eLsSaveN) {}
+  }
+
+  function renderNotulensiRapatPageUI(forceReload) {
+    const tglInput = document.getElementById('ntl-tanggal-rapat');
+    if (tglInput && !tglInput.value) {
+      tglInput.value = new Date().toISOString().slice(0, 10);
+    }
+    const notulisInput = document.getElementById('ntl-notulis-rapat');
+    if (notulisInput && !notulisInput.value && typeof currentUser !== 'undefined' && currentUser) {
+      notulisInput.value = currentUser.fullName || currentUser.username || 'Tim Casemix';
+    }
+    if (!_notulensiLoadedOnce || forceReload) {
+      loadNotulensiRapatFromServer(false);
+    } else {
+      renderNotulensiRapatTableUI();
+    }
+  }
+
+  function loadNotulensiRapatFromServer(showToast) {
+    const btn = document.getElementById('ntl-btn-refresh');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memuat...';
+    }
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+          }
+          _notulensiLoadedOnce = true;
+          if (res && (res.ok || res.success) && Array.isArray(res.rows)) {
+            _notulensiRows = res.rows;
+            saveNotulensiCacheToLocal_(_notulensiRows);
+          }
+          updateNotulensiBadgesUI_();
+          populateNotulensiMonthFilter_();
+          renderNotulensiRapatTableUI();
+          if (showToast) {
+            showInfoDialog('Berhasil memuat ' + _notulensiRows.length + ' dokumen notulensi dari Sheet Notulensi_Rapat.', 'Data Notulensi Disegarkan');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+          }
+          renderNotulensiRapatTableUI();
+          if (showToast) {
+            showInfoDialog('Gagal memuat Sheet Notulensi_Rapat: ' + (err && err.message ? err.message : String(err)), 'Error');
+          }
+        })
+        .getNotulensiRapatData();
+    } else {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+      }
+      _notulensiLoadedOnce = true;
+      populateNotulensiMonthFilter_();
+      renderNotulensiRapatTableUI();
+    }
+  }
+
+  function populateNotulensiMonthFilter_() {
+    const sel = document.getElementById('ntl-filter-month');
+    if (!sel) return;
+    const prev = sel.value || 'ALL';
+    const months = {};
+    (_notulensiRows || []).forEach(function(r) {
+      const ym = String(r.tanggal_rapat || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) months[ym] = true;
+    });
+    const sorted = Object.keys(months).sort().reverse();
+    let html = '<option value="ALL">Semua Bulan</option>';
+    sorted.forEach(function(ym) {
+      html += '<option value="' + ym + '">' + ym + '</option>';
+    });
+    sel.innerHTML = html;
+    if (months[prev]) sel.value = prev;
+  }
+
+  function countNumberedItemsUI_(text) {
+    const s = String(text || '').trim();
+    if (!s || s === '-') return 0;
+    const lines = s.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0; });
+    return lines.length;
+  }
+
+  function renderNotulensiRapatTableUI() {
+    updateNotulensiBadgesUI_();
+    const tbody = document.getElementById('tbody-notulensi-rapat');
+    if (!tbody) return;
+
+    const nowYm = new Date().toISOString().slice(0, 7);
+    let monthCount = 0;
+    let totalKeputusan = 0;
+    let totalTindakLanjut = 0;
+    (_notulensiRows || []).forEach(function(r) {
+      if (String(r.tanggal_rapat || '').slice(0, 7) === nowYm) monthCount++;
+      totalKeputusan += countNumberedItemsUI_(r.poin_keputusan);
+      totalTindakLanjut += countNumberedItemsUI_(r.tindak_lanjut);
+    });
+
+    const elTotal = document.getElementById('ntl-stat-total');
+    const elMonth = document.getElementById('ntl-stat-month');
+    const elLatest = document.getElementById('ntl-stat-latest');
+    const elKep = document.getElementById('ntl-stat-keputusan');
+    const elTl = document.getElementById('ntl-stat-tindaklanjut');
+    if (elTotal) elTotal.innerText = String((_notulensiRows || []).length);
+    if (elMonth) elMonth.innerText = String(monthCount);
+    if (elLatest) {
+      elLatest.innerText = (_notulensiRows && _notulensiRows.length > 0)
+        ? ('Terakhir: ' + (_notulensiRows[0].tanggal_rapat || '-'))
+        : 'Belum ada dokumen';
+    }
+    if (elKep) elKep.innerText = String(totalKeputusan);
+    if (elTl) elTl.innerText = String(totalTindakLanjut);
+
+    const filterYm = document.getElementById('ntl-filter-month') ? document.getElementById('ntl-filter-month').value : 'ALL';
+    const q = document.getElementById('ntl-search-input') ? document.getElementById('ntl-search-input').value.trim().toLowerCase() : '';
+
+    const filtered = (_notulensiRows || []).filter(function(r) {
+      if (filterYm !== 'ALL' && String(r.tanggal_rapat || '').slice(0, 7) !== filterYm) return false;
+      if (q) {
+        const hay = [
+          r.id_notulensi,
+          r.tanggal_rapat,
+          r.judul_rapat,
+          r.tempat_lokasi,
+          r.pimpinan_rapat,
+          r.notulis,
+          r.peserta_rapat,
+          r.ringkasan_pembahasan,
+          r.poin_keputusan,
+          r.tindak_lanjut
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    const countLbl = document.getElementById('ntl-table-count-lbl');
+    if (countLbl) countLbl.innerText = filtered.length + ' dokumen notulensi';
+
+    if (filtered.length === 0) {
+      tbody.innerHTML =
+        '<tr><td colspan="7" class="text-center py-4 text-muted">' +
+        'Belum ada dokumen Notulensi Rapat yang tersimpan. Silakan unggah <b>File Audio</b> atau <b>File Transkrip</b> di formulir atas lalu klik <b>Proses &amp; Ringkas Notulensi Otomatis</b>.' +
+        '</td></tr>';
+      return;
+    }
+
+    const esc = function(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    };
+    const fmtMultiline = function(s) {
+      const clean = esc(s || '-');
+      return clean.replace(/\r?\n/g, '<br>');
+    };
+
+    let html = '';
+    for (let i = 0; i < filtered.length; i++) {
+      const item = filtered[i];
+      const idSafe = esc(item.id_notulensi);
+      html +=
+        '<tr>' +
+          '<td class="text-center fw-bold mono-num">' + (i + 1) + '</td>' +
+          '<td>' +
+            '<div class="fw-bold text-dark mono-num">' + esc(item.tanggal_rapat) + '</div>' +
+            '<div class="small text-secondary mono-num">' + esc(item.waktu_rapat || '09:00 - Selesai') + '</div>' +
+            '<div class="small text-muted mono-num" style="font-size:0.68rem;">' + idSafe + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div class="fw-bold text-dark">' + esc(item.judul_rapat) + '</div>' +
+            '<div class="small text-secondary mt-0.5">Pimpinan: <b>' + esc(item.pimpinan_rapat || '-') + '</b> · Notulis: <b>' + esc(item.notulis || '-') + '</b></div>' +
+            '<div class="small text-muted" style="font-size:0.7rem;">Lokasi: ' + esc(item.tempat_lokasi || '-') + '</div>' +
+          '</td>' +
+          '<td><div class="small text-dark" style="max-height:110px; overflow-y:auto; line-height:1.45;">' + fmtMultiline(item.ringkasan_pembahasan) + '</div></td>' +
+          '<td><div class="small text-dark" style="max-height:110px; overflow-y:auto; line-height:1.45;">' + fmtMultiline(item.poin_keputusan) + '</div></td>' +
+          '<td><div class="small text-dark" style="max-height:110px; overflow-y:auto; line-height:1.45;">' + fmtMultiline(item.tindak_lanjut) + '</div></td>' +
+          '<td class="text-center">' +
+            '<div class="d-flex flex-wrap justify-content-center gap-1">' +
+              '<button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2" title="Buka & Edit Notulensi" onclick="editNotulensiRapatById(\'' + idSafe + '\')">' +
+                '<i class="fa-solid fa-pen-to-square"></i> Edit' +
+              '</button>' +
+              '<button type="button" class="btn btn-sm btn-outline-danger py-0.5 px-2" title="Ekspor Notulensi ke PDF" onclick="exportSavedNotulensiToPdfById(\'' + idSafe + '\')">' +
+                '<i class="fa-solid fa-file-pdf"></i> PDF' +
+              '</button>' +
+              '<button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" title="Ekspor Notulensi ke Word (.doc)" onclick="exportSavedNotulensiToWordById(\'' + idSafe + '\')">' +
+                '<i class="fa-solid fa-file-word text-primary"></i> Word' +
+              '</button>' +
+              '<button type="button" class="btn btn-sm btn-outline-danger py-0.5 px-1.5" title="Hapus Notulensi" onclick="hapusNotulensiRapatById(\'' + idSafe + '\')">' +
+                '<i class="fa-solid fa-trash-can"></i>' +
+              '</button>' +
+            '</div>' +
+          '</td>' +
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  function resetFormNotulensiRapat() {
+    document.getElementById('ntl-row-number').value = '';
+    document.getElementById('ntl-id-notulensi').value = '';
+    document.getElementById('ntl-judul-rapat').value = '';
+    document.getElementById('ntl-tanggal-rapat').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('ntl-waktu-rapat').value = '09:00 - Selesai';
+    document.getElementById('ntl-tempat-rapat').value = 'Ruang Rapat Casemix RSUD Rengasdengklok';
+    document.getElementById('ntl-pimpinan-rapat').value = '';
+    document.getElementById('ntl-notulis-rapat').value = (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.fullName || currentUser.username || 'Tim Casemix') : 'Tim Casemix';
+    document.getElementById('ntl-peserta-rapat').value = 'Tim Casemix, Coder, Admin Berkas, & Verifikator';
+    document.getElementById('ntl-transkrip-sumber').value = '';
+    document.getElementById('ntl-ringkasan-pembahasan').value = '';
+    document.getElementById('ntl-poin-keputusan').value = '';
+    document.getElementById('ntl-tindak-lanjut').value = '';
+    const lblTitle = document.getElementById('ntl-form-title-lbl');
+    const lblId = document.getElementById('ntl-active-id-lbl');
+    if (lblTitle) lblTitle.innerText = 'Formulir & Ringkasan Otomatis Notulensi Rapat Baru';
+    if (lblId) lblId.innerText = '';
+    hapusAudioNotulensiTerpilih();
+    const trInput = document.getElementById('ntl-transcript-file-input');
+    if (trInput) trInput.value = '';
+  }
+
+  function bukaFormNotulensiBaru() {
+    resetFormNotulensiRapat();
+    const card = document.getElementById('ntl-editor-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const judulEl = document.getElementById('ntl-judul-rapat');
+    if (judulEl) judulEl.focus();
+  }
+
+  function hapusAudioNotulensiTerpilih() {
+    _notulensiAudioBase64 = '';
+    _notulensiAudioMime = '';
+    _notulensiAudioName = '';
+    const inp = document.getElementById('ntl-audio-input');
+    if (inp) inp.value = '';
+    const wrap = document.getElementById('ntl-audio-preview-wrap');
+    if (wrap) wrap.classList.add('d-none');
+    const player = document.getElementById('ntl-audio-player');
+    if (player) player.removeAttribute('src');
+  }
+
+  function handleNotulensiAudioUpload(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    _notulensiAudioName = file.name;
+    _notulensiAudioMime = file.type || 'audio/mp3';
+    const lbl = document.getElementById('ntl-audio-filename-lbl');
+    if (lbl) lbl.innerText = file.name + ' (' + (file.size / (1024 * 1024)).toFixed(2) + ' MB)';
+    const wrap = document.getElementById('ntl-audio-preview-wrap');
+    if (wrap) wrap.classList.remove('d-none');
+    const player = document.getElementById('ntl-audio-player');
+    if (player) {
+      player.src = URL.createObjectURL(file);
+    }
+    const judulEl = document.getElementById('ntl-judul-rapat');
+    if (judulEl && !judulEl.value.trim()) {
+      judulEl.value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_\-]+/g, ' ').trim();
+    }
+    const statusEl = document.getElementById('ntl-ai-status-bar');
+    if (statusEl) {
+      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>Membaca file audio "' + file.name + '"...</span>';
+    }
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      _notulensiAudioBase64 = String(evt.target.result || '');
+      if (statusEl) {
+        statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>File audio "' + file.name + '" siap. Memproses transkripsi & ringkasan otomatis...</span>';
+      }
+      prosesRingkasNotulensiOtomatis();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleNotulensiTranscriptFileUpload(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    const judulEl = document.getElementById('ntl-judul-rapat');
+    if (judulEl && !judulEl.value.trim()) {
+      judulEl.value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_\-]+/g, ' ').trim();
+    }
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const textContent = String(evt.target.result || '').trim();
+      const trBox = document.getElementById('ntl-transkrip-sumber');
+      if (trBox) trBox.value = textContent;
+      prosesRingkasNotulensiOtomatis();
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function isiContohTranskripRapatCasemix() {
+    document.getElementById('ntl-judul-rapat').value = 'Rapat Evaluasi Klaim Pending BPJS & Percepatan Koding INA-CBGs';
+    document.getElementById('ntl-pimpinan-rapat').value = 'Kepala Unit Casemix RSUD Rengasdengklok';
+    document.getElementById('ntl-peserta-rapat').value = 'Kepala Unit Casemix, Koordinator Koding, Admin Berkas, Verifikator Internal, Perwakilan Farmasi';
+    document.getElementById('ntl-transkrip-sumber').value =
+      'Agenda: Rapat Evaluasi Klaim Pending BPJS & Percepatan Koding INA-CBGs Bulan Ini.\n' +
+      'Kepala Unit Casemix: Pagi rekan-rekan, hari ini kita membahas penyelesaian 42 berkas klaim pending BPJS tahap 1 serta ketepatan waktu pengumpulan resume medis Rawat Inap dan berkas Obat Kronis.\n' +
+      'Koordinator Koding: Dari hasil audit koding minggu ini, terdapat beberapa berkas Rawat Inap yang menunggu konfirmasi diagnosa sekunder dan tindakan penunjang dari DPJP. Kami mengusulkan agar verifikasi kelengkapan resume medis dilakukan maksimal H+1 setelah pasien pulang.\n' +
+      'Admin Berkas: Untuk berkas PDF penunjang laboratorium dan radiologi sudah diunggah ke folder Drive hierarki tanggal acuan. Namun untuk berkas revisi pending wajib dipisahkan ke folder Pending Tahap 1 dan Tahap 2 agar tidak menimpa berkas reguler.\n' +
+      'Perwakilan Farmasi: Untuk berkas Akses Kronis, tanggal entry mengacu pada tanggal input Apotek Online dan setiap berkas yang memiliki catatan kendala otomatis ditandai Belum Lengkap untuk segera dilengkapi resep dan protokol terapinya.\n' +
+      'Keputusan Rapat:\n' +
+      '1. Disepakati batas waktu kelengkapan resume medis dan koding ICD-10/ICD-9-CM adalah maksimal 2x24 jam setelah pasien dinyatakan pulang.\n' +
+      '2. Disepakati seluruh berkas klaim pending BPJS disimpan terpisah pada Sheet Klaim_Pending dan folder Drive khusus Pending agar berkas reguler tetap aman.\n' +
+      '3. Ditetapkan rekonsiliasi data Akses Kronis dilakukan setiap minggu berdasarkan Tanggal Entry Apotek Online.\n' +
+      'Tindak Lanjut:\n' +
+      '1. Tim Koding segera menyelesaikan konfirmasi diagnosa sekunder ke DPJP untuk 42 berkas pending maksimal hari Jumat minggu ini.\n' +
+      '2. Admin Berkas melakukan pengecekan ulang isi PDF klaim sebelum pengajuan klaim reguler tanggal 10.\n' +
+      '3. Petugas Akses Kronis melengkapi unggahan PDF resep kronis yang masih memiliki catatan kendala.';
+    prosesRingkasNotulensiOtomatis();
+  }
+
+  function extractStructuredNotulensiClient_(rawText, judulHint) {
+    const cleanText = String(rawText || '').replace(/\r\n/g, '\n').trim();
+    if (!cleanText) {
+      return {
+        judul_rapat: judulHint || 'Rapat Koordinasi Unit Casemix',
+        ringkasan_pembahasan: '',
+        poin_keputusan: '',
+        tindak_lanjut: ''
+      };
+    }
+    const lines = cleanText
+      .split('\n')
+      .map(function(l) { return l.replace(/\s+/g, ' ').trim(); })
+      .filter(function(l) { return l.length > 0; });
+
+    let detectedJudul = String(judulHint || '').trim();
+    if (!detectedJudul && lines.length > 0) {
+      for (let i = 0; i < Math.min(5, lines.length); i++) {
+        const mJudul = lines[i].match(/^(?:agenda|topik|judul|perihal|rapat)\s*[:\-]\s*(.+)$/i);
+        if (mJudul && mJudul[1]) {
+          detectedJudul = mJudul[1].trim();
+          break;
+        }
+      }
+      if (!detectedJudul) {
+        detectedJudul = lines[0].replace(/^[\d.\-*#]+\s*/, '').slice(0, 100) || 'Rapat Koordinasi Unit Casemix';
+      }
+    }
+
+    const segments = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^(?:notulensi|transkrip|tanggal|waktu|tempat|peserta|pimpinan|notulis|keputusan\s*rapat|tindak\s*lanjut)\s*[:\-]?$/i.test(line)) {
+        continue;
+      }
+      const stripped = line.replace(/^(?:[\-\*•]+|\d+[\.\)])\s*/, '').trim();
+      if (!stripped) continue;
+      const parts = stripped.split(/(?<=[.!?])\s+(?=[A-Z0-9])/);
+      for (let p = 0; p < parts.length; p++) {
+        const seg = parts[p].trim();
+        if (seg.length >= 12) segments.push(seg);
+      }
+    }
+
+    const decisionList = [];
+    const actionList = [];
+    const discussionList = [];
+    const decisionRegex = /\b(?:sepakat|disepakati|diputuskan|keputusan|ditetapkan|menetapkan|disetujui|wajib|harus|kebijakan|aturan|standar|mulai\s+berlaku|diberlakukan|menyepakati|kesimpulan)\b/i;
+    const actionRegex = /\b(?:tindak\s*lanjut|action\s*item|akan\s+di|segera|maksimal|deadline|tenggat|target|ditugaskan|koordinator|pic|petugas|admin\s+berkas|coder|tim\s+koding|verifikator|dpjp|farmasi|apotek|simrs|it\s+|koordinasi\s+dengan|menyiapkan|menyelesaikan|melakukan\s+pengecekan|melengkapi)\b/i;
+
+    for (let s = 0; s < segments.length; s++) {
+      const seg = segments[s];
+      const cleanSpeakerSeg = seg.replace(/^[A-Za-z0-9 ._()\-]{2,35}\s*:\s*/, '').trim() || seg;
+      if (decisionRegex.test(seg)) {
+        if (decisionList.indexOf(cleanSpeakerSeg) === -1) decisionList.push(cleanSpeakerSeg);
+      }
+      if (actionRegex.test(seg)) {
+        let picGuess = 'Tim Casemix';
+        if (/\bcoder|koding\b/i.test(seg)) picGuess = 'Tim Koding / Coder';
+        else if (/\badmin\s*berkas|pemberkasan|scan|upload\b/i.test(seg)) picGuess = 'Admin Berkas';
+        else if (/\bfarmasi|apotek|kronis\b/i.test(seg)) picGuess = 'Unit Farmasi / Akses Kronis';
+        else if (/\bdpjp|dokter|medis|resume\b/i.test(seg)) picGuess = 'DPJP / Komite Medis';
+        else if (/\bit\b|simrs|bridging\b/i.test(seg)) picGuess = 'Tim IT / SIMRS';
+        else if (/\bverifikator|klaim|pending\b/i.test(seg)) picGuess = 'Verifikator Internal Casemix';
+
+        let targetGuess = 'Segera / Minggu Ini';
+        const dateMatch = seg.match(/\b(?:tanggal\s+\d{1,2}(?:\s+[A-Za-z]+)?|\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?|hari\s+[A-Za-z]+|hari\s+ini|besok|minggu\s+ini|akhir\s+bulan|sebelum\s+tanggal\s+\d{1,2}|H\+\d+)\b/i);
+        if (dateMatch) targetGuess = dateMatch[0];
+
+        const hasPicAlready = /\(PIC:/i.test(cleanSpeakerSeg);
+        const formattedAction = hasPicAlready
+          ? cleanSpeakerSeg
+          : (cleanSpeakerSeg + ' (PIC: ' + picGuess + ' · Target: ' + targetGuess + ')');
+        if (actionList.indexOf(formattedAction) === -1) actionList.push(formattedAction);
+      }
+      if (discussionList.length < 7) {
+        discussionList.push(cleanSpeakerSeg);
+      }
+    }
+
+    if (decisionList.length === 0 && segments.length > 0) {
+      for (let i = 0; i < Math.min(3, segments.length); i++) {
+        decisionList.push(segments[i].replace(/^[A-Za-z0-9 ._()\-]{2,35}\s*:\s*/, '').trim());
+      }
+    }
+    if (actionList.length === 0 && segments.length > 0) {
+      const tail = segments.slice(-Math.min(3, segments.length));
+      for (let i = 0; i < tail.length; i++) {
+        actionList.push(tail[i].replace(/^[A-Za-z0-9 ._()\-]{2,35}\s*:\s*/, '').trim() + ' (PIC: Tim Casemix · Target: Sesuai Jadwal)');
+      }
+    }
+
+    return {
+      judul_rapat: detectedJudul,
+      ringkasan_pembahasan: discussionList.length > 0
+        ? ('Rapat membahas ' + detectedJudul + '. Pokok-pokok pembahasan meliputi: ' + discussionList.slice(0, 6).join(' '))
+        : cleanText.slice(0, 800),
+      poin_keputusan: decisionList.slice(0, 8).map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n'),
+      tindak_lanjut: actionList.slice(0, 8).map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n')
+    };
+  }
+
+  function applyExtractedNotulensiToForm_(res) {
+    if (!res) return;
+    const judulEl = document.getElementById('ntl-judul-rapat');
+    if (judulEl && (!judulEl.value.trim() || res.judul_rapat)) {
+      judulEl.value = res.judul_rapat || judulEl.value;
+    }
+    if (res.transkrip_sumber) {
+      document.getElementById('ntl-transkrip-sumber').value = res.transkrip_sumber;
+    }
+    if (res.ringkasan_pembahasan !== undefined) {
+      document.getElementById('ntl-ringkasan-pembahasan').value = res.ringkasan_pembahasan;
+    }
+    if (res.poin_keputusan !== undefined) {
+      document.getElementById('ntl-poin-keputusan').value = Array.isArray(res.poin_keputusan)
+        ? res.poin_keputusan.map(function(k, idx) { return (idx + 1) + '. ' + String(k).replace(/^\d+[\.\)]\s*/, ''); }).join('\n')
+        : res.poin_keputusan;
+    }
+    if (res.tindak_lanjut !== undefined) {
+      document.getElementById('ntl-tindak-lanjut').value = Array.isArray(res.tindak_lanjut)
+        ? res.tindak_lanjut.map(function(t, idx) {
+            if (typeof t === 'object' && t !== null) {
+              return (idx + 1) + '. ' + (t.tugas || '') + ' (PIC: ' + (t.pic || 'Tim Casemix') + ' · Target: ' + (t.target_waktu || 'Segera') + ')';
+            }
+            return (idx + 1) + '. ' + String(t).replace(/^\d+[\.\)]\s*/, '');
+          }).join('\n')
+        : res.tindak_lanjut;
+    }
+  }
+
+  function prosesRingkasNotulensiOtomatis() {
+    const trText = document.getElementById('ntl-transkrip-sumber').value.trim();
+    const judulHint = document.getElementById('ntl-judul-rapat').value.trim();
+    if (!trText && !_notulensiAudioBase64) {
+      showInfoDialog('Mohon unggah File Audio rapat atau unggah/tempel Teks Transkrip rapat terlebih dahulu.', 'Input Belum Diisi');
+      return;
+    }
+
+    const btn = document.getElementById('ntl-btn-process-ai');
+    const statusEl = document.getElementById('ntl-ai-status-bar');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Memproses Ringkasan...';
+    }
+    if (statusEl) {
+      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>Sedang mengekstrak Ringkasan Pembahasan, Poin Keputusan, dan Rencana Tindak Lanjut...</span>';
+    }
+
+    const payload = {
+      audioBase64: _notulensiAudioBase64,
+      audioMimeType: _notulensiAudioMime,
+      audioFileName: _notulensiAudioName,
+      transcriptText: trText,
+      judulHint: judulHint
+    };
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
+          }
+          if (res && (res.ok || res.success)) {
+            applyExtractedNotulensiToForm_(res);
+            if (statusEl) {
+              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis! Silakan periksa hasilnya di bawah lalu klik Simpan atau Ekspor.</span>';
+            }
+          } else {
+            const fallback = extractStructuredNotulensiClient_(trText, judulHint);
+            applyExtractedNotulensiToForm_(fallback);
+            if (statusEl) {
+              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
+            }
+          }
+        })
+        .withFailureHandler(function() {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
+          }
+          const fallback = extractStructuredNotulensiClient_(trText, judulHint);
+          applyExtractedNotulensiToForm_(fallback);
+          if (statusEl) {
+            statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
+          }
+        })
+        .processNotulensiRapatAI(payload);
+    } else {
+      fetch('/api/notulensi/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
+          }
+          if (res && res.ok) {
+            applyExtractedNotulensiToForm_(res);
+            if (statusEl) {
+              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis!</span>';
+            }
+          } else {
+            const fallback = extractStructuredNotulensiClient_(trText, judulHint);
+            applyExtractedNotulensiToForm_(fallback);
+            if (statusEl) {
+              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
+            }
+          }
+        })
+        .catch(function() {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
+          }
+          const fallback = extractStructuredNotulensiClient_(trText, judulHint);
+          applyExtractedNotulensiToForm_(fallback);
+          if (statusEl) {
+            statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
+          }
+        });
+    }
+  }
+
+  function collectActiveFormNotulensiRecord_() {
+    const idVal = document.getElementById('ntl-id-notulensi').value.trim() || ('NTL-' + Date.now());
+    const judulVal = document.getElementById('ntl-judul-rapat').value.trim() || 'Rapat Koordinasi Unit Casemix';
+    const tglVal = document.getElementById('ntl-tanggal-rapat').value.trim() || new Date().toISOString().slice(0, 10);
+    const waktuVal = document.getElementById('ntl-waktu-rapat').value.trim() || '09:00 - Selesai';
+    const tempatVal = document.getElementById('ntl-tempat-rapat').value.trim() || 'Ruang Rapat Casemix RSUD Rengasdengklok';
+    const pimpinanVal = document.getElementById('ntl-pimpinan-rapat').value.trim() || 'Kepala Unit Casemix';
+    const notulisVal = document.getElementById('ntl-notulis-rapat').value.trim() || ((typeof currentUser !== 'undefined' && currentUser) ? (currentUser.fullName || currentUser.username) : 'Tim Casemix');
+    const pesertaVal = document.getElementById('ntl-peserta-rapat').value.trim() || 'Tim Casemix, Coder, Admin Berkas, & Verifikator';
+    const transkripVal = document.getElementById('ntl-transkrip-sumber').value.trim();
+    let ringkasanVal = document.getElementById('ntl-ringkasan-pembahasan').value.trim();
+    let keputusanVal = document.getElementById('ntl-poin-keputusan').value.trim();
+    let tindakLanjutVal = document.getElementById('ntl-tindak-lanjut').value.trim();
+
+    if ((!ringkasanVal && !keputusanVal && !tindakLanjutVal) && transkripVal) {
+      const autoExt = extractStructuredNotulensiClient_(transkripVal, judulVal);
+      ringkasanVal = autoExt.ringkasan_pembahasan;
+      keputusanVal = autoExt.poin_keputusan;
+      tindakLanjutVal = autoExt.tindak_lanjut;
+      applyExtractedNotulensiToForm_(autoExt);
+    }
+
+    return {
+      rowNumber: Number(document.getElementById('ntl-row-number').value) || 0,
+      id_notulensi: idVal,
+      tanggal_rapat: tglVal,
+      waktu_rapat: waktuVal,
+      judul_rapat: judulVal,
+      tempat_lokasi: tempatVal,
+      pimpinan_rapat: pimpinanVal,
+      notulis: notulisVal,
+      peserta_rapat: pesertaVal,
+      ringkasan_pembahasan: ringkasanVal,
+      poin_keputusan: keputusanVal,
+      tindak_lanjut: tindakLanjutVal,
+      transkrip_sumber: transkripVal,
+      actorUsername: (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.username || 'admin') : 'admin',
+      actorRole: (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.role || 'Super Admin') : 'Super Admin'
+    };
+  }
+
+  function simpanNotulensiRapat() {
+    if (typeof isViewerUser_ === 'function' && isViewerUser_()) {
+      showInfoDialog('Mode Viewer (Read-Only) tidak diizinkan menyimpan notulensi rapat.', 'Akses Dibatasi');
+      return;
+    }
+    const payload = collectActiveFormNotulensiRecord_();
+    if (!payload.ringkasan_pembahasan && !payload.poin_keputusan && !payload.tindak_lanjut) {
+      showInfoDialog('Mohon isi atau proses terlebih dahulu Ringkasan Pembahasan, Poin Keputusan, atau Tindak Lanjut rapat.', 'Data Belum Lengkap');
+      return;
+    }
+
+    const btn = document.getElementById('ntl-btn-save');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
+    }
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan ke Sheet Notulensi_Rapat';
+          }
+          if (res && (res.ok || res.success)) {
+            const saved = res.savedRecord || payload;
+            const existIdx = _notulensiRows.findIndex(function(r) {
+              return r.id_notulensi === saved.id_notulensi || (saved.rowNumber && r.rowNumber === saved.rowNumber);
+            });
+            if (existIdx !== -1) {
+              _notulensiRows[existIdx] = saved;
+            } else {
+              _notulensiRows.unshift(saved);
+            }
+            saveNotulensiCacheToLocal_(_notulensiRows);
+            populateNotulensiMonthFilter_();
+            renderNotulensiRapatTableUI();
+            resetFormNotulensiRapat();
+            showInfoDialog(res.message || 'Notulensi rapat berhasil disimpan ke Sheet Notulensi_Rapat.', 'Berhasil Disimpan');
+          } else {
+            showInfoDialog((res && res.message) || 'Gagal menyimpan notulensi rapat.', 'Gagal Menyimpan');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan ke Sheet Notulensi_Rapat';
+          }
+          showInfoDialog('Error menyimpan notulensi rapat: ' + (err && err.message ? err.message : String(err)), 'Error');
+        })
+        .saveNotulensiRapatRecord(payload);
+    } else {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan ke Sheet Notulensi_Rapat';
+      }
+      const existIdx = _notulensiRows.findIndex(function(r) { return r.id_notulensi === payload.id_notulensi; });
+      if (existIdx !== -1) _notulensiRows[existIdx] = payload;
+      else _notulensiRows.unshift(payload);
+      saveNotulensiCacheToLocal_(_notulensiRows);
+      populateNotulensiMonthFilter_();
+      renderNotulensiRapatTableUI();
+      resetFormNotulensiRapat();
+      showInfoDialog('Notulensi rapat berhasil disimpan.', 'Berhasil Disimpan');
+    }
+  }
+
+  function editNotulensiRapatById(idNotulensi) {
+    const rec = (_notulensiRows || []).find(function(r) { return String(r.id_notulensi) === String(idNotulensi); });
+    if (!rec) return;
+    document.getElementById('ntl-row-number').value = rec.rowNumber || '';
+    document.getElementById('ntl-id-notulensi').value = rec.id_notulensi || '';
+    document.getElementById('ntl-judul-rapat').value = rec.judul_rapat || '';
+    document.getElementById('ntl-tanggal-rapat').value = rec.tanggal_rapat || '';
+    document.getElementById('ntl-waktu-rapat').value = rec.waktu_rapat || '09:00 - Selesai';
+    document.getElementById('ntl-tempat-rapat').value = rec.tempat_lokasi || '';
+    document.getElementById('ntl-pimpinan-rapat').value = rec.pimpinan_rapat || '';
+    document.getElementById('ntl-notulis-rapat').value = rec.notulis || '';
+    document.getElementById('ntl-peserta-rapat').value = rec.peserta_rapat || '';
+    document.getElementById('ntl-transkrip-sumber').value = rec.transkrip_sumber || '';
+    document.getElementById('ntl-ringkasan-pembahasan').value = rec.ringkasan_pembahasan || '';
+    document.getElementById('ntl-poin-keputusan').value = rec.poin_keputusan || '';
+    document.getElementById('ntl-tindak-lanjut').value = rec.tindak_lanjut || '';
+    const lblTitle = document.getElementById('ntl-form-title-lbl');
+    const lblId = document.getElementById('ntl-active-id-lbl');
+    if (lblTitle) lblTitle.innerText = 'Edit Dokumen Notulensi Rapat';
+    if (lblId) lblId.innerText = '(' + rec.id_notulensi + ')';
+    const card = document.getElementById('ntl-editor-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function hapusNotulensiRapatById(idNotulensi) {
+    if (typeof isViewerUser_ === 'function' && isViewerUser_()) {
+      showInfoDialog('Mode Viewer (Read-Only) tidak diizinkan menghapus notulensi rapat.', 'Akses Dibatasi');
+      return;
+    }
+    const rec = (_notulensiRows || []).find(function(r) { return String(r.id_notulensi) === String(idNotulensi); });
+    if (!rec) return;
+    showConfirmDialog(
+      'Hapus dokumen notulensi rapat "' + (rec.judul_rapat || rec.id_notulensi) + '" (' + (rec.tanggal_rapat || '') + ') dari Sheet Notulensi_Rapat?',
+      function() {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) {
+              if (res && (res.ok || res.success)) {
+                _notulensiRows = (_notulensiRows || []).filter(function(r) { return r.id_notulensi !== rec.id_notulensi; });
+                saveNotulensiCacheToLocal_(_notulensiRows);
+                renderNotulensiRapatTableUI();
+                showInfoDialog(res.message || 'Notulensi berhasil dihapus.', 'Notulensi Dihapus');
+              } else {
+                showInfoDialog((res && res.message) || 'Gagal menghapus notulensi.', 'Gagal');
+              }
+            })
+            .withFailureHandler(function(err) {
+              showInfoDialog('Error menghapus notulensi: ' + err.message, 'Error');
+            })
+            .deleteNotulensiRapatRecord({
+              rowNumber: rec.rowNumber,
+              id_notulensi: rec.id_notulensi,
+              actorRole: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.role : 'Super Admin'
+            });
+        } else {
+          _notulensiRows = (_notulensiRows || []).filter(function(r) { return r.id_notulensi !== rec.id_notulensi; });
+          saveNotulensiCacheToLocal_(_notulensiRows);
+          renderNotulensiRapatTableUI();
+        }
+      },
+      'Hapus Notulensi Rapat'
+    );
+  }
+
+  function buildNotulensiOfficialDocumentHtml_(rec) {
+    const esc = function(s) {
+      return String(s || '-')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    };
+    const toListHtml = function(raw) {
+      const lines = String(raw || '')
+        .split(/\r?\n/)
+        .map(function(l) { return l.replace(/^\d+[\.\)]\s*|^[\-\*•]\s*/, '').trim(); })
+        .filter(function(l) { return l.length > 0; });
+      if (lines.length === 0) return '<p style="margin:4px 0;">-</p>';
+      return '<ol style="margin:6px 0 6px 18px; padding:0;">' +
+        lines.map(function(l) { return '<li style="margin-bottom:5px; line-height:1.5;">' + esc(l) + '</li>'; }).join('') +
+        '</ol>';
+    };
+
+    return (
+      '<div style="font-family:Arial,Helvetica,sans-serif; color:#0f172a; max-width:780px; margin:0 auto; padding:24px; line-height:1.5;">' +
+        '<div style="text-align:center; border-bottom:3px double #0f172a; padding-bottom:12px; margin-bottom:18px;">' +
+          '<div style="font-size:13px; font-weight:bold; letter-spacing:0.06em; text-transform:uppercase;">PEMERINTAH KABUPATEN KARAWANG</div>' +
+          '<div style="font-size:17px; font-weight:bold; text-transform:uppercase; margin:2px 0;">RSUD RENGASDENGKLOK — INSTALASI / UNIT CASEMIX JKN</div>' +
+          '<div style="font-size:12px; color:#475569;">Dokumen Resmi Risalah &amp; Notulensi Pertemuan Rapat</div>' +
+        '</div>' +
+        '<h3 style="text-align:center; font-size:15px; text-transform:uppercase; margin:0 0 16px 0; text-decoration:underline;">NOTULENSI PERTEMUAN RAPAT</h3>' +
+        '<table style="width:100%; border-collapse:collapse; margin-bottom:18px; font-size:12.5px;">' +
+          '<tr><td style="width:160px; padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Nomor Dokumen</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.id_notulensi) + '</td>' +
+          '<td style="width:130px; padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Tanggal Rapat</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.tanggal_rapat) + '</td></tr>' +
+          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Agenda / Judul Rapat</td><td colspan="3" style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold;">' + esc(rec.judul_rapat) + '</td></tr>' +
+          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Waktu Pelaksanaan</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.waktu_rapat) + '</td>' +
+          '<td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Tempat / Media</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.tempat_lokasi) + '</td></tr>' +
+          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Pimpinan Rapat</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.pimpinan_rapat) + '</td>' +
+          '<td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Notulis</td><td style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.notulis) + '</td></tr>' +
+          '<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:bold; background:#f8fafc;">Peserta Rapat</td><td colspan="3" style="padding:5px 8px; border:1px solid #cbd5e1;">' + esc(rec.peserta_rapat) + '</td></tr>' +
+        '</table>' +
+        '<div style="margin-bottom:14px;">' +
+          '<div style="font-size:13px; font-weight:bold; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; text-transform:uppercase;">I. RINGKASAN PEMBAHASAN RAPAT</div>' +
+          '<div style="border:1px solid #cbd5e1; border-top:none; padding:10px 12px; font-size:12.5px; text-align:justify;">' + esc(rec.ringkasan_pembahasan).replace(/\r?\n/g, '<br>') + '</div>' +
+        '</div>' +
+        '<div style="margin-bottom:14px;">' +
+          '<div style="font-size:13px; font-weight:bold; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; text-transform:uppercase;">II. POIN KEPUTUSAN RAPAT</div>' +
+          '<div style="border:1px solid #cbd5e1; border-top:none; padding:10px 12px; font-size:12.5px;">' + toListHtml(rec.poin_keputusan) + '</div>' +
+        '</div>' +
+        '<div style="margin-bottom:22px;">' +
+          '<div style="font-size:13px; font-weight:bold; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; text-transform:uppercase;">III. RENCANA TINDAK LANJUT (ACTION ITEMS)</div>' +
+          '<div style="border:1px solid #cbd5e1; border-top:none; padding:10px 12px; font-size:12.5px;">' + toListHtml(rec.tindak_lanjut) + '</div>' +
+        '</div>' +
+        '<table style="width:100%; margin-top:28px; font-size:12.5px; text-align:center;">' +
+          '<tr>' +
+            '<td style="width:50%;">Mengetahui / Mengesahkan,<br><b>Pimpinan Rapat</b><br><br><br><br><u><b>' + esc(rec.pimpinan_rapat) + '</b></u></td>' +
+            '<td style="width:50%;">Karawang, ' + esc(rec.tanggal_rapat) + '<br><b>Notulis Rapat</b><br><br><br><br><u><b>' + esc(rec.notulis) + '</b></u></td>' +
+          '</tr>' +
+        '</table>' +
+      '</div>'
+    );
+  }
+
+  function exportNotulensiRecordToWord_(rec) {
+    if (!rec) return;
+    const bodyHtml = buildNotulensiOfficialDocumentHtml_(rec);
+    const fullDoc =
+      '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+      '<head><meta charset="utf-8"><title>Notulensi_' + (rec.id_notulensi || 'Rapat') + '</title></head>' +
+      '<body>' + bodyHtml + '</body></html>';
+    const blob = new Blob(['\ufeff', fullDoc], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeTitle = String(rec.judul_rapat || 'Rapat').replace(/[^a-zA-Z0-9_\-]+/g, '_').slice(0, 45);
+    a.href = url;
+    a.download = 'Notulensi_' + (rec.tanggal_rapat || '') + '_' + safeTitle + '.doc';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function exportNotulensiRecordToPdf_(rec) {
+    if (!rec) return;
+    const docHtml = buildNotulensiOfficialDocumentHtml_(rec);
+    if (typeof html2pdf !== 'undefined') {
+      const tempWrap = document.createElement('div');
+      tempWrap.innerHTML = docHtml;
+      document.body.appendChild(tempWrap);
+      const safeTitle = String(rec.judul_rapat || 'Rapat').replace(/[^a-zA-Z0-9_\-]+/g, '_').slice(0, 45);
+      html2pdf()
+        .set({
+          margin: [10, 10, 10, 10],
+          filename: 'Notulensi_' + (rec.tanggal_rapat || '') + '_' + safeTitle + '.pdf',
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        })
+        .from(tempWrap)
+        .save()
+        .then(function() {
+          document.body.removeChild(tempWrap);
+        })
+        .catch(function() {
+          document.body.removeChild(tempWrap);
+        });
+      return;
+    }
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    const idoc = iframe.contentWindow.document;
+    idoc.open();
+    idoc.write('<!DOCTYPE html><html><head><title>Notulensi ' + (rec.judul_rapat || '') + '</title></head><body>' + docHtml + '</body></html>');
+    idoc.close();
+    setTimeout(function() {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      setTimeout(function() { document.body.removeChild(iframe); }, 2000);
+    }, 300);
+  }
+
+  function exportActiveFormNotulensiToPdf() {
+    const rec = collectActiveFormNotulensiRecord_();
+    if (!rec.ringkasan_pembahasan && !rec.poin_keputusan && !rec.tindak_lanjut) {
+      showInfoDialog('Mohon proses atau isi Ringkasan, Poin Keputusan, atau Tindak Lanjut terlebih dahulu sebelum mengekspor PDF.', 'Belum Ada Isi Notulensi');
+      return;
+    }
+    exportNotulensiRecordToPdf_(rec);
+  }
+
+  function exportActiveFormNotulensiToWord() {
+    const rec = collectActiveFormNotulensiRecord_();
+    if (!rec.ringkasan_pembahasan && !rec.poin_keputusan && !rec.tindak_lanjut) {
+      showInfoDialog('Mohon proses atau isi Ringkasan, Poin Keputusan, atau Tindak Lanjut terlebih dahulu sebelum mengekspor Word.', 'Belum Ada Isi Notulensi');
+      return;
+    }
+    exportNotulensiRecordToWord_(rec);
+  }
+
+  function exportSavedNotulensiToPdfById(idNotulensi) {
+    const rec = (_notulensiRows || []).find(function(r) { return String(r.id_notulensi) === String(idNotulensi); });
+    if (rec) exportNotulensiRecordToPdf_(rec);
+  }
+
+  function exportSavedNotulensiToWordById(idNotulensi) {
+    const rec = (_notulensiRows || []).find(function(r) { return String(r.id_notulensi) === String(idNotulensi); });
+    if (rec) exportNotulensiRecordToWord_(rec);
   }
 
   window.__casemixAppBooted = true;
