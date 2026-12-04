@@ -3398,8 +3398,47 @@
       }
     };
 
-    // Hanya aktif jika dibuka di luar Google Apps Script (GitHub Pages)
-    if (window.google && window.google.script && window.google.script.run) return;
+    // Jika dibuka di dalam Google Apps Script Web App (/exec), bungkus google.script.run
+    // agar pemanggilan fungsi di Code.gs otomatis diteruskan lewat runGitHubBackend saat memakai Loader.gs (Cara B)
+    if (window.google && window.google.script && window.google.script.run) {
+      const nativeGasRun = window.google.script.run;
+      if (!nativeGasRun.__casemixBridged) {
+        function wrapNativeRunner(successHandler, failureHandler, userObject) {
+          return new Proxy({}, {
+            get: function(target, prop) {
+              if (prop === '__casemixBridged') return true;
+              if (prop === 'withSuccessHandler') return function(fn) { return wrapNativeRunner(fn, failureHandler, userObject); };
+              if (prop === 'withFailureHandler') return function(fn) { return wrapNativeRunner(successHandler, fn, userObject); };
+              if (prop === 'withUserObject') return function(obj) { return wrapNativeRunner(successHandler, failureHandler, obj); };
+              if (prop === 'then') return undefined;
+
+              return function() {
+                const args = Array.prototype.slice.call(arguments);
+                const fnName = String(prop);
+                let runner = nativeGasRun;
+                if (typeof successHandler === 'function') runner = runner.withSuccessHandler(successHandler);
+                if (typeof failureHandler === 'function') runner = runner.withFailureHandler(failureHandler);
+                if (userObject !== undefined) runner = runner.withUserObject(userObject);
+
+                if (typeof runner[fnName] === 'function') {
+                  return runner[fnName].apply(runner, args);
+                }
+                if (typeof runner.runGitHubBackend === 'function') {
+                  return runner.runGitHubBackend(fnName, args, false);
+                }
+                if (typeof failureHandler === 'function') {
+                  failureHandler(new Error('Fungsi ' + fnName + ' tidak ditemukan di server Apps Script.'), userObject);
+                }
+              };
+            }
+          });
+        }
+        try {
+          window.google.script.run = wrapNativeRunner(null, null, undefined);
+        } catch (eWrap) {}
+      }
+      return;
+    }
 
     function createRunner(successHandler, failureHandler, userObject) {
       return new Proxy({}, {
@@ -3426,8 +3465,12 @@
               return;
             }
 
-            // Jalur Fallback: Google Apps Script (untuk Upload PDF, Drive Sync, Simpan/Import)
-            fetch(GAS_API_URL, {
+            const activeGasUrl = (typeof window.getCasemixGasApiUrl === 'function')
+              ? window.getCasemixGasApiUrl()
+              : GAS_API_URL;
+
+            // Jalur Fallback: Google Apps Script (untuk Upload PDF, Drive Sync, Simpan/Import, & GitHub Loader)
+            fetch(activeGasUrl, {
               method: 'POST',
               redirect: 'follow',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3737,11 +3780,12 @@
             </span>
           </button>
 
-          <button type="button" class="sidebar-link" title="Sinkronisasi Kode GitHub & Loader.gs (Cara B)" onclick="closeMobileSidebar(); window.openGitHubLoaderSyncModal();">
+          <button type="button" class="sidebar-link" id="side-nav-github-sync" title="Sinkronisasi Kode GitHub & Loader.gs (Cara B)" onclick="closeMobileSidebar(); window.openGitHubLoaderSyncModal();">
             <span class="sidebar-link-left">
-              <i class="fa-brands fa-github" style="color:#047857;"></i>
+              <i class="fa-brands fa-github" id="sidebarGitHubSyncIcon" style="color:#047857;"></i>
               <span>Sinkron Kode GitHub</span>
             </span>
+            <span class="sidebar-badge" id="side-badge-github-sync" style="background:#ecfdf5;color:#047857;font-size:0.65rem;">SIAP</span>
           </button>
 
           <button type="button" class="sidebar-link" title="Pengaturan Akun" onclick="closeMobileSidebar(); openModalAccount();">
@@ -3808,8 +3852,9 @@
             <span id="topbarThemeText" class="d-none d-sm-inline">Dark Mode</span>
           </button>
 
-          <button type="button" class="donezo-icon-circle-btn" onclick="window.openGitHubLoaderSyncModal()" title="Sinkronisasi Kode GitHub & Loader.gs (Cara B)">
-            <i class="fa-brands fa-github"></i>
+          <button type="button" class="donezo-icon-circle-btn position-relative" id="btnTopbarGitHubSync" onclick="window.openGitHubLoaderSyncModal()" title="Sinkronisasi Kode GitHub & Loader.gs (Cara B)">
+            <i class="fa-brands fa-github" id="topbarGitHubSyncIcon"></i>
+            <span id="topbarGitHubSyncDot" style="position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#10b981;border:1.5px solid #fff;"></span>
           </button>
           <button type="button" class="donezo-icon-circle-btn btn-tarik-data-manual" onclick="tarikDataSpreadsheetManual(event)" title="Tarik & Segarkan Data dari Google Spreadsheet">
             <i class="fa-solid fa-arrows-rotate"></i>
@@ -28242,6 +28287,762 @@
     }
     exportNotulensiRecordToWord_(rec);
   }
+
+  // ============================================================================
+  // MODAL & KONTROLER SINKRONISASI KODE GITHUB & LOADER.GS (CARA B)
+  // ============================================================================
+  function setGitHubSyncButtonsBusy_(isBusy, badgeText, badgeTone) {
+    var sideIcon = document.getElementById("sidebarGitHubSyncIcon");
+    var topIcon = document.getElementById("topbarGitHubSyncIcon");
+    var sideBadge = document.getElementById("side-badge-github-sync");
+    var topDot = document.getElementById("topbarGitHubSyncDot");
+
+    if (sideIcon) {
+      sideIcon.className = isBusy ? "fa-solid fa-arrows-rotate fa-spin" : "fa-brands fa-github";
+      sideIcon.style.color = isBusy ? "#d97706" : "#047857";
+    }
+    if (topIcon) {
+      topIcon.className = isBusy ? "fa-solid fa-arrows-rotate fa-spin" : "fa-brands fa-github";
+    }
+    if (sideBadge && badgeText) {
+      sideBadge.innerText = badgeText;
+      if (badgeTone === "amber") {
+        sideBadge.style.background = "#fef3c7";
+        sideBadge.style.color = "#b45309";
+      } else if (badgeTone === "rose") {
+        sideBadge.style.background = "#ffe4e6";
+        sideBadge.style.color = "#be123c";
+      } else {
+        sideBadge.style.background = "#ecfdf5";
+        sideBadge.style.color = "#047857";
+      }
+    }
+    if (topDot) {
+      topDot.style.background = (badgeTone === "amber")
+        ? "#f59e0b"
+        : ((badgeTone === "rose") ? "#f43f5e" : "#10b981");
+    }
+  }
+
+  function parseGitHubRepoInputUI_(rawInput, branchInput) {
+    var raw = String(rawInput || "").trim();
+    var branch = String(branchInput || "main").trim() || "main";
+    if (!raw) return null;
+
+    var rawMatch = raw.match(/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)/i);
+    var ghMatch = raw.match(/github\.com\/([^\/]+)\/([^\/]+?)(?:\.git|\/|$)/i);
+    var slashMatch = raw.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
+
+    var user = "";
+    var repo = "";
+    var baseUrl = "";
+
+    if (rawMatch) {
+      user = rawMatch[1];
+      repo = rawMatch[2];
+      branch = rawMatch[3] || branch;
+      baseUrl = "https://raw.githubusercontent.com/" + user + "/" + repo + "/" + branch;
+    } else if (ghMatch) {
+      user = ghMatch[1];
+      repo = ghMatch[2];
+      baseUrl = "https://raw.githubusercontent.com/" + user + "/" + repo + "/" + branch;
+    } else if (slashMatch) {
+      user = slashMatch[1];
+      repo = slashMatch[2];
+      baseUrl = "https://raw.githubusercontent.com/" + user + "/" + repo + "/" + branch;
+    } else if (/^https?:\/\//i.test(raw)) {
+      baseUrl = raw.replace(/\/+$/, "");
+    } else {
+      return null;
+    }
+    return {
+      username: user,
+      repo: repo,
+      branch: branch,
+      baseUrl: baseUrl,
+      slug: (user && repo) ? (user + "/" + repo) : baseUrl
+    };
+  }
+
+  function detectDefaultGitHubRepoSlug_() {
+    try {
+      var saved = String(localStorage.getItem("CASEMIX_GH_REPO_SLUG") || "").trim();
+      if (saved) return saved;
+    } catch (e) {}
+    try {
+      var host = String(window.location.hostname || "");
+      var ghPagesMatch = host.match(/^([a-zA-Z0-9-]+)\.github\.io$/i);
+      if (ghPagesMatch) {
+        var u = ghPagesMatch[1];
+        var seg = String(window.location.pathname || "").replace(/^\/+/, "").split("/")[0];
+        if (u && seg) return u + "/" + seg;
+      }
+    } catch (e2) {}
+    return "";
+  }
+
+  function ensureGitHubLoaderSyncModalInDom_() {
+    var existing = document.getElementById("modalGitHubLoaderSync");
+    if (existing) return existing;
+
+    var wrapper = document.createElement("div");
+    wrapper.innerHTML =
+      '<div class="modal fade" id="modalGitHubLoaderSync" tabindex="-1" aria-hidden="true">' +
+        '<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">' +
+          '<div class="modal-content" style="border-radius:18px;border:1px solid var(--border-subtle,#cbd5e1);overflow:hidden;">' +
+            '<div class="modal-header" style="background:linear-gradient(135deg,#062816 0%,#115e38 100%);color:#ffffff;border-bottom:none;padding:1.1rem 1.35rem;">' +
+              '<div class="d-flex align-items-center gap-3">' +
+                '<div style="width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;font-size:1.3rem;">' +
+                  '<i class="fa-brands fa-github" id="ghModalHeaderIcon"></i>' +
+                '</div>' +
+                '<div>' +
+                  '<h5 class="modal-title fw-bold mb-0" style="font-size:1.05rem;">Sinkronisasi Kode GitHub & Loader.gs (Cara B)</h5>' +
+                  '<div style="font-size:0.76rem;opacity:0.86;">Tarik revisi terbaru Code.gs & Index.html langsung dari repositori GitHub Anda</div>' +
+                '</div>' +
+              '</div>' +
+              '<button type="button" class="btn-close btn-close-white" onclick="window.closeGitHubLoaderSyncModal()" aria-label="Tutup"></button>' +
+            '</div>' +
+            '<div class="modal-body" style="padding:1.25rem 1.35rem;">' +
+              '<!-- STATUS CARD REAL-TIME -->' +
+              '<div id="ghSyncStatusCard" style="border-radius:14px;border:1px solid #a7f3d0;background:#ecfdf5;padding:1rem 1.1rem;margin-bottom:1rem;">' +
+                '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+                  '<div class="d-flex align-items-center gap-2">' +
+                    '<span id="ghSyncStatusSpinner" class="spinner-border spinner-border-sm text-success d-none" role="status"></span>' +
+                    '<span id="ghSyncModeBadge" class="badge" style="background:#047857;color:#fff;font-size:0.72rem;padding:0.35em 0.7em;border-radius:6px;">MEMERIKSA STATUS...</span>' +
+                    '<span id="ghSyncLastTime" style="font-size:0.75rem;color:#065f46;font-weight:600;"></span>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-sm btn-outline-success" style="font-size:0.74rem;border-radius:8px;padding:3px 10px;" onclick="window.refreshGitHubLoaderStatusUI(true)">' +
+                    '<i class="fa-solid fa-rotate me-1"></i> Cek Status' +
+                  '</button>' +
+                '</div>' +
+                '<div id="ghSyncStatusHeadline" class="fw-bold mt-2" style="font-size:0.9rem;color:#064e3b;">Memeriksa koneksi ke Google Apps Script & GitHub...</div>' +
+                '<div id="ghSyncStatusDetails" style="font-size:0.78rem;color:#047857;margin-top:4px;line-height:1.5;">Menghubungi server...</div>' +
+                '<div id="ghSyncFileMetrics" class="d-flex flex-wrap gap-2 mt-2 d-none"></div>' +
+              '</div>' +
+
+              '<!-- TOMBOL AKSI UTAMA SINKRONISASI 1-KLIK -->' +
+              '<div class="p-3 mb-3" style="border-radius:14px;border:1px solid var(--border-subtle,#e2e8f0);background:var(--surface-card,#ffffff);">' +
+                '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+                  '<div>' +
+                    '<div class="fw-bold" style="font-size:0.9rem;">1. Tarik & Segarkan Kode Terbaru dari GitHub</div>' +
+                    '<div class="text-muted" style="font-size:0.76rem;">Gunakan tombol ini setiap kali Anda selesai mengedit/mengupload <code>Code.gs</code> atau <code>Index.html</code> di GitHub agar cache 60 detik langsung diperbarui.</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="d-flex flex-wrap gap-2 mt-2">' +
+                  '<button type="button" id="btnTriggerGitHubSyncNow" class="btn btn-success fw-bold flex-grow-1" style="background:#047857;border-color:#047857;border-radius:10px;padding:0.62rem 1rem;font-size:0.86rem;" onclick="window.triggerGitHubCodeSyncNow()">' +
+                    '<i class="fa-solid fa-bolt me-1" id="btnTriggerGitHubSyncIcon"></i> ' +
+                    '<span id="btnTriggerGitHubSyncText">Sinkronkan & Tarik Kode Terbaru dari GitHub Sekarang</span>' +
+                  '</button>' +
+                  '<button type="button" id="btnReloadAfterGitHubSync" class="btn btn-outline-primary fw-bold d-none" style="border-radius:10px;padding:0.62rem 1rem;font-size:0.84rem;" onclick="window.location.reload()">' +
+                    '<i class="fa-solid fa-rotate-right me-1"></i> Muat Ulang Halaman' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+
+              '<!-- FORM KONFIGURASI REPOSITORI GITHUB -->' +
+              '<div class="p-3 mb-3" style="border-radius:14px;border:1px solid var(--border-subtle,#e2e8f0);background:var(--surface-card,#ffffff);">' +
+                '<div class="fw-bold mb-1" style="font-size:0.9rem;">2. Konfigurasi Repositori GitHub & Endpoint Apps Script</div>' +
+                '<div class="text-muted mb-3" style="font-size:0.76rem;">Hubungkan Google Apps Script Anda dengan repositori GitHub tempat file <code>Code.gs</code> dan <code>Index.html</code> disimpan.</div>' +
+                '<div class="row g-2">' +
+                  '<div class="col-md-8">' +
+                    '<label class="form-label fw-bold mb-1" style="font-size:0.75rem;">Username / Nama Repositori atau Link GitHub</label>' +
+                    '<input type="text" id="ghModalRepoInput" class="form-control form-control-sm" placeholder="Contoh: username-anda/nama-repo atau https://github.com/user/repo" style="border-radius:9px;font-size:0.82rem;">' +
+                  '</div>' +
+                  '<div class="col-md-4">' +
+                    '<label class="form-label fw-bold mb-1" style="font-size:0.75rem;">Branch GitHub</label>' +
+                    '<input type="text" id="ghModalBranchInput" class="form-control form-control-sm" placeholder="main" value="main" style="border-radius:9px;font-size:0.82rem;">' +
+                  '</div>' +
+                  '<div class="col-md-6 mt-2">' +
+                    '<label class="form-label fw-bold mb-1" style="font-size:0.75rem;">GitHub Personal Access Token <span class="text-muted fw-normal">(Kosongkan jika Repo Public)</span></label>' +
+                    '<input type="password" id="ghModalTokenInput" class="form-control form-control-sm" placeholder="Opsional (hanya untuk repo Private)" style="border-radius:9px;font-size:0.82rem;">' +
+                  '</div>' +
+                  '<div class="col-md-6 mt-2">' +
+                    '<label class="form-label fw-bold mb-1" style="font-size:0.75rem;">URL Web App Google Apps Script (<code>/exec</code>)</label>' +
+                    '<input type="text" id="ghModalGasUrlInput" class="form-control form-control-sm" placeholder="https://script.google.com/macros/s/.../exec" style="border-radius:9px;font-size:0.82rem;">' +
+                  '</div>' +
+                '</div>' +
+                '<div class="d-flex flex-wrap gap-2 mt-3">' +
+                  '<button type="button" id="btnSaveGitHubConfigModal" class="btn btn-primary btn-sm fw-bold" style="background:#115e38;border-color:#115e38;border-radius:9px;padding:0.48rem 0.95rem;font-size:0.8rem;" onclick="window.saveGitHubLoaderConfigFromModal()">' +
+                    '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Konfigurasi & Uji Koneksi GitHub' +
+                  '</button>' +
+                  '<button type="button" class="btn btn-outline-secondary btn-sm fw-bold" style="border-radius:9px;padding:0.48rem 0.95rem;font-size:0.8rem;" onclick="window.copyReadyLoaderGsScript()">' +
+                    '<i class="fa-regular fa-copy me-1"></i> Salin Kode Loader.gs (Siap Tempel ke Apps Script)' +
+                  '</button>' +
+                '</div>' +
+                '<div id="ghModalActionFeedback" class="mt-2 d-none" style="font-size:0.78rem;padding:0.6rem 0.8rem;border-radius:10px;"></div>' +
+              '</div>' +
+
+              '<!-- PANDUAN RINGKAS CARA B -->' +
+              '<div class="p-3" style="border-radius:14px;background:var(--surface-soft,#f8fafc);border:1px dashed var(--border-subtle,#cbd5e1);font-size:0.76rem;line-height:1.55;">' +
+                '<div class="fw-bold mb-1" style="color:#065f46;"><i class="fa-solid fa-circle-info me-1"></i> Cara Kerja Sinkronisasi GitHub (Cara B):</div>' +
+                '<ol class="mb-0 ps-3">' +
+                  '<li>Cukup tempelkan kode <b>Loader.gs</b> satu kali saja di Google Apps Script Anda (tidak perlu lagi copy-paste <code>Code.gs</code> atau <code>Index.html</code> ke Apps Script).</li>' +
+                  '<li>Setiap kali ada pembaruan fitur, Anda cukup mengedit atau meng-upload file <code>Code.gs</code> dan <code>Index.html</code> di repositori GitHub Anda.</li>' +
+                  '<li>Klik tombol <b>"Sinkronkan & Tarik Kode Terbaru dari GitHub Sekarang"</b> di atas untuk langsung membersihkan cache dan menerapkan kode terbaru.</li>' +
+                '</ol>' +
+              '</div>' +
+            '</div>' +
+            '<div class="modal-footer" style="border-top:1px solid var(--border-subtle,#e2e8f0);padding:0.8rem 1.35rem;">' +
+              '<button type="button" class="btn btn-secondary btn-sm fw-bold" style="border-radius:9px;padding:0.45rem 1rem;" onclick="window.closeGitHubLoaderSyncModal()">Tutup</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(wrapper.firstChild);
+    return document.getElementById("modalGitHubLoaderSync");
+  }
+
+  function showGitHubModalFeedback_(msg, tone) {
+    var box = document.getElementById("ghModalActionFeedback");
+    if (!box) return;
+    box.className = "mt-2";
+    if (tone === "rose") {
+      box.style.background = "#fef2f2";
+      box.style.color = "#b91c1c";
+      box.style.border = "1px solid #fecaca";
+    } else if (tone === "amber") {
+      box.style.background = "#fffbeb";
+      box.style.color = "#b45309";
+      box.style.border = "1px solid #fde68a";
+    } else {
+      box.style.background = "#ecfdf5";
+      box.style.color = "#065f46";
+      box.style.border = "1px solid #a7f3d0";
+    }
+    box.innerHTML = msg;
+  }
+
+  async function verifyGitHubRawFilesFromBrowser_(parsedRepo, token) {
+    if (!parsedRepo || !parsedRepo.baseUrl) {
+      return { ok: false, codeFound: false, htmlFound: false, codeSize: 0, htmlSize: 0, detail: "Repositori belum diisi." };
+    }
+    var headers = {};
+    if (token) headers["Authorization"] = "token " + token;
+
+    async function tryPaths(paths) {
+      for (var i = 0; i < paths.length; i++) {
+        var rel = paths[i];
+        var url = parsedRepo.baseUrl + "/" + rel + "?t=" + Date.now();
+        try {
+          var res = await fetch(url, { method: "GET", headers: headers, cache: "no-store" });
+          if (res.ok) {
+            var txt = await res.text();
+            if (txt && txt.length > 50) {
+              return { ok: true, path: rel, size: txt.length, url: parsedRepo.baseUrl + "/" + rel };
+            }
+          }
+        } catch (e) {}
+      }
+      return { ok: false, path: "", size: 0 };
+    }
+
+    var codeCheck = await tryPaths(["Code.gs", "public/patched/Code.gs"]);
+    var htmlCheck = await tryPaths(["Index.html", "index.html", "public/patched/Index.html"]);
+
+    return {
+      ok: Boolean(codeCheck.ok || htmlCheck.ok),
+      codeFound: codeCheck.ok,
+      codePath: codeCheck.path,
+      codeSize: codeCheck.size,
+      htmlFound: htmlCheck.ok,
+      htmlPath: htmlCheck.path,
+      htmlSize: htmlCheck.size
+    };
+  }
+
+  function renderGitHubStatusCard_(state) {
+    var card = document.getElementById("ghSyncStatusCard");
+    var spinner = document.getElementById("ghSyncStatusSpinner");
+    var badge = document.getElementById("ghSyncModeBadge");
+    var timeEl = document.getElementById("ghSyncLastTime");
+    var headline = document.getElementById("ghSyncStatusHeadline");
+    var details = document.getElementById("ghSyncStatusDetails");
+    var metrics = document.getElementById("ghSyncFileMetrics");
+
+    if (!card || !badge || !headline || !details) return;
+
+    if (state.loading) {
+      if (spinner) spinner.classList.remove("d-none");
+      card.style.background = "#fffbeb";
+      card.style.borderColor = "#fde68a";
+      badge.style.background = "#d97706";
+      badge.innerText = "MEMPROSES...";
+      headline.style.color = "#92400e";
+      headline.innerText = state.headline || "Menghubungi server Apps Script & memeriksa repositori GitHub...";
+      details.style.color = "#b45309";
+      details.innerText = state.details || "Mohon tunggu sebentar...";
+      return;
+    }
+
+    if (spinner) spinner.classList.add("d-none");
+
+    var nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " WIB";
+    if (timeEl) timeEl.innerText = "Update: " + nowStr;
+
+    if (state.tone === "rose") {
+      card.style.background = "#fef2f2";
+      card.style.borderColor = "#fecaca";
+      badge.style.background = "#be123c";
+      badge.innerText = state.badge || "PERLU KONFIGURASI";
+      headline.style.color = "#991b1b";
+      details.style.color = "#b91c1c";
+    } else if (state.tone === "amber") {
+      card.style.background = "#fffbeb";
+      card.style.borderColor = "#fde68a";
+      badge.style.background = "#d97706";
+      badge.innerText = state.badge || "SIAP DIHUBUNGKAN";
+      headline.style.color = "#92400e";
+      details.style.color = "#b45309";
+    } else {
+      card.style.background = "#ecfdf5";
+      card.style.borderColor = "#a7f3d0";
+      badge.style.background = "#047857";
+      badge.innerText = state.badge || "TERHUBUNG & AKTIF";
+      headline.style.color = "#064e3b";
+      details.style.color = "#047857";
+    }
+
+    headline.innerText = state.headline || "";
+    details.innerHTML = state.details || "";
+
+    if (metrics) {
+      if (Array.isArray(state.pills) && state.pills.length > 0) {
+        metrics.className = "d-flex flex-wrap gap-2 mt-2";
+        metrics.innerHTML = state.pills.map(function(p) {
+          return '<span style="background:rgba(255,255,255,0.85);border:1px solid rgba(4,120,87,0.25);color:#065f46;font-size:0.72rem;font-weight:700;padding:3px 9px;border-radius:99px;">' + p + '</span>';
+        }).join("");
+      } else {
+        metrics.className = "d-flex flex-wrap gap-2 mt-2 d-none";
+        metrics.innerHTML = "";
+      }
+    }
+  }
+
+  window.openGitHubLoaderSyncModal = function() {
+    var modalEl = ensureGitHubLoaderSyncModalInDom_();
+    if (!modalEl) return;
+
+    // Isi nilai default dari localStorage
+    var repoInput = document.getElementById("ghModalRepoInput");
+    var branchInput = document.getElementById("ghModalBranchInput");
+    var gasInput = document.getElementById("ghModalGasUrlInput");
+
+    try {
+      var savedRepo = detectDefaultGitHubRepoSlug_();
+      if (repoInput && !repoInput.value && savedRepo) repoInput.value = savedRepo;
+      var savedBranch = String(localStorage.getItem("CASEMIX_GH_BRANCH") || "main").trim();
+      if (branchInput && savedBranch) branchInput.value = savedBranch;
+      if (gasInput && typeof window.getCasemixGasApiUrl === "function") {
+        gasInput.value = window.getCasemixGasApiUrl();
+      }
+    } catch (e) {}
+
+    try {
+      if (window.bootstrap && window.bootstrap.Modal) {
+        var inst = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+        inst.show();
+      } else {
+        modalEl.classList.add("casemix-fallback-open");
+        modalEl.classList.add("show");
+      }
+    } catch (eModal) {
+      modalEl.classList.add("casemix-fallback-open");
+      modalEl.classList.add("show");
+    }
+
+    window.refreshGitHubLoaderStatusUI(false);
+  };
+
+  window.closeGitHubLoaderSyncModal = function() {
+    var modalEl = document.getElementById("modalGitHubLoaderSync");
+    if (!modalEl) return;
+    try {
+      if (window.bootstrap && window.bootstrap.Modal) {
+        var inst = window.bootstrap.Modal.getInstance(modalEl);
+        if (inst) inst.hide();
+      }
+    } catch (e) {}
+    modalEl.classList.remove("casemix-fallback-open");
+    modalEl.classList.remove("show");
+  };
+
+  window.refreshGitHubLoaderStatusUI = function(showToastOnDone) {
+    ensureGitHubLoaderSyncModalInDom_();
+    setGitHubSyncButtonsBusy_(true, "CEK...", "amber");
+    renderGitHubStatusCard_({
+      loading: true,
+      headline: "Memeriksa status Loader.gs & koneksi repositori GitHub...",
+      details: "Menghubungi endpoint Google Apps Script..."
+    });
+
+    var repoInput = document.getElementById("ghModalRepoInput");
+    var branchInput = document.getElementById("ghModalBranchInput");
+    var tokenInput = document.getElementById("ghModalTokenInput");
+    var localRepoVal = repoInput ? repoInput.value.trim() : detectDefaultGitHubRepoSlug_();
+    var localBranchVal = branchInput ? (branchInput.value.trim() || "main") : "main";
+    var localTokenVal = tokenInput ? tokenInput.value.trim() : "";
+
+    var handled = false;
+    var timer = setTimeout(function() {
+      if (handled) return;
+      handled = true;
+      handleFallbackStatusCheck_();
+    }, 6500);
+
+    function handleFallbackStatusCheck_() {
+      var parsed = parseGitHubRepoInputUI_(localRepoVal, localBranchVal);
+      if (parsed) {
+        verifyGitHubRawFilesFromBrowser_(parsed, localTokenVal).then(function(probe) {
+          setGitHubSyncButtonsBusy_(false, probe.ok ? "AKTIF" : "SIAP", probe.ok ? "emerald" : "amber");
+          var pills = [];
+          if (probe.codeFound) pills.push("Code.gs: " + Math.max(1, Math.round(probe.codeSize / 1024)) + " KB (" + probe.codePath + ")");
+          if (probe.htmlFound) pills.push("Index.html: " + Math.max(1, Math.round(probe.htmlSize / 1024)) + " KB (" + probe.htmlPath + ")");
+          renderGitHubStatusCard_({
+            loading: false,
+            tone: probe.ok ? "emerald" : "amber",
+            badge: probe.ok ? "REPOSITORI GITHUB TERVERIFIKASI" : "MENUNGGU REPO GITHUB",
+            headline: probe.ok
+              ? ("Terhubung ke GitHub: " + parsed.slug + " (branch: " + parsed.branch + ")")
+              : ("Repositori " + parsed.slug + " belum memiliki Code.gs / Index.html di branch " + parsed.branch),
+            details: probe.ok
+              ? "File sumber di GitHub dapat diakses dengan baik. Klik tombol Sinkronkan di bawah setiap kali Anda memperbarui kode di GitHub."
+              : "Pastikan file Code.gs dan Index.html sudah di-upload ke repositori GitHub Anda dan repositori disetel Public.",
+            pills: pills
+          });
+        });
+      } else {
+        setGitHubSyncButtonsBusy_(false, "SIAP", "emerald");
+        renderGitHubStatusCard_({
+          loading: false,
+          tone: "amber",
+          badge: "SIAP DIKONFIGURASI",
+          headline: "Panel Sinkronisasi GitHub & Loader.gs Siap Digunakan",
+          details: "Masukkan Username / Nama Repositori GitHub Anda pada bagian Nomor 2 di bawah, lalu klik <b>Simpan Konfigurasi & Uji Koneksi GitHub</b>.",
+          pills: []
+        });
+      }
+    }
+
+    if (window.google && window.google.script && window.google.script.run) {
+      window.google.script.run
+        .withSuccessHandler(function(res) {
+          if (handled) return;
+          handled = true;
+          clearTimeout(timer);
+
+          var isCaraB = res && res.mode === "GITHUB_LOADER_CARA_B";
+          var hasRepo = Boolean(res && res.isConfigured && res.baseUrl);
+          if (hasRepo && repoInput && !repoInput.value && res.username && res.repo) {
+            repoInput.value = res.username + "/" + res.repo;
+            try { localStorage.setItem("CASEMIX_GH_REPO_SLUG", repoInput.value); } catch (e) {}
+          }
+          if (res && res.branch && branchInput) {
+            branchInput.value = res.branch;
+          }
+
+          var pills = [];
+          pills.push("Mode Server: " + (isCaraB ? "Loader.gs (Cara B)" : "Code.gs Direct (Cara A)"));
+          if (res && res.codeLength) pills.push("Cache Code.gs: " + Math.max(1, Math.round(res.codeLength / 1024)) + " KB");
+          if (res && res.htmlLength) pills.push("Cache Index.html: " + Math.max(1, Math.round(res.htmlLength / 1024)) + " KB");
+
+          if (hasRepo) {
+            setGitHubSyncButtonsBusy_(false, "AKTIF", "emerald");
+            renderGitHubStatusCard_({
+              loading: false,
+              tone: "emerald",
+              badge: isCaraB ? "LOADER.GS AKTIF (CARA B)" : "TERHUBUNG KE GITHUB",
+              headline: "Terhubung ke GitHub: " + ((res.username && res.repo) ? (res.username + "/" + res.repo) : res.baseUrl) + " (" + (res.branch || "main") + ")",
+              details: "Server Apps Script siap menarik kode terbaru dari GitHub. Tekan tombol <b>Sinkronkan & Tarik Kode Terbaru</b> di bawah setiap selesai mengubah kode di GitHub.",
+              pills: pills
+            });
+          } else {
+            handleFallbackStatusCheck_();
+          }
+
+          if (showToastOnDone && typeof showToast === "function") {
+            showToast("Status koneksi GitHub berhasil diperiksa.", "success");
+          }
+        })
+        .withFailureHandler(function() {
+          if (handled) return;
+          handled = true;
+          clearTimeout(timer);
+          handleFallbackStatusCheck_();
+        })
+        .getGitHubLoaderStatus();
+    } else {
+      clearTimeout(timer);
+      handleFallbackStatusCheck_();
+    }
+  };
+
+  window.triggerGitHubCodeSyncNow = function() {
+    ensureGitHubLoaderSyncModalInDom_();
+    var btn = document.getElementById("btnTriggerGitHubSyncNow");
+    var btnIcon = document.getElementById("btnTriggerGitHubSyncIcon");
+    var btnText = document.getElementById("btnTriggerGitHubSyncText");
+    var reloadBtn = document.getElementById("btnReloadAfterGitHubSync");
+
+    if (btn) btn.disabled = true;
+    if (btnIcon) btnIcon.className = "fa-solid fa-arrows-rotate fa-spin me-1";
+    if (btnText) btnText.innerText = "Sedang Menarik Kode Terbaru dari GitHub & Membersihkan Cache...";
+
+    setGitHubSyncButtonsBusy_(true, "SINKRON...", "amber");
+    renderGitHubStatusCard_({
+      loading: true,
+      headline: "Sedang membersihkan cache Apps Script & menarik Code.gs + Index.html terbaru dari GitHub...",
+      details: "Menghubungi GitHub Raw & menyegarkan memori Google Apps Script..."
+    });
+
+    var repoInput = document.getElementById("ghModalRepoInput");
+    var branchInput = document.getElementById("ghModalBranchInput");
+    var tokenInput = document.getElementById("ghModalTokenInput");
+    var repoVal = repoInput ? repoInput.value.trim() : detectDefaultGitHubRepoSlug_();
+    var branchVal = branchInput ? (branchInput.value.trim() || "main") : "main";
+    var tokenVal = tokenInput ? tokenInput.value.trim() : "";
+    var parsed = parseGitHubRepoInputUI_(repoVal, branchVal);
+
+    function finishSyncUI_(ok, headlineText, detailHtml, pills, tone) {
+      if (btn) btn.disabled = false;
+      if (btnIcon) btnIcon.className = "fa-solid fa-check-circle me-1";
+      if (btnText) btnText.innerText = "Sinkronkan & Tarik Kode Terbaru dari GitHub Sekarang";
+      if (reloadBtn) reloadBtn.classList.remove("d-none");
+
+      setGitHubSyncButtonsBusy_(false, ok ? "SINKRON" : "CEK REPO", tone || (ok ? "emerald" : "amber"));
+      renderGitHubStatusCard_({
+        loading: false,
+        tone: tone || (ok ? "emerald" : "amber"),
+        badge: ok ? "SINKRONISASI GITHUB BERHASIL" : "CACHE DISEGARAKAN",
+        headline: headlineText,
+        details: detailHtml,
+        pills: pills || []
+      });
+      showGitHubModalFeedback_(
+        '<i class="fa-solid fa-circle-check me-1"></i> <b>' + headlineText + '</b> — Klik <b>Muat Ulang Halaman</b> bila Anda baru saja memperbarui tampilan <code>Index.html</code>.',
+        tone || (ok ? "emerald" : "amber")
+      );
+      if (typeof showToast === "function") {
+        showToast(headlineText, ok ? "success" : "info");
+      }
+    }
+
+    var done = false;
+    var timeoutId = setTimeout(function() {
+      if (done) return;
+      done = true;
+      runBrowserProbeFallback_("Cache lokal disegarkan.");
+    }, 8000);
+
+    function runBrowserProbeFallback_(prefixMsg) {
+      if (parsed) {
+        verifyGitHubRawFilesFromBrowser_(parsed, tokenVal).then(function(probe) {
+          var pills = [];
+          if (probe.codeFound) pills.push("Code.gs: " + Math.max(1, Math.round(probe.codeSize / 1024)) + " KB");
+          if (probe.htmlFound) pills.push("Index.html: " + Math.max(1, Math.round(probe.htmlSize / 1024)) + " KB");
+          pills.push("Branch: " + parsed.branch);
+          finishSyncUI_(
+            probe.ok,
+            probe.ok
+              ? ("Sinkronisasi GitHub Berhasil (" + parsed.slug + ")")
+              : ("Cache Disegarkan — Menunggu File di GitHub (" + parsed.slug + ")"),
+            (prefixMsg ? (prefixMsg + " ") : "") + (probe.ok
+              ? "File Code.gs dan Index.html terbaru dari GitHub telah terverifikasi dan siap digunakan."
+              : "Pastikan file Code.gs dan Index.html berada di branch " + parsed.branch + " pada repositori " + parsed.slug + "."),
+            pills,
+            probe.ok ? "emerald" : "amber"
+          );
+        });
+      } else {
+        finishSyncUI_(
+          true,
+          "Cache Server Berhasil Dibersihkan",
+          "Cache 60 detik telah disegarkan. Untuk menautkan ke repositori GitHub tertentu, isi Username/Nama Repo pada bagian Nomor 2 di bawah.",
+          ["Cache: Dibersihkan"],
+          "emerald"
+        );
+      }
+    }
+
+    if (window.google && window.google.script && window.google.script.run) {
+      window.google.script.run
+        .withSuccessHandler(function(res) {
+          if (done) return;
+          done = true;
+          clearTimeout(timeoutId);
+
+          if (res && res.isConfigured && !res.pullWarning && (res.codeLength > 0 || res.htmlLength > 0)) {
+            var pills = [];
+            if (res.codeLength) pills.push("Code.gs: " + Math.max(1, Math.round(res.codeLength / 1024)) + " KB");
+            if (res.htmlLength) pills.push("Index.html: " + Math.max(1, Math.round(res.htmlLength / 1024)) + " KB");
+            if (res.branch) pills.push("Branch: " + res.branch);
+            finishSyncUI_(
+              true,
+              "Sinkronisasi Kode GitHub Berhasil!",
+              res.message || "Kode terbaru dari GitHub telah ditarik ke Google Apps Script.",
+              pills,
+              "emerald"
+            );
+          } else {
+            runBrowserProbeFallback_(res && res.message ? res.message : "");
+          }
+        })
+        .withFailureHandler(function() {
+          if (done) return;
+          done = true;
+          clearTimeout(timeoutId);
+          runBrowserProbeFallback_("");
+        })
+        .clearGitHubLoaderCache();
+    } else {
+      clearTimeout(timeoutId);
+      runBrowserProbeFallback_("");
+    }
+  };
+
+  window.saveGitHubLoaderConfigFromModal = function() {
+    var repoInput = document.getElementById("ghModalRepoInput");
+    var branchInput = document.getElementById("ghModalBranchInput");
+    var tokenInput = document.getElementById("ghModalTokenInput");
+    var gasInput = document.getElementById("ghModalGasUrlInput");
+    var btn = document.getElementById("btnSaveGitHubConfigModal");
+
+    var rawRepo = repoInput ? repoInput.value.trim() : "";
+    var branch = branchInput ? (branchInput.value.trim() || "main") : "main";
+    var token = tokenInput ? tokenInput.value.trim() : "";
+    var gasUrl = gasInput ? gasInput.value.trim() : "";
+
+    if (gasUrl) {
+      if (!/^https:\/\/script\.google\.com\/macros\/s\//i.test(gasUrl)) {
+        showGitHubModalFeedback_('<i class="fa-solid fa-triangle-exclamation me-1"></i> URL Web App Google Apps Script harus diawali dengan <code>https://script.google.com/macros/s/...</code>', "rose");
+        return;
+      }
+      try {
+        localStorage.setItem("CASEMIX_GAS_API_URL", gasUrl);
+      } catch (e) {}
+    }
+
+    if (!rawRepo) {
+      showGitHubModalFeedback_('<i class="fa-solid fa-triangle-exclamation me-1"></i> Masukkan Username / Nama Repositori GitHub Anda terlebih dahulu (contoh: <code>casemix-rsud/dashboard-klaim</code>).', "amber");
+      if (repoInput) repoInput.focus();
+      return;
+    }
+
+    var parsed = parseGitHubRepoInputUI_(rawRepo, branch);
+    if (!parsed) {
+      showGitHubModalFeedback_('<i class="fa-solid fa-triangle-exclamation me-1"></i> Format repositori tidak dikenali. Gunakan format <code>username/nama-repo</code> atau URL <code>https://github.com/username/nama-repo</code>.', "rose");
+      return;
+    }
+
+    try {
+      localStorage.setItem("CASEMIX_GH_REPO_SLUG", parsed.slug);
+      localStorage.setItem("CASEMIX_GH_BRANCH", parsed.branch);
+    } catch (eLs) {}
+
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-arrows-rotate fa-spin me-1"></i> Menyimpan & Menguji Koneksi GitHub...';
+    }
+    setGitHubSyncButtonsBusy_(true, "SIMPAN...", "amber");
+
+    verifyGitHubRawFilesFromBrowser_(parsed, token).then(function(probe) {
+      if (window.google && window.google.script && window.google.script.run) {
+        window.google.script.run
+          .withSuccessHandler(function(res) {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Konfigurasi & Uji Koneksi GitHub';
+            }
+            setGitHubSyncButtonsBusy_(false, "AKTIF", "emerald");
+            var pills = [];
+            if (probe.codeFound || (res && res.codeLength)) {
+              pills.push("Code.gs: " + Math.max(1, Math.round((probe.codeSize || res.codeLength || 0) / 1024)) + " KB");
+            }
+            if (probe.htmlFound || (res && res.htmlLength)) {
+              pills.push("Index.html: " + Math.max(1, Math.round((probe.htmlSize || res.htmlLength || 0) / 1024)) + " KB");
+            }
+            pills.push("Branch: " + parsed.branch);
+            renderGitHubStatusCard_({
+              loading: false,
+              tone: "emerald",
+              badge: "KONFIGURASI GITHUB TERSIMPAN",
+              headline: "Terhubung ke GitHub: " + parsed.slug + " (" + parsed.branch + ")",
+              details: (res && res.message) ? res.message : "Konfigurasi repositori GitHub berhasil disimpan di Google Apps Script dan browser.",
+              pills: pills
+            });
+            showGitHubModalFeedback_(
+              '<i class="fa-solid fa-circle-check me-1"></i> Konfigurasi <b>' + parsed.slug + '</b> berhasil disimpan & cache disinkronkan!',
+              "emerald"
+            );
+          })
+          .withFailureHandler(function() {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Konfigurasi & Uji Koneksi GitHub';
+            }
+            setGitHubSyncButtonsBusy_(false, probe.ok ? "AKTIF" : "SIAP", probe.ok ? "emerald" : "amber");
+            var pills = [];
+            if (probe.codeFound) pills.push("Code.gs: " + Math.max(1, Math.round(probe.codeSize / 1024)) + " KB");
+            if (probe.htmlFound) pills.push("Index.html: " + Math.max(1, Math.round(probe.htmlSize / 1024)) + " KB");
+            renderGitHubStatusCard_({
+              loading: false,
+              tone: probe.ok ? "emerald" : "amber",
+              badge: probe.ok ? "GITHUB TERVERIFIKASI" : "TERSIMPAN DI BROWSER",
+              headline: "Konfigurasi Repositori Disimpan: " + parsed.slug + " (" + parsed.branch + ")",
+              details: probe.ok
+                ? "Repositori GitHub terverifikasi dan dapat diakses langsung. Jika Anda belum menempelkan Loader.gs di Apps Script, klik tombol <b>Salin Kode Loader.gs</b> di bawah."
+                : "Konfigurasi disimpan, namun file Code.gs / Index.html belum terdeteksi di branch " + parsed.branch + ".",
+              pills: pills
+            });
+            showGitHubModalFeedback_(
+              '<i class="fa-solid fa-circle-check me-1"></i> Konfigurasi <b>' + parsed.slug + '</b> tersimpan. ' +
+              (probe.ok ? "File Code.gs & Index.html berhasil diverifikasi di GitHub!" : "Pastikan repo Anda Public dan berisi file Code.gs serta Index.html."),
+              probe.ok ? "emerald" : "amber"
+            );
+          })
+          .setGitHubRepoConfig(parsed.slug, parsed.branch, token);
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan Konfigurasi & Uji Koneksi GitHub';
+        }
+        setGitHubSyncButtonsBusy_(false, probe.ok ? "AKTIF" : "SIAP", probe.ok ? "emerald" : "amber");
+      }
+    });
+  };
+
+  window.copyReadyLoaderGsScript = function() {
+    var repoInput = document.getElementById("ghModalRepoInput");
+    var branchInput = document.getElementById("ghModalBranchInput");
+    var parsed = parseGitHubRepoInputUI_(repoInput ? repoInput.value : "", branchInput ? branchInput.value : "main");
+    var user = (parsed && parsed.username) ? parsed.username : "USERNAME_GITHUB_ANDA";
+    var repo = (parsed && parsed.repo) ? parsed.repo : "NAMA_REPO_GITHUB_ANDA";
+    var branch = (parsed && parsed.branch) ? parsed.branch : "main";
+
+    fetch("patched/Loader.gs?t=" + Date.now())
+      .then(function(r) { return r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status)); })
+      .then(function(txt) {
+        var customized = txt
+          .replace(/const GITHUB_USERNAME\s*=\s*'[^']*';/, "const GITHUB_USERNAME = '" + user + "';")
+          .replace(/const GITHUB_REPO\s*=\s*'[^']*';/, "const GITHUB_REPO     = '" + repo + "';")
+          .replace(/const GITHUB_BRANCH\s*=\s*'[^']*';/, "const GITHUB_BRANCH   = '" + branch + "';");
+        return navigator.clipboard.writeText(customized).then(function() {
+          showGitHubModalFeedback_(
+            '<i class="fa-solid fa-clipboard-check me-1"></i> <b>Kode Loader.gs berhasil disalin!</b> (Sudah otomatis terisi <code>' + user + '/' + repo + '</code>). Tempelkan ke dalam file <code>Kode.gs</code> di Google Apps Script Anda.',
+            "emerald"
+          );
+          if (typeof showToast === "function") {
+            showToast("Kode Loader.gs berhasil disalin ke clipboard!", "success");
+          }
+        });
+      })
+      .catch(function() {
+        showGitHubModalFeedback_(
+          '<i class="fa-solid fa-circle-info me-1"></i> Silakan buka file <code>Loader.gs</code> dan isi <code>GITHUB_USERNAME = \'' + user + '\'</code> serta <code>GITHUB_REPO = \'' + repo + '\'</code>.',
+          "amber"
+        );
+      });
+  };
 
   window.__casemixAppBooted = true;
 </script>

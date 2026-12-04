@@ -73,6 +73,211 @@ function pingServerHealth() {
   };
 }
 
+function getGitHubLoaderConfigInCode_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const savedBase = String(props.getProperty('GH_RAW_BASE_URL') || '').trim();
+    const savedUser = String(props.getProperty('GH_USERNAME') || '').trim();
+    const savedRepo = String(props.getProperty('GH_REPO') || '').trim();
+    const savedBranch = String(props.getProperty('GH_BRANCH') || 'main').trim() || 'main';
+    const savedToken = String(props.getProperty('GH_TOKEN') || '').trim();
+
+    let baseUrl = savedBase;
+    if (!baseUrl && savedUser && savedRepo && savedUser !== 'USERNAME_GITHUB_ANDA' && savedRepo !== 'NAMA_REPO_GITHUB_ANDA') {
+      baseUrl = 'https://raw.githubusercontent.com/' + savedUser + '/' + savedRepo + '/' + savedBranch;
+    }
+    baseUrl = baseUrl.replace(/\/+$/, '');
+    const isConfigured = Boolean(baseUrl && baseUrl.indexOf('USERNAME_GITHUB_ANDA') === -1 && baseUrl.indexOf('NAMA_REPO_GITHUB_ANDA') === -1);
+    return {
+      baseUrl: baseUrl,
+      username: savedUser,
+      repo: savedRepo,
+      branch: savedBranch,
+      token: savedToken,
+      isConfigured: isConfigured
+    };
+  } catch (e) {
+    return { baseUrl: '', username: '', repo: '', branch: 'main', token: '', isConfigured: false };
+  }
+}
+
+function setGitHubRepoConfig(repoOrUrl, branchInput, tokenInput) {
+  const raw = String(repoOrUrl || '').trim();
+  if (!raw) throw new Error('Alamat repositori GitHub wajib diisi.');
+  const branch = String(branchInput || 'main').trim() || 'main';
+  const token = String(tokenInput || '').trim();
+
+  let user = '';
+  let repo = '';
+  let baseUrl = '';
+
+  const rawMatch = raw.match(/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)/i);
+  const ghMatch = raw.match(/github\.com\/([^\/]+)\/([^\/]+?)(?:\.git|\/|$)/i);
+  const slashMatch = raw.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
+
+  if (rawMatch) {
+    user = rawMatch[1];
+    repo = rawMatch[2];
+    const br = rawMatch[3] || branch;
+    baseUrl = 'https://raw.githubusercontent.com/' + user + '/' + repo + '/' + br;
+  } else if (ghMatch) {
+    user = ghMatch[1];
+    repo = ghMatch[2];
+    baseUrl = 'https://raw.githubusercontent.com/' + user + '/' + repo + '/' + branch;
+  } else if (slashMatch) {
+    user = slashMatch[1];
+    repo = slashMatch[2];
+    baseUrl = 'https://raw.githubusercontent.com/' + user + '/' + repo + '/' + branch;
+  } else if (/^https?:\/\//i.test(raw)) {
+    baseUrl = raw.replace(/\/+$/, '');
+  } else {
+    throw new Error('Format tidak dikenali. Masukkan seperti: username/nama-repo atau https://github.com/username/nama-repo');
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const payload = {
+    GH_RAW_BASE_URL: baseUrl,
+    GH_USERNAME: user,
+    GH_REPO: repo,
+    GH_BRANCH: branch
+  };
+  if (token) payload.GH_TOKEN = token;
+  props.setProperties(payload);
+
+  const syncRes = clearGitHubLoaderCache();
+  return {
+    ok: true,
+    baseUrl: baseUrl,
+    username: user,
+    repo: repo,
+    branch: branch,
+    codeLength: syncRes.codeLength || 0,
+    htmlLength: syncRes.htmlLength || 0,
+    pullWarning: syncRes.pullWarning || '',
+    message: syncRes.message || 'Konfigurasi repositori GitHub berhasil disimpan dan disinkronkan!'
+  };
+}
+
+function getGitHubLoaderStatus() {
+  const cfg = getGitHubLoaderConfigInCode_();
+  let codeCached = false;
+  let codeCachedAt = null;
+  let codeLength = 0;
+  let htmlCached = false;
+  let htmlCachedAt = null;
+  let htmlLength = 0;
+  try {
+    const cache = CacheService.getScriptCache();
+    const cMetaRaw = cache.get('GH_CODE_GS_META');
+    if (cMetaRaw) {
+      const cMeta = JSON.parse(cMetaRaw);
+      codeCached = true;
+      codeCachedAt = cMeta.cachedAt || null;
+      codeLength = Number(cMeta.length) || 0;
+    }
+    const hMetaRaw = cache.get('GH_INDEX_HTML_META');
+    if (hMetaRaw) {
+      const hMeta = JSON.parse(hMetaRaw);
+      htmlCached = true;
+      htmlCachedAt = hMeta.cachedAt || null;
+      htmlLength = Number(hMeta.length) || 0;
+    }
+  } catch (e) {}
+
+  return {
+    ok: true,
+    mode: globalThis.__casemixGitHubCodeLoaded ? 'GITHUB_LOADER_CARA_B' : 'DIRECT_CODE_GS',
+    isConfigured: cfg.isConfigured,
+    baseUrl: cfg.baseUrl,
+    username: cfg.username,
+    repo: cfg.repo,
+    branch: cfg.branch,
+    codeCached: codeCached,
+    codeCachedAt: codeCachedAt,
+    codeLength: codeLength,
+    htmlCached: htmlCached,
+    htmlCachedAt: htmlCachedAt,
+    htmlLength: htmlLength,
+    loadMeta: globalThis.__casemixGitHubLoadMeta || null,
+    serverTime: new Date().toISOString()
+  };
+}
+
+function probeGitHubFileInCode_(cfg, candidatePaths) {
+  const headers = { 'Cache-Control': 'no-cache' };
+  if (cfg.token) headers['Authorization'] = 'token ' + cfg.token;
+  const errors = [];
+  for (let i = 0; i < candidatePaths.length; i++) {
+    const rel = String(candidatePaths[i] || '').replace(/^\/+/, '');
+    const url = cfg.baseUrl + '/' + rel + '?t=' + Date.now();
+    try {
+      const resp = UrlFetchApp.fetch(url, {
+        method: 'get',
+        headers: headers,
+        muteHttpExceptions: true,
+        followRedirects: true
+      });
+      const code = resp.getResponseCode();
+      if (code >= 200 && code < 300) {
+        const text = resp.getContentText('UTF-8');
+        if (text && text.trim().length > 20) {
+          return { ok: true, length: text.length, path: rel };
+        }
+      }
+      errors.push(rel + ' (HTTP ' + code + ')');
+    } catch (err) {
+      errors.push(rel + ' (' + (err && err.message ? err.message : String(err)) + ')');
+    }
+  }
+  return { ok: false, length: 0, error: errors.join(', ') };
+}
+
+function clearGitHubLoaderCache() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const keys = ['GH_CODE_GS_META', 'GH_INDEX_HTML_META'];
+    for (let i = 0; i < 25; i++) {
+      keys.push('GH_CODE_GS_C_' + i);
+      keys.push('GH_INDEX_HTML_C_' + i);
+    }
+    cache.removeAll(keys);
+  } catch (e) {}
+
+  const cfg = getGitHubLoaderConfigInCode_();
+  let codeLen = 0;
+  let htmlLen = 0;
+  let pullWarn = '';
+
+  if (cfg.isConfigured) {
+    const cProbe = probeGitHubFileInCode_(cfg, ['Code.gs', 'public/patched/Code.gs']);
+    if (cProbe.ok) codeLen = cProbe.length;
+    else pullWarn = 'Code.gs: ' + cProbe.error;
+
+    const hProbe = probeGitHubFileInCode_(cfg, ['Index.html', 'index.html', 'public/patched/Index.html']);
+    if (hProbe.ok) htmlLen = hProbe.length;
+    else pullWarn = pullWarn ? (pullWarn + ' | Index.html: ' + hProbe.error) : ('Index.html: ' + hProbe.error);
+  }
+
+  return {
+    ok: true,
+    mode: globalThis.__casemixGitHubCodeLoaded ? 'GITHUB_LOADER_CARA_B' : 'DIRECT_CODE_GS',
+    isConfigured: cfg.isConfigured,
+    baseUrl: cfg.baseUrl,
+    username: cfg.username,
+    repo: cfg.repo,
+    branch: cfg.branch,
+    codeLength: codeLen,
+    htmlLength: htmlLen,
+    pullWarning: pullWarn,
+    clearedAt: new Date().toISOString(),
+    message: !cfg.isConfigured
+      ? 'Cache server berhasil disegarkan. Isi Username/Repo GitHub di bawah untuk menghubungkan ke repositori GitHub Anda.'
+      : (pullWarn
+          ? ('Cache disegarkan, namun sebagian file belum ditemukan di GitHub: ' + pullWarn)
+          : ('Sinkronisasi GitHub berhasil! Code.gs (' + Math.max(1, Math.round(codeLen / 1024)) + ' KB) & Index.html (' + Math.max(1, Math.round(htmlLen / 1024)) + ' KB) terverifikasi di GitHub.'))
+  };
+}
+
 function runGitHubBackend(fnName, args) {
   const cleanFn = String(fnName || '').trim();
   const blocked = { doGet: true, doPost: true, onEdit: true, onOpen: true };
@@ -80,19 +285,14 @@ function runGitHubBackend(fnName, args) {
     throw new Error('Fungsi tidak diizinkan: ' + cleanFn);
   }
   if (cleanFn === 'getGitHubLoaderStatus') {
-    return {
-      ok: true,
-      mode: globalThis.__casemixGitHubCodeLoaded ? 'GITHUB_LOADER_CARA_B' : 'DIRECT_CODE_GS',
-      loadMeta: globalThis.__casemixGitHubLoadMeta || null,
-      serverTime: new Date().toISOString()
-    };
+    return getGitHubLoaderStatus();
   }
   if (cleanFn === 'clearGitHubLoaderCache') {
-    return {
-      ok: true,
-      clearedAt: new Date().toISOString(),
-      message: 'Server siap dan tersinkron.'
-    };
+    return clearGitHubLoaderCache();
+  }
+  if (cleanFn === 'setGitHubRepoConfig') {
+    const a = Array.isArray(args) ? args : [];
+    return setGitHubRepoConfig(a[0], a[1], a[2]);
   }
   const targetFn = (typeof globalThis.__invokeCasemixFn === 'function')
     ? function() { return globalThis.__invokeCasemixFn(cleanFn, Array.isArray(args) ? args : []); }
