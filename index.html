@@ -3123,7 +3123,7 @@
           Number(r.tarif_inacbg || 0),
           internStr((isPendingSheet || isPending) ? (r.alasan_pending || '') : ''),
           internStr(r.rs_rujukan || ''),
-          internStr(r.tindak_lanjut || 'Pulang'),
+          internStr((r.tindak_lanjut && !/^\d+$/.test(String(r.tindak_lanjut).trim()) && !/^[0-9]{4}[A-Z0-9]{6,18}$/i.test(String(r.tindak_lanjut).trim().replace(/\s+/g, ''))) ? r.tindak_lanjut : (isRujuk ? 'Rujuk Eksternal' : 'Pulang')),
           String(r.link_gdrive || ''),
           internStr(r.status_akhir || 'BELUM LENGKAP'),
           '',
@@ -10314,7 +10314,7 @@
         idxC2 = findCol(['C2'], []);
         isEklaimFormat = Boolean(idxPtd !== -1 || findCol(['KODE RS', 'DIAGLIST', 'ADMISSION DATE'], []) !== -1);
 
-        idxTindakLanjut = findCol(['TINDAK LANJUT', 'CARA PULANG', 'STATUS PULANG', 'KEADAAN PULANG', 'DISCHARGE STATUS'], ['TINDAK LANJUT', 'CARA PULANG', 'STATUS PULANG']);
+        idxTindakLanjut = isEklaimFormat ? -1 : findCol(['TINDAK LANJUT', 'CARA PULANG', 'STATUS PULANG', 'KEADAAN PULANG'], ['TINDAK LANJUT', 'CARA PULANG', 'STATUS PULANG']);
         idxTglPulang = findCol(
           ['TANGGAL PULANG', 'TGL PULANG', 'TGL PLG', 'TANGGAL KELUAR', 'TGL KELUAR', 'WAKTU PULANG', 'WAKTU KELUAR', 'DISCHARGE DATE', 'PULANG'],
           ['TGL PULANG', 'TANGGAL PULANG', 'TGL KELUAR', 'TANGGAL KELUAR', 'WAKTU PULANG', 'WAKTU KELUAR', 'DISCHARGE DATE'],
@@ -10555,7 +10555,10 @@
             nomorBed = roomParts.slice(1).join(' - ').trim();
           }
         }
-        let tindakLanjut = idxTindakLanjut !== -1 ? String(row[idxTindakLanjut] || '').trim() : '';
+        let tindakLanjut = (!isEklaimFormat && idxTindakLanjut !== -1) ? String(row[idxTindakLanjut] || '').trim() : '';
+        if (tindakLanjut && typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(tindakLanjut)) {
+          tindakLanjut = '';
+        }
         const ketVal = idxKeterangan !== -1 ? String(row[idxKeterangan] || '').trim() : '';
         let extraMasukRanapNote = '';
         for (let cScan = 0; cScan < row.length; cScan++) {
@@ -10706,7 +10709,7 @@
           } else if (dischStatusVal === '4') {
             tindakLanjut = 'Meninggal';
             rujukEksternal = 'Tidak';
-          } else if (dischStatusVal === '1') {
+          } else {
             tindakLanjut = 'Pulang';
             rujukEksternal = 'Tidak';
           }
@@ -10774,6 +10777,7 @@
         records.push({
           idx: records.length,
           source: sourceLabel,
+          isEklaimSource: isEklaimFormat,
           sheetName: shObj.sheetName || '',
           ptd: ptdVal || '',
           hasRoomOrKelasColumns: hasRoomOrKelasColumns,
@@ -11278,14 +11282,25 @@
       : rawRsRujukanRaw;
     const isGenericTlVal = function(tlStr) {
       const s = String(tlStr || '').trim();
-      return !s || /^(?:pulang|pulang\s*\(atas\s*persetujuan\s*dokter\)|atas\s*persetujuan\s*dokter|-)$/i.test(s);
+      if (!s || (typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(s))) return true;
+      return /^(?:pulang|pulang\s*sehat|pulang\s*\(atas\s*persetujuan\s*dokter\)|atas\s*persetujuan\s*dokter|sembuh|-)$/i.test(s);
     };
+    const cleanTlVal = function(tlStr) {
+      const s = String(tlStr || '').trim();
+      return (!s || (typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(s))) ? '' : s;
+    };
+    const pTl = cleanTlVal(primaryRec.tindakLanjut);
+    const sTl = secondaryRec ? cleanTlVal(secondaryRec.tindakLanjut) : '';
+    const primaryIsEklaim = Boolean(primaryRec.isEklaimSource || primaryRec.source === 'EKLAIM');
+    const secondaryIsHistOrVal = Boolean(secondaryRec && !secondaryRec.isEklaimSource && secondaryRec.source !== 'EKLAIM');
     const rawTindakLanjut = secondaryRec
-      ? pickBetterStr(
-          !isGenericTlVal(secondaryRec.tindakLanjut) ? secondaryRec.tindakLanjut : (!isGenericTlVal(primaryRec.tindakLanjut) ? primaryRec.tindakLanjut : secondaryRec.tindakLanjut),
-          primaryRec.tindakLanjut
-        )
-      : (primaryRec.tindakLanjut || 'Pulang');
+      ? ((primaryIsEklaim && secondaryIsHistOrVal && sTl)
+          ? sTl
+          : pickBetterStr(
+              !isGenericTlVal(sTl) ? sTl : (!isGenericTlVal(pTl) ? pTl : sTl),
+              pTl
+            ))
+      : (pTl || 'Pulang');
     const isRujuk = (
       primaryRec.rujukEksternal === 'Ya' ||
       (secondaryRec && secondaryRec.rujukEksternal === 'Ya') ||
@@ -11832,7 +11847,9 @@
             icd9S: '',
             tarif: Number(r.tarif || 0),
             rujukEksternal: String(r.rujuk_eksternal || 'Tidak').trim(),
-            tindakLanjut: String(r.tindak_lanjut || 'Pulang').trim(),
+            tindakLanjut: (typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(r.tindak_lanjut))
+              ? (String(r.rujuk_eksternal || '') === 'Ya' ? 'Rujuk Eksternal' : 'Pulang')
+              : String(r.tindak_lanjut || 'Pulang').trim(),
             rsRujukan: (typeof normalizeRsRujukanNameUI === 'function' ? normalizeRsRujukanNameUI(r.rs_rujukan || '', r.nama_pasien || '') : String(r.rs_rujukan || '').trim()),
             ketValidasi: '',
             includeInImport: false
@@ -13518,6 +13535,11 @@
       }
       if (r.nama_ruangan && isInvalidRoomOrPoliValueUI(r.nama_ruangan, r.nama_pasien)) {
         r.nama_ruangan = resolveRuanganOrPoliUI(r);
+      }
+      if (r.tindak_lanjut && typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(r.tindak_lanjut)) {
+        r.tindak_lanjut = (r.rujuk_eksternal === 'Ya' || hasValidRsRujukanUI(r.rs_rujukan, r.nama_pasien))
+          ? 'Rujuk Eksternal'
+          : (isKonsulRow(r.no_sep, r.nama_pasien, r.jenis_rawat) ? 'Konsul Internal' : 'Pulang');
       }
       if (r.rs_rujukan && !hasValidRsRujukanUI(r.rs_rujukan, r.nama_pasien)) {
         const isPlaceholderNama = !r.nama_pasien || r.nama_pasien === '-' || String(r.nama_pasien).trim().toUpperCase() === 'TANPA NAMA';
@@ -18592,8 +18614,11 @@
           infoLayanan += '<div class="text-muted small">Poli: <b>' + escapeHtmlUI(poliLabel) + '</b></div>';
         }
       }
-      if (d.tindak_lanjut && d.tindak_lanjut !== "-") {
-        infoLayanan += '<div class="text-secondary small">' + d.tindak_lanjut + '</div>';
+      const displayTl = (d.tindak_lanjut && typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(d.tindak_lanjut))
+        ? (isRowRujukEksternalUI(d) ? "Rujuk Eksternal" : (isKonsul ? "Konsul Internal" : "Pulang"))
+        : d.tindak_lanjut;
+      if (displayTl && displayTl !== "-") {
+        infoLayanan += '<div class="text-secondary small">' + escapeHtmlUI(displayTl) + '</div>';
       }
       if (isRowRujukEksternalUI(d)) {
         const tujuanTxt = normalizeRsRujukanNameUI(d.rs_rujukan, d.nama_pasien) || "RS Tujuan Belum Diisi";
@@ -20352,6 +20377,18 @@
     if (/^(?:rp\.?\s*)?\d[\d.,]*$/i.test(s)) return true;
     if (/^\d{4}-\d{2}-\d{2}$/.test(s) || /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(s)) return true;
     if (/^(?:ya|tidak|sudah|belum|lengkap|belum\s*lengkap|pending|pulang|kontrol|pengobatan\s*selesai|rujuk\s*eksternal)$/i.test(s)) return true;
+    return false;
+  }
+
+  function isInvalidTindakLanjutValueUI(val) {
+    const s = String(val || '').trim();
+    if (!s || s === '-') return true;
+    if (/^https?:\/\//i.test(s)) return true;
+    if (/^\d+$/.test(s)) return true;
+    if (typeof isClientBpjsSep === 'function' && isClientBpjsSep(s)) return true;
+    const compact = s.replace(/\s+/g, '');
+    if (/^[0-9]{4}[A-Z0-9]{6,18}$/i.test(compact) && /\d{4,}/.test(compact)) return true;
+    if (/^(?:KONSUL_|RB_)[A-Z0-9_]+$/i.test(compact)) return true;
     return false;
   }
 
