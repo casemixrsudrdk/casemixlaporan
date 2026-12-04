@@ -1711,6 +1711,11 @@ function isNotulenRole_(role) {
   return roles.length === 1 && roles[0] === 'Notulen';
 }
 
+function isAdminBerkasOnlyRole_(role) {
+  const roles = parseUserRolesList_(role);
+  return roles.length === 1 && roles[0] === 'Admin Berkas';
+}
+
 function isViewerRole_(role) {
   const roles = parseUserRolesList_(role);
   return roles.length === 1 && roles[0] === 'Viewer (Read-Only)';
@@ -14229,7 +14234,7 @@ function canMutateObatKronisRole_(roleInput) {
   const roles = parseUserRolesList_(roleInput);
   for (let i = 0; i < roles.length; i++) {
     const r = roles[i];
-    if (r === 'Super Admin' || r === 'Admin Berkas' || r === 'Akses Kronis') {
+    if (r === 'Super Admin' || r === 'Akses Kronis') {
       return true;
     }
   }
@@ -15014,11 +15019,11 @@ function getNotulensiRapatData() {
 }
 
 function saveNotulensiRapatRecord(payload) {
-  if (!payload || isViewerRole_(payload.actorRole)) {
+  if (!payload || isViewerRole_(payload.actorRole) || isAdminBerkasOnlyRole_(payload.actorRole)) {
     return {
       success: false,
       ok: false,
-      message: 'Akses ditolak: Mode Viewer (Read-Only) tidak diizinkan menyimpan notulensi rapat.'
+      message: 'Akses ditolak: Role Anda tidak memiliki izin menyimpan notulensi rapat.'
     };
   }
   const lock = LockService.getScriptLock();
@@ -15125,11 +15130,11 @@ function saveNotulensiRapatRecord(payload) {
 }
 
 function deleteNotulensiRapatRecord(payload) {
-  if (!payload || isViewerRole_(payload.actorRole)) {
+  if (!payload || isViewerRole_(payload.actorRole) || isAdminBerkasOnlyRole_(payload.actorRole)) {
     return {
       success: false,
       ok: false,
-      message: 'Akses ditolak: Mode Viewer (Read-Only) tidak diizinkan menghapus notulensi rapat.'
+      message: 'Akses ditolak: Role Anda tidak memiliki izin menghapus notulensi rapat.'
     };
   }
   const lock = LockService.getScriptLock();

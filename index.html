@@ -8664,10 +8664,16 @@
     return r === 'notulen' || r === 'notulensi' || r === 'notulis' || r === 'akses notulensi' || r.indexOf('notulen') !== -1 || r.indexOf('notulis') !== -1;
   }
 
+  function isAdminBerkasUser_() {
+    if (!currentUser || !currentUser.role) return false;
+    const r = String(currentUser.role).trim().toLowerCase();
+    return r === 'admin berkas' || r === 'berkas' || r.indexOf('berkas') !== -1;
+  }
+
   function canMutateKronisUI_() {
     if (!currentUser || !currentUser.role) return false;
     const r = String(currentUser.role).trim().toLowerCase();
-    return r === 'super admin' || r === 'admin berkas' || r === 'akses kronis' || r.indexOf('berkas') !== -1 || r.indexOf('kronis') !== -1;
+    return r === 'super admin' || r === 'akses kronis' || r.indexOf('kronis') !== -1;
   }
 
   function isSuperAdminUser_() {
@@ -8685,6 +8691,7 @@
     const isViewer = isViewerUser_();
     const isKronisOnly = isAksesKronisUser_();
     const isNotulenOnly = isNotulenUser_();
+    const isAdminBerkasOnly = isAdminBerkasUser_();
     const canPdfReview = canAccessPdfReview_();
     const canMutateKronis = canMutateKronisUI_();
 
@@ -8702,6 +8709,8 @@
       } else if (isNotulenOnly) {
         if (el.id === 'nav-side-notulensi') el.classList.remove('d-none');
         else el.classList.add('d-none');
+      } else if (isAdminBerkasOnly && el.id === 'nav-side-notulensi') {
+        el.classList.add('d-none');
       } else {
         if (!el.classList.contains('mutasi-only-control') || (!isViewer && !isKronisOnly && !isNotulenOnly)) {
           el.classList.remove('d-none');
@@ -8715,13 +8724,23 @@
 
     const navSideKronis = document.getElementById('nav-side-kronis');
     if (navSideKronis) {
-      if (isNotulenOnly) navSideKronis.classList.add('d-none');
+      if (isNotulenOnly || isAdminBerkasOnly) navSideKronis.classList.add('d-none');
       else navSideKronis.classList.remove('d-none');
     }
     const navSideNotulensi = document.getElementById('nav-side-notulensi');
     if (navSideNotulensi) {
-      if (isKronisOnly) navSideNotulensi.classList.add('d-none');
+      if (isKronisOnly || isAdminBerkasOnly) navSideNotulensi.classList.add('d-none');
       else navSideNotulensi.classList.remove('d-none');
+    }
+    const tabKronis = document.getElementById('tab-view-kronis');
+    if (tabKronis) {
+      if (isAdminBerkasOnly) tabKronis.classList.add('d-none');
+      else tabKronis.classList.remove('d-none');
+    }
+    const tabNotulensi = document.getElementById('tab-view-notulensi');
+    if (tabNotulensi) {
+      if (isAdminBerkasOnly) tabNotulensi.classList.add('d-none');
+      else tabNotulensi.classList.remove('d-none');
     }
     const sideGitHubBtn = document.getElementById('side-nav-github-sync');
     if (sideGitHubBtn) {
@@ -8773,6 +8792,10 @@
     } else if (isKronisOnly && typeof activeMainPage !== 'undefined' && activeMainPage !== 'KRONIS') {
       if (typeof switchMainPage === 'function') {
         switchMainPage('KRONIS', 'OBAT_KRONIS');
+      }
+    } else if (isAdminBerkasOnly && typeof activeMainPage !== 'undefined' && (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI')) {
+      if (typeof switchMainPage === 'function') {
+        switchMainPage('DASHBOARD', 'ALL');
       }
     }
   }
@@ -13769,7 +13792,7 @@
       }
       switchMainPage('KRONIS', 'OBAT_KRONIS');
     } else {
-      if (typeof loadObatKronisFromServer === 'function') {
+      if (!isAdminBerkasUser_() && typeof loadObatKronisFromServer === 'function') {
         loadObatKronisFromServer(false);
       }
       loadData(false, null, null, false, true);
@@ -16764,6 +16787,9 @@
     } else if (isAksesKronisUser_() && pageTarget !== 'KRONIS') {
       pageTarget = 'KRONIS';
       mode = 'OBAT_KRONIS';
+    } else if (isAdminBerkasUser_() && (pageTarget === 'KRONIS' || pageTarget === 'NOTULENSI' || mode === 'OBAT_KRONIS' || mode === 'NOTULENSI_RAPAT')) {
+      pageTarget = 'DASHBOARD';
+      mode = 'ALL';
     }
     activeMainPage = pageTarget || 'DASHBOARD';
     activeDashboardView = mode || 'ALL';
@@ -16860,14 +16886,21 @@
     const monMainTitle = document.getElementById('monitoring-page-main-title');
     const monSubBadge = document.getElementById('monitoring-page-subtitle-badge');
 
-    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis, tabNotulensi].forEach(el => {
-      if (el) el.className = 'view-tab-btn';
-    });
     const isKronisScoped = isAksesKronisUser_();
     const isNotulenScoped = isNotulenUser_();
+    const isAdminBerkasScoped = isAdminBerkasUser_();
+    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis, tabNotulensi].forEach(el => {
+      if (el) {
+        const hideTab = isAdminBerkasScoped && (el === tabKronis || el === tabNotulensi);
+        el.className = 'view-tab-btn' + (hideTab ? ' d-none' : '');
+      }
+    });
     [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideNotulensi].forEach(el => {
       if (el) {
-        const keepHidden = (isKronisScoped && el !== navSideKronis) || (isNotulenScoped && el !== navSideNotulensi);
+        const keepHidden =
+          (isKronisScoped && el !== navSideKronis) ||
+          (isNotulenScoped && el !== navSideNotulensi) ||
+          (isAdminBerkasScoped && (el === navSideKronis || el === navSideNotulensi));
         const baseScopedClass = (el !== navSideKronis) ? ' kronis-scoped-hidden' : '';
         el.className = 'sidebar-link' + baseScopedClass + (keepHidden ? ' d-none' : '');
       }
