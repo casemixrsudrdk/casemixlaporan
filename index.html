@@ -2807,7 +2807,7 @@
     }
 
     function parseSbUserRolesList_(rawRoleInput) {
-      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Viewer (Read-Only)'];
+      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Notulen', 'Viewer (Read-Only)'];
       const parts = Array.isArray(rawRoleInput)
         ? rawRoleInput
         : String(rawRoleInput || '').split(/[,;/|+]+/);
@@ -2819,6 +2819,7 @@
         else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
         else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
         else if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) seen['Akses Kronis'] = true;
+        else if (s === 'notulen' || s === 'notulensi' || s === 'notulis' || s === 'akses notulensi' || s.indexOf('notulen') !== -1 || s.indexOf('notulis') !== -1) seen['Notulen'] = true;
         else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
       });
       const out = canonical.filter(function(r) { return Boolean(seen[r]); });
@@ -3833,7 +3834,7 @@
           </button>
           <div class="donezo-search-box">
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
-            <input type="text" id="topSearchInput" placeholder="Cari SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
+            <input type="text" id="topSearchInput" placeholder="Cari SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'NOTULENSI'){ const ns=document.getElementById('ntl-search-input'); if(ns){ns.value=this.value;} if(typeof renderNotulensiRapatTableUI === 'function'){ renderNotulensiRapatTableUI(); } return; } if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
             <span class="donezo-kbd-badge">⌘K</span>
           </div>
         </div>
@@ -6122,6 +6123,10 @@
                   <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
                     <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Akses Kronis" onchange="syncManageRoleHiddenInput_()">
                     <span style="color:#0f766e;" class="fw-bold">Akses Kronis</span>
+                  </label>
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Notulen" onchange="syncManageRoleHiddenInput_()">
+                    <span style="color:#0284c7;" class="fw-bold">Notulen</span>
                   </label>
                   <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
                     <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Viewer (Read-Only)" checked onchange="syncManageRoleHiddenInput_()">
@@ -8615,7 +8620,7 @@
   document.addEventListener('DOMContentLoaded', initAppClient);
   window.onload = initAppClient;
 
-  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Viewer (Read-Only)'];
+  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Notulen', 'Viewer (Read-Only)'];
 
   function parseUserRolesListUI_(rawInput) {
     const parts = Array.isArray(rawInput)
@@ -8629,6 +8634,7 @@
       else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
       else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
       else if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) seen['Akses Kronis'] = true;
+      else if (s === 'notulen' || s === 'notulensi' || s === 'notulis' || s === 'akses notulensi' || s.indexOf('notulen') !== -1 || s.indexOf('notulis') !== -1) seen['Notulen'] = true;
       else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
     });
     const out = CANONICAL_ROLES_UI_.filter(function(r) { return Boolean(seen[r]); });
@@ -8652,6 +8658,12 @@
     return r === 'akses kronis' || r === 'kronis' || r.indexOf('kronis') !== -1;
   }
 
+  function isNotulenUser_() {
+    if (!currentUser || !currentUser.role) return false;
+    const r = String(currentUser.role).trim().toLowerCase();
+    return r === 'notulen' || r === 'notulensi' || r === 'notulis' || r === 'akses notulensi' || r.indexOf('notulen') !== -1 || r.indexOf('notulis') !== -1;
+  }
+
   function canMutateKronisUI_() {
     if (!currentUser || !currentUser.role) return false;
     const r = String(currentUser.role).trim().toLowerCase();
@@ -8672,29 +8684,70 @@
   function applyGlobalRolePermissionsUI() {
     const isViewer = isViewerUser_();
     const isKronisOnly = isAksesKronisUser_();
+    const isNotulenOnly = isNotulenUser_();
     const canPdfReview = canAccessPdfReview_();
     const canMutateKronis = canMutateKronisUI_();
 
     document.querySelectorAll('.mutasi-only-control').forEach(function(el) {
-      if (isViewer || isKronisOnly) el.classList.add('d-none');
+      if (isViewer || isKronisOnly || isNotulenOnly) el.classList.add('d-none');
       else el.classList.remove('d-none');
     });
     document.querySelectorAll('.berkas-super-only-control').forEach(function(el) {
-      if (canPdfReview && !isKronisOnly) el.classList.remove('d-none');
+      if (canPdfReview && !isKronisOnly && !isNotulenOnly) el.classList.remove('d-none');
       else el.classList.add('d-none');
     });
     document.querySelectorAll('.kronis-scoped-hidden').forEach(function(el) {
-      if (isKronisOnly) el.classList.add('d-none');
-      else el.classList.remove('d-none');
+      if (isKronisOnly) {
+        el.classList.add('d-none');
+      } else if (isNotulenOnly) {
+        if (el.id === 'nav-side-notulensi') el.classList.remove('d-none');
+        else el.classList.add('d-none');
+      } else {
+        if (!el.classList.contains('mutasi-only-control') || (!isViewer && !isKronisOnly && !isNotulenOnly)) {
+          el.classList.remove('d-none');
+        }
+      }
     });
     document.querySelectorAll('.kronis-mutasi-control').forEach(function(el) {
       if (canMutateKronis) el.classList.remove('d-none');
       else el.classList.add('d-none');
     });
 
+    const navSideKronis = document.getElementById('nav-side-kronis');
+    if (navSideKronis) {
+      if (isNotulenOnly) navSideKronis.classList.add('d-none');
+      else navSideKronis.classList.remove('d-none');
+    }
+    const navSideNotulensi = document.getElementById('nav-side-notulensi');
+    if (navSideNotulensi) {
+      if (isKronisOnly) navSideNotulensi.classList.add('d-none');
+      else navSideNotulensi.classList.remove('d-none');
+    }
+    const sideGitHubBtn = document.getElementById('side-nav-github-sync');
+    if (sideGitHubBtn) {
+      if (isNotulenOnly || isKronisOnly) sideGitHubBtn.classList.add('d-none');
+      else sideGitHubBtn.classList.remove('d-none');
+    }
+    const topGitHubBtn = document.getElementById('btnTopbarGitHubSync');
+    if (topGitHubBtn) {
+      if (isNotulenOnly || isKronisOnly) topGitHubBtn.classList.add('d-none');
+      else topGitHubBtn.classList.remove('d-none');
+    }
+    const tlBanner = document.getElementById('banner-timeline-countdown');
+    if (tlBanner) {
+      if (isNotulenOnly || isKronisOnly) tlBanner.classList.add('d-none');
+      else tlBanner.classList.remove('d-none');
+    }
+    const topSearch = document.getElementById('topSearchInput');
+    if (topSearch) {
+      topSearch.placeholder = isNotulenOnly
+        ? 'Cari judul rapat, pimpinan, ringkasan, atau keputusan notulensi...'
+        : 'Cari SEP, No. RM, Pasien, DPJP, RS Rujukan...';
+    }
+
     const promoDriveCard = document.querySelector('.sidebar-promo-card');
     if (promoDriveCard) {
-      if (isKronisOnly) promoDriveCard.classList.add('d-none');
+      if (isKronisOnly || isNotulenOnly) promoDriveCard.classList.add('d-none');
       else promoDriveCard.classList.remove('d-none');
     }
 
@@ -8713,7 +8766,11 @@
       }
     }
 
-    if (isKronisOnly && typeof activeMainPage !== 'undefined' && activeMainPage !== 'KRONIS') {
+    if (isNotulenOnly && typeof activeMainPage !== 'undefined' && activeMainPage !== 'NOTULENSI') {
+      if (typeof switchMainPage === 'function') {
+        switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
+      }
+    } else if (isKronisOnly && typeof activeMainPage !== 'undefined' && activeMainPage !== 'KRONIS') {
       if (typeof switchMainPage === 'function') {
         switchMainPage('KRONIS', 'OBAT_KRONIS');
       }
@@ -8755,6 +8812,15 @@
         badgeColor: '#0f766e',
         borderColor: '#2dd4bf',
         desc: 'Khusus Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis): Upload & Lihat PDF Berkas Kronis, Ubah Status Lengkap / Belum Lengkap & Keterangan Berkas.'
+      };
+    }
+    if (roleName === 'Notulen') {
+      return {
+        icon: 'fa-microphone-lines',
+        badgeBg: '#e0f2fe',
+        badgeColor: '#0369a1',
+        borderColor: '#38bdf8',
+        desc: 'Khusus Pembuatan & Dokumentasi Notulensi Rapat (Sheet Notulensi_Rapat): Rekam/Upload Audio & Transkrip, Ringkas Pembahasan Otomatis, Simpan Notulen, serta Ekspor PDF & Word Resmi.'
       };
     }
     return {
@@ -8842,9 +8908,14 @@
 
     applyGlobalRolePermissionsUI();
     aturHakAksesForm(false);
-    if (isAksesKronisUser_()) {
+    if (isNotulenUser_()) {
+      switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
+    } else if (isAksesKronisUser_()) {
       switchMainPage('KRONIS', 'OBAT_KRONIS');
-    } else if (activeMainPage === 'KRONIS') {
+    } else if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI') {
+      if (!_hasLoadedFreshFromServer && typeof loadData === 'function') {
+        loadData(false, null, null, false, true);
+      }
       switchMainPage('DASHBOARD', 'ALL');
     } else {
       renderTable();
@@ -9313,7 +9384,9 @@
                   ? 'background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc;'
                   : (rName === 'Akses Kronis'
                       ? 'background:#ccfbf1; color:#0f766e; border:1px solid #5eead4;'
-                      : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;')));
+                      : (rName === 'Notulen'
+                          ? 'background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;'
+                          : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;'))));
         return '<span class="badge me-1 mb-0.5 fw-bold" style="font-size:0.68rem; ' + bg + '">' + escapeHtmlUI(rName) + '</span>';
       }).join('');
       const deleteBtn = isSelf
@@ -13688,12 +13761,17 @@
     aturHakAksesForm(false);
     toggleRanapFields();
     toggleKetTidakLengkap();
-    if (typeof loadObatKronisFromServer === 'function') {
-      loadObatKronisFromServer(false);
-    }
-    if (isAksesKronisUser_()) {
+    if (isNotulenUser_()) {
+      switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
+    } else if (isAksesKronisUser_()) {
+      if (typeof loadObatKronisFromServer === 'function') {
+        loadObatKronisFromServer(false);
+      }
       switchMainPage('KRONIS', 'OBAT_KRONIS');
     } else {
+      if (typeof loadObatKronisFromServer === 'function') {
+        loadObatKronisFromServer(false);
+      }
       loadData(false, null, null, false, true);
     }
     requestAnimationFrame(function() {
@@ -16680,7 +16758,10 @@
   }
 
   function switchMainPage(pageTarget, mode) {
-    if (isAksesKronisUser_() && pageTarget !== 'KRONIS') {
+    if (isNotulenUser_() && pageTarget !== 'NOTULENSI') {
+      pageTarget = 'NOTULENSI';
+      mode = 'NOTULENSI_RAPAT';
+    } else if (isAksesKronisUser_() && pageTarget !== 'KRONIS') {
       pageTarget = 'KRONIS';
       mode = 'OBAT_KRONIS';
     }
@@ -16782,15 +16863,24 @@
     [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis, tabNotulensi].forEach(el => {
       if (el) el.className = 'view-tab-btn';
     });
+    const isKronisScoped = isAksesKronisUser_();
+    const isNotulenScoped = isNotulenUser_();
     [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideNotulensi].forEach(el => {
       if (el) {
-        const keepHidden = isAksesKronisUser_() && el !== navSideKronis;
-        el.className = 'sidebar-link' + (keepHidden ? ' kronis-scoped-hidden d-none' : (el !== navSideKronis ? ' kronis-scoped-hidden' : ''));
+        const keepHidden = (isKronisScoped && el !== navSideKronis) || (isNotulenScoped && el !== navSideNotulensi);
+        const baseScopedClass = (el !== navSideKronis) ? ' kronis-scoped-hidden' : '';
+        el.className = 'sidebar-link' + baseScopedClass + (keepHidden ? ' d-none' : '');
       }
     });
 
+    const tlBanner = document.getElementById('banner-timeline-countdown');
+    if (tlBanner) {
+      if (isKronisScoped || isNotulenScoped) tlBanner.classList.add('d-none');
+      else tlBanner.classList.remove('d-none');
+    }
+
     if (cardMainPeriodFilter) {
-      if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI' || isAksesKronisUser_()) {
+      if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI' || isKronisScoped || isNotulenScoped) {
         cardMainPeriodFilter.classList.add('d-none');
       } else {
         cardMainPeriodFilter.classList.remove('d-none');

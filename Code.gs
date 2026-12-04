@@ -329,6 +329,7 @@ function ensureUsersSheetExists_(ss) {
     sheetUsers.appendRow(['coder', 'coder123', 'Coder', 'Petugas Koding Casemix']);
     sheetUsers.appendRow(['berkas', 'berkas123', 'Admin Berkas', 'Petugas Pemberkasan & Scan']);
     sheetUsers.appendRow(['kronis', 'kronis123', 'Akses Kronis', 'Petugas Kelengkapan Berkas Obat Kronis']);
+    sheetUsers.appendRow(['notulen', 'notulen123', 'Notulen', 'Petugas Notulensi & Dokumentasi Rapat']);
     sheetUsers.appendRow(['viewer', 'viewer123', 'Viewer (Read-Only)', 'Pemantau Klaim (Read-Only)']);
   } else if (sheetUsers.getLastRow() === 0) {
     sheetUsers.appendRow(['Username', 'Password', 'Role', 'Nama_Lengkap']);
@@ -1652,8 +1653,8 @@ function sanitizeManualRsRujukanInput_(val, namaPasien) {
   return normalizeRsRujukanName_(val, namaPasien);
 }
 
-const USERS_CACHE_KEY_ = 'CASEMIX_USERS_LIST_V4';
-const ALLOWED_CANONICAL_ROLES_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Viewer (Read-Only)'];
+const USERS_CACHE_KEY_ = 'CASEMIX_USERS_LIST_V5';
+const ALLOWED_CANONICAL_ROLES_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Notulen', 'Viewer (Read-Only)'];
 
 function normalizeSingleUserRole_(role) {
   const s = String(role || '').trim().toLowerCase();
@@ -1662,6 +1663,7 @@ function normalizeSingleUserRole_(role) {
   if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) return 'Admin Berkas';
   if (s === 'coder' || s.indexOf('coder') !== -1) return 'Coder';
   if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) return 'Akses Kronis';
+  if (s === 'notulen' || s === 'notulensi' || s === 'notulis' || s === 'akses notulensi' || s.indexOf('notulen') !== -1 || s.indexOf('notulis') !== -1) return 'Notulen';
   if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) {
     return 'Viewer (Read-Only)';
   }
@@ -1702,6 +1704,11 @@ function normalizeUserRole_(role) {
 
 function isSuperAdminRole_(role) {
   return parseUserRolesList_(role).indexOf('Super Admin') !== -1;
+}
+
+function isNotulenRole_(role) {
+  const roles = parseUserRolesList_(role);
+  return roles.length === 1 && roles[0] === 'Notulen';
 }
 
 function isViewerRole_(role) {
