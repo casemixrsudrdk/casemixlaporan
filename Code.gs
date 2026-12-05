@@ -8560,11 +8560,14 @@ function detectPendingStageFromTextServer_(val) {
   return '';
 }
 
-// Helper penentu Hierarki Folder Google Drive (Seragam untuk Reguler & Pending berdasarkan Tanggal Acuan Klaim):
-// 1. Berkas REGULER (5 Tingkat):
-//    Reguler / [Tahun YYYY] / [YYYY-MM] / [Rawat_Inap | Rawat_Jalan] / [YYYY-MM-DD] / [NoSEP].pdf
-// 2. Berkas PENDING (6 Tingkat — 2x Pengajuan Revisi Tiap Bulan):
-//    Pending / [Tahun YYYY] / [YYYY-MM] / [Tahap_1 | Tahap_2] / [Rawat_Inap | Rawat_Jalan] / [YYYY-MM-DD] / [NoSEP].pdf
+// Helper penentu Hierarki Folder Google Drive:
+// A. Berkas Klaim Pasien (CBGS):
+//    1. REGULER / SUSULAN:
+//       CBGS / [Reguler | Susulan] / [Tahun YYYY] / [YYYY-MM] / [Rawat_Inap | Rawat_Jalan] / [YYYY-MM-DD] / [NoSEP].pdf
+//    2. PENDING (Revisi Tiap Bulan):
+//       CBGS / Pending / [Tahun YYYY] / [YYYY-MM] / [Tahap_1 | Tahap_2] / [Rawat_Inap | Rawat_Jalan] / [YYYY-MM-DD] / [NoSEP].pdf
+// B. Berkas Obat Kronis (Obat_Kronis):
+//    Obat_Kronis / [Reguler | Susulan | Pending] / [Tahun YYYY] / [YYYY-MM] / [YYYY-MM-DD] / [NoSEP].pdf
 function resolveDriveRouting(noSepFinal, jenisLayanan, tglRegistrasi, tglPulang, tglAcuan, isPendingRevision, ext, kategoriOverride, tahapPending, bulanFolderOverride) {
   const safeExt = ext || '.pdf';
   const cleanBaseId = String(noSepFinal || 'BERKAS').replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS';
@@ -8578,9 +8581,24 @@ function resolveDriveRouting(noSepFinal, jenisLayanan, tglRegistrasi, tglPulang,
 
   const isCrossMonth = Boolean(bulanAsal && bulanAcuan && bulanAcuan !== bulanAsal);
   const katUpper = String(kategoriOverride || '').trim().toUpperCase();
-  let isPendingFolder = Boolean(isPendingRevision || isCrossMonth);
-  if (katUpper === 'PENDING') isPendingFolder = true;
-  else if (katUpper === 'REGULER') isPendingFolder = false;
+
+  let isPendingFolder = false;
+  let isSusulanFolder = false;
+  if (katUpper === 'PENDING') {
+    isPendingFolder = true;
+  } else if (katUpper === 'SUSULAN') {
+    isSusulanFolder = true;
+  } else if (katUpper === 'REGULER') {
+    isPendingFolder = false;
+    isSusulanFolder = false;
+  } else {
+    // Mode AUTO: jika revisi pending -> Pending; jika lintas bulan -> Susulan; selain itu -> Reguler
+    if (isPendingRevision) {
+      isPendingFolder = true;
+    } else if (isCrossMonth) {
+      isSusulanFolder = true;
+    }
+  }
 
   const explicitDateMatch = String(tglPengajuan || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const nowDate = new Date();
@@ -8596,16 +8614,20 @@ function resolveDriveRouting(noSepFinal, jenisLayanan, tglRegistrasi, tglPulang,
   const explicitTahap = normalizePendingStageServer_(rawTahapStr);
   const folderTahapPending = isPendingFolder ? (explicitTahap || 'Tahap_1') : '';
 
-  const folderKategoriRoot = isPendingFolder ? 'Pending' : 'Reguler';
+  const folderDomain = 'CBGS';
+  const folderKategoriRoot = isPendingFolder ? 'Pending' : (isSusulanFolder ? 'Susulan' : 'Reguler');
   const folderLayananName = (jenisLayanan === 'Rawat Inap') ? 'Rawat_Inap' : 'Rawat_Jalan';
   const subFolderTanggal = (explicitDateMatch ? tglPengajuan : '') || 'Tanggal_Lainnya';
   const finalFileName = cleanBaseId + safeExt;
   const folderPathPreview = isPendingFolder
-    ? (folderKategoriRoot + ' / ' + tahun + ' / ' + tahunBulanAcuan + ' / ' + folderTahapPending + ' / ' + folderLayananName + ' / ' + subFolderTanggal + ' / ' + finalFileName)
-    : (folderKategoriRoot + ' / ' + tahun + ' / ' + tahunBulanAcuan + ' / ' + folderLayananName + ' / ' + subFolderTanggal + ' / ' + finalFileName);
+    ? (folderDomain + ' / ' + folderKategoriRoot + ' / ' + tahun + ' / ' + tahunBulanAcuan + ' / ' + folderTahapPending + ' / ' + folderLayananName + ' / ' + subFolderTanggal + ' / ' + finalFileName)
+    : (folderDomain + ' / ' + folderKategoriRoot + ' / ' + tahun + ' / ' + tahunBulanAcuan + ' / ' + folderLayananName + ' / ' + subFolderTanggal + ' / ' + finalFileName);
 
   return {
+    folderDomain: folderDomain,
+    isKronisDomain: false,
     isPendingFolder: isPendingFolder,
+    isSusulanFolder: isSusulanFolder,
     isCrossMonth: isCrossMonth,
     isAutoTahap: isAutoTahap,
     tahun: tahun,
@@ -8614,6 +8636,65 @@ function resolveDriveRouting(noSepFinal, jenisLayanan, tglRegistrasi, tglPulang,
     folderTahapPending: folderTahapPending,
     folderLayananName: folderLayananName,
     subFolderDetail: subFolderTanggal,
+    finalFileName: finalFileName,
+    folderPathPreview: folderPathPreview
+  };
+}
+
+function resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext) {
+  const safeExt = ext || '.pdf';
+  const cleanSep = String(noSep || 'BERKAS_KRONIS').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
+  const normDate = (typeof normalizeKronisDateStr_ === 'function' ? normalizeKronisDateStr_(tglPelayanan, noSep, '') : '') ||
+    formatDateStr(tglPelayanan, noSep) ||
+    new Date().toISOString().slice(0, 10);
+
+  const tahun = /^\d{4}/.test(normDate) ? normDate.slice(0, 4) : String(new Date().getFullYear());
+  const ym = /^\d{4}-\d{2}/.test(normDate) ? normDate.slice(0, 7) : (tahun + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
+  const ymd = /^\d{4}-\d{2}-\d{2}$/.test(normDate) ? normDate : (ym + '-01');
+
+  const nowYm = new Date().toISOString().slice(0, 7);
+  const sepYmObj = extractSepYearMonth(noSep);
+  const sepYm = (sepYmObj && sepYmObj.year && sepYmObj.month)
+    ? (sepYmObj.year + '-' + String(sepYmObj.month).padStart(2, '0'))
+    : '';
+  const isCrossMonth = Boolean((ym && nowYm && ym < nowYm) || (sepYm && ym && sepYm !== ym));
+
+  const katUpper = String(kategoriOverride || '').trim().toUpperCase();
+  let isPendingFolder = false;
+  let isSusulanFolder = false;
+  if (katUpper === 'PENDING') {
+    isPendingFolder = true;
+  } else if (katUpper === 'SUSULAN') {
+    isSusulanFolder = true;
+  } else if (katUpper === 'REGULER') {
+    isPendingFolder = false;
+    isSusulanFolder = false;
+  } else {
+    if (isPendingHint) {
+      isPendingFolder = true;
+    } else if (isCrossMonth) {
+      isSusulanFolder = true;
+    }
+  }
+
+  const folderDomain = 'Obat_Kronis';
+  const folderKategori = isPendingFolder ? 'Pending' : (isSusulanFolder ? 'Susulan' : 'Reguler');
+  const finalFileName = cleanSep + safeExt;
+  const folderPathPreview = folderDomain + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + ymd + ' / ' + finalFileName;
+
+  return {
+    folderDomain: folderDomain,
+    isKronisDomain: true,
+    isPendingFolder: isPendingFolder,
+    isSusulanFolder: isSusulanFolder,
+    isCrossMonth: isCrossMonth,
+    isAutoTahap: false,
+    tahun: tahun,
+    folderKategori: folderKategori,
+    folderBulan: ym,
+    folderTahapPending: '',
+    folderLayananName: '',
+    subFolderDetail: ymd,
     finalFileName: finalFileName,
     folderPathPreview: folderPathPreview
   };
@@ -8654,15 +8735,17 @@ function getOrCreateSubfolderWithAliases_(parentFolder, targetName, aliases) {
 
 function ensureTargetHierarchicalFolder_(rootFolder, routingInfo, folderCache) {
   const baseRoot = rootFolder || getOrCreateRootClaimDriveFolder_();
-  const rootNameUpper = String(baseRoot.getName() || '').trim().toUpperCase();
-  const stageSegment = (routingInfo.isPendingFolder && routingInfo.folderTahapPending) ? routingInfo.folderTahapPending : '';
+  const domainName = String(routingInfo.folderDomain || (routingInfo.isKronisDomain ? 'Obat_Kronis' : 'CBGS')).trim();
+  const stageSegment = (!routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.folderTahapPending) ? routingInfo.folderTahapPending : '';
+  const layananSegment = String(routingInfo.folderLayananName || '').trim();
   const cacheKey = [
     baseRoot.getId(),
+    domainName,
     routingInfo.folderKategori,
     routingInfo.tahun,
     routingInfo.folderBulan,
     stageSegment,
-    routingInfo.folderLayananName,
+    layananSegment,
     routingInfo.subFolderDetail
   ].join('|');
 
@@ -8671,31 +8754,49 @@ function ensureTargetHierarchicalFolder_(rootFolder, routingInfo, folderCache) {
   }
 
   let effectiveRoot = baseRoot;
-  let folderKategori = null;
-  if (rootNameUpper === routingInfo.folderKategori.toUpperCase()) {
-    folderKategori = baseRoot;
-  } else {
-    if (rootNameUpper === 'REGULER' || rootNameUpper === 'PENDING') {
-      try {
-        const parents = baseRoot.getParents();
-        if (parents.hasNext()) effectiveRoot = parents.next();
-      } catch (ePar) {}
-    }
-    folderKategori = getOrCreateSubfolderWithAliases_(effectiveRoot, routingInfo.folderKategori);
+  let rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
+  if (rootNameUpper === 'REGULER' || rootNameUpper === 'PENDING' || rootNameUpper === 'SUSULAN') {
+    try {
+      const parents = effectiveRoot.getParents();
+      if (parents.hasNext()) {
+        effectiveRoot = parents.next();
+        rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
+      }
+    } catch (ePar) {}
+  }
+  if (rootNameUpper === 'CBGS' || rootNameUpper === 'OBAT_KRONIS' || rootNameUpper === 'OBAT KRONIS') {
+    try {
+      const parents2 = effectiveRoot.getParents();
+      if (parents2.hasNext()) {
+        effectiveRoot = parents2.next();
+        rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
+      }
+    } catch (ePar2) {}
   }
 
+  const domainAliases = domainName.toUpperCase() === 'OBAT_KRONIS'
+    ? ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']
+    : ['CBGS', 'INA-CBGS', 'INACBGS'];
+  const folderDomainObj = (rootNameUpper === domainName.toUpperCase())
+    ? effectiveRoot
+    : getOrCreateSubfolderWithAliases_(effectiveRoot, domainName, domainAliases);
+
+  const folderKategori = getOrCreateSubfolderWithAliases_(folderDomainObj, routingInfo.folderKategori);
   const targetTahunFolder = getOrCreateSubfolderWithAliases_(folderKategori, routingInfo.tahun);
   const targetBulanFolder = getOrCreateSubfolderWithAliases_(targetTahunFolder, routingInfo.folderBulan);
-  let parentBeforeLayanan = targetBulanFolder;
-  if (routingInfo.isPendingFolder) {
+
+  let parentBeforeTanggal = targetBulanFolder;
+  if (!routingInfo.isKronisDomain && routingInfo.isPendingFolder) {
     const stageName = routingInfo.folderTahapPending || 'Tahap_1';
     const stageAliases = stageName === 'Tahap_2'
       ? ['Tahap_2', 'Tahap 2', 'TAHAP 2', 'KE-2', 'KE 2']
       : ['Tahap_1', 'Tahap 1', 'TAHAP 1', 'KE-1', 'KE 1'];
-    parentBeforeLayanan = getOrCreateSubfolderWithAliases_(targetBulanFolder, stageName, stageAliases);
+    parentBeforeTanggal = getOrCreateSubfolderWithAliases_(targetBulanFolder, stageName, stageAliases);
   }
-  const targetLayananFolder = getOrCreateSubfolderWithAliases_(parentBeforeLayanan, routingInfo.folderLayananName);
-  const targetTanggalFolder = getOrCreateSubfolderWithAliases_(targetLayananFolder, routingInfo.subFolderDetail);
+  if (layananSegment) {
+    parentBeforeTanggal = getOrCreateSubfolderWithAliases_(parentBeforeTanggal, layananSegment);
+  }
+  const targetTanggalFolder = getOrCreateSubfolderWithAliases_(parentBeforeTanggal, routingInfo.subFolderDetail);
 
   if (folderCache) {
     folderCache[cacheKey] = targetTanggalFolder;
@@ -8739,13 +8840,19 @@ function resolveFallbackTglAcuanFromSep_(noSep) {
 
 function classifyDriveTrailCategory_(trailUpper) {
   const u = String(trailUpper || '').trim().toUpperCase();
+  const inKronis = Boolean(u && (/(?:^|\/|\s)OBAT[\s_-]*KRONIS(?:\/|\s|$)/.test(u) || u.indexOf('OBAT_KRONIS') !== -1));
+  const inCbgs = Boolean(u && (/(?:^|\/|\s)CBGS(?:\/|\s|$)/.test(u) || u.indexOf('CBGS') !== -1));
   const inPending = Boolean(u && (/(?:^|\/|\s)PENDING(?:\/|\s|$)/.test(u) || u.indexOf('PENDING') !== -1));
-  const inReguler = Boolean(!inPending && u && (/(?:^|\/|\s)REGULER(?:\/|\s|$)/.test(u) || u.indexOf('REGULER') !== -1));
+  const inSusulan = Boolean(!inPending && u && (/(?:^|\/|\s)SUSULAN(?:\/|\s|$)/.test(u) || u.indexOf('SUSULAN') !== -1));
+  const inReguler = Boolean(!inPending && !inSusulan && u && (/(?:^|\/|\s)REGULER(?:\/|\s|$)/.test(u) || u.indexOf('REGULER') !== -1));
   const stage = inPending
     ? (/(?:TAHAP[\s_-]*2|KE[\s_-]*2)/.test(u) ? 'Tahap_2' : (/(?:TAHAP[\s_-]*1|KE[\s_-]*1)/.test(u) ? 'Tahap_1' : ''))
     : '';
   return {
+    inKronis: inKronis,
+    inCbgs: inCbgs,
     inPending: inPending,
+    inSusulan: inSusulan,
     inReguler: inReguler,
     stage: stage,
     trailUpper: u
@@ -8755,7 +8862,10 @@ function classifyDriveTrailCategory_(trailUpper) {
 function inspectDriveFileLocationByUrlOrId_(fileOrIdOrUrl) {
   const res = {
     fileId: '',
+    inKronis: false,
+    inCbgs: false,
     inPending: false,
+    inSusulan: false,
     inReguler: false,
     stage: '',
     trailUpper: ''
@@ -8776,7 +8886,7 @@ function inspectDriveFileLocationByUrlOrId_(fileOrIdOrUrl) {
     const segments = [];
     let parents = file.getParents();
     let depth = 0;
-    while (parents && parents.hasNext() && depth < 7) {
+    while (parents && parents.hasNext() && depth < 8) {
       const p = parents.next();
       const pName = String(p.getName() || '').trim();
       if (pName) segments.unshift(pName.toUpperCase());
@@ -8785,7 +8895,10 @@ function inspectDriveFileLocationByUrlOrId_(fileOrIdOrUrl) {
     }
     const trailUpper = segments.join('/');
     const cls = classifyDriveTrailCategory_(trailUpper);
+    res.inKronis = cls.inKronis;
+    res.inCbgs = cls.inCbgs;
     res.inPending = cls.inPending;
+    res.inSusulan = cls.inSusulan;
     res.inReguler = cls.inReguler;
     res.stage = cls.stage;
     res.trailUpper = trailUpper;
@@ -8802,13 +8915,15 @@ function moveDriveFileToTargetFolder_(fileIdOrUrl, routingInfo, rootFolder, fold
       return { moved: false, url: String(fileIdOrUrl || '') };
     }
 
-    // Proteksi keras: JANGAN PERNAH memindahkan file Reguler ke Pending atau sebaliknya
+    // Proteksi keras pada CBGS: JANGAN PERNAH memindahkan file Reguler/Susulan ke Pending atau sebaliknya
     const curLoc = inspectDriveFileLocationByUrlOrId_(file);
-    if (curLoc.inReguler && routingInfo.isPendingFolder) {
-      return { moved: false, protectedCrossCategory: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
-    }
-    if (curLoc.inPending && !routingInfo.isPendingFolder) {
-      return { moved: false, protectedCrossCategory: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+    if (!routingInfo.isKronisDomain) {
+      if ((curLoc.inReguler || curLoc.inSusulan) && routingInfo.isPendingFolder) {
+        return { moved: false, protectedCrossCategory: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+      }
+      if (curLoc.inPending && !routingInfo.isPendingFolder) {
+        return { moved: false, protectedCrossCategory: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+      }
     }
 
     const targetFolder = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, folderCache);
@@ -8846,17 +8961,18 @@ function uploadFileToHierarchicalFolder(base64Data, routingInfo, mimeType, exist
     const rootFolder = getOrCreateRootClaimDriveFolder_();
     const oldLoc = existingLinkToReplace ? inspectDriveFileLocationByUrlOrId_(existingLinkToReplace) : null;
 
-    // Jika mengupload ke folder Pending sementara tautan lama berada di folder Reguler,
-    // biarkan berkas Reguler asli tetap aman (jangan dianggap tahap Pending atau dihapus).
-    const isCrossRegulerToPending = Boolean(routingInfo && routingInfo.isPendingFolder && oldLoc && oldLoc.inReguler);
+    // Jika mengupload ke folder Pending sementara tautan lama berada di folder Reguler/Susulan,
+    // biarkan berkas Reguler/Susulan asli tetap aman (jangan dianggap tahap Pending atau dihapus).
+    const isCrossRegulerToPending = Boolean(routingInfo && routingInfo.isPendingFolder && oldLoc && (oldLoc.inReguler || oldLoc.inSusulan));
     const isCrossPendingToReguler = Boolean(routingInfo && !routingInfo.isPendingFolder && oldLoc && oldLoc.inPending);
     const safeLinkToReplace = (isCrossRegulerToPending || isCrossPendingToReguler) ? '' : (existingLinkToReplace || '');
 
-    if (routingInfo && routingInfo.isPendingFolder && routingInfo.isAutoTahap && safeLinkToReplace && oldLoc && oldLoc.inPending) {
+    if (routingInfo && !routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.isAutoTahap && safeLinkToReplace && oldLoc && oldLoc.inPending) {
       if (oldLoc.stage === 'Tahap_1' || oldLoc.stage === 'Tahap_2') {
         routingInfo.folderTahapPending = 'Tahap_2';
+        const domPrefix = (routingInfo.folderDomain || 'CBGS') + ' / ';
         routingInfo.folderPathPreview =
-          routingInfo.folderKategori + ' / ' + routingInfo.tahun + ' / ' + routingInfo.folderBulan +
+          domPrefix + routingInfo.folderKategori + ' / ' + routingInfo.tahun + ' / ' + routingInfo.folderBulan +
           ' / Tahap_2 / ' + routingInfo.folderLayananName + ' / ' + routingInfo.subFolderDetail + ' / ' + routingInfo.finalFileName;
       }
     }
@@ -10257,17 +10373,22 @@ function setRowKonsulStatus(rowNumber, sheetTarget, makeKonsul, actorRole) {
 
 function getExpectedTrailSuffix_(routingInfo) {
   if (!routingInfo) return '';
-  const segs = [
-    routingInfo.folderKategori,
-    routingInfo.tahun,
-    routingInfo.folderBulan
-  ];
-  if (routingInfo.isPendingFolder && routingInfo.folderTahapPending) {
+  const domain = String(routingInfo.folderDomain || (routingInfo.isKronisDomain ? 'Obat_Kronis' : 'CBGS')).trim();
+  const segs = [];
+  if (domain) segs.push(domain);
+  segs.push(routingInfo.folderKategori);
+  segs.push(routingInfo.tahun);
+  segs.push(routingInfo.folderBulan);
+  if (!routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.folderTahapPending) {
     segs.push(routingInfo.folderTahapPending);
   }
-  segs.push(routingInfo.folderLayananName);
-  segs.push(routingInfo.subFolderDetail);
-  return segs.join('/').toUpperCase();
+  if (routingInfo.folderLayananName) {
+    segs.push(routingInfo.folderLayananName);
+  }
+  if (routingInfo.subFolderDetail) {
+    segs.push(routingInfo.subFolderDetail);
+  }
+  return segs.filter(Boolean).join('/').toUpperCase();
 }
 
 function isFileMetaTrailExact_(meta, routingInfo) {
@@ -10278,17 +10399,33 @@ function isFileMetaTrailExact_(meta, routingInfo) {
   if (trailUpper === expectedTrailSuffix || trailUpper.endsWith('/' + expectedTrailSuffix)) {
     return true;
   }
-  if (routingInfo.isPendingFolder && routingInfo.isAutoTahap) {
+  const domain = String(routingInfo.folderDomain || (routingInfo.isKronisDomain ? 'Obat_Kronis' : 'CBGS')).trim();
+  if (!routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.isAutoTahap) {
     const altStage = routingInfo.folderTahapPending === 'Tahap_2' ? 'TAHAP_1' : 'TAHAP_2';
     const altSuffix = [
+      domain,
       routingInfo.folderKategori,
       routingInfo.tahun,
       routingInfo.folderBulan,
       altStage,
       routingInfo.folderLayananName,
       routingInfo.subFolderDetail
-    ].join('/').toUpperCase();
+    ].filter(Boolean).join('/').toUpperCase();
     if (trailUpper === altSuffix || trailUpper.endsWith('/' + altSuffix)) {
+      return true;
+    }
+  }
+  // Jika berkas sudah sengaja ditempatkan manual di dalam subfolder Susulan pada struktur baru (CBGS/SUSULAN/... atau OBAT_KRONIS/SUSULAN/...), pertahankan
+  if (!routingInfo.isPendingFolder && routingInfo.folderKategori === 'Reguler') {
+    const susulanSuffix = [
+      domain,
+      'SUSULAN',
+      routingInfo.tahun,
+      routingInfo.folderBulan,
+      routingInfo.folderLayananName,
+      routingInfo.subFolderDetail
+    ].filter(Boolean).join('/').toUpperCase();
+    if (trailUpper === susulanSuffix || trailUpper.endsWith('/' + susulanSuffix)) {
       return true;
     }
   }
@@ -10612,14 +10749,17 @@ function buildFastDriveClaimIndex_(rootFolders, options) {
 function ensureTargetHierarchicalFolderIdFast_(rootFolder, routingInfo, fastFolderIdCache, fastIndex, driveFolderCache) {
   if (!routingInfo) return '';
   const rootId = rootFolder ? rootFolder.getId() : '';
-  const stageSegment = (routingInfo.isPendingFolder && routingInfo.folderTahapPending) ? routingInfo.folderTahapPending : '';
+  const domainSegment = String(routingInfo.folderDomain || (routingInfo.isKronisDomain ? 'Obat_Kronis' : 'CBGS')).trim();
+  const stageSegment = (!routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.folderTahapPending) ? routingInfo.folderTahapPending : '';
+  const layananSegment = String(routingInfo.folderLayananName || '').trim();
   const cacheKey = [
     rootId,
+    domainSegment,
     routingInfo.folderKategori,
     routingInfo.tahun,
     routingInfo.folderBulan,
     stageSegment,
-    routingInfo.folderLayananName,
+    layananSegment,
     routingInfo.subFolderDetail
   ].join('|');
 
@@ -10634,23 +10774,25 @@ function ensureTargetHierarchicalFolderIdFast_(rootFolder, routingInfo, fastFold
     return fId;
   }
 
-  const rootObj = fastIndex.foldersById[rootId];
-  const rootNameUpper = String((rootObj && rootObj.name) || (rootFolder && rootFolder.getName()) || '').trim().toUpperCase();
   let effectiveRootId = rootId;
-  let segments = [];
+  let rootObj = fastIndex.foldersById[effectiveRootId];
+  let rootNameUpper = String((rootObj && rootObj.name) || (rootFolder && rootFolder.getName()) || '').trim().toUpperCase();
 
-  if (rootNameUpper === String(routingInfo.folderKategori || '').toUpperCase()) {
-    segments = stageSegment
-      ? [routingInfo.tahun, routingInfo.folderBulan, stageSegment, routingInfo.folderLayananName, routingInfo.subFolderDetail]
-      : [routingInfo.tahun, routingInfo.folderBulan, routingInfo.folderLayananName, routingInfo.subFolderDetail];
-  } else {
-    if ((rootNameUpper === 'REGULER' || rootNameUpper === 'PENDING') && rootObj && rootObj.parents && rootObj.parents.length > 0) {
-      effectiveRootId = rootObj.parents[0];
-    }
-    segments = stageSegment
-      ? [routingInfo.folderKategori, routingInfo.tahun, routingInfo.folderBulan, stageSegment, routingInfo.folderLayananName, routingInfo.subFolderDetail]
-      : [routingInfo.folderKategori, routingInfo.tahun, routingInfo.folderBulan, routingInfo.folderLayananName, routingInfo.subFolderDetail];
+  if ((rootNameUpper === 'REGULER' || rootNameUpper === 'PENDING' || rootNameUpper === 'SUSULAN') && rootObj && rootObj.parents && rootObj.parents.length > 0) {
+    effectiveRootId = rootObj.parents[0];
+    rootObj = fastIndex.foldersById[effectiveRootId];
+    rootNameUpper = String((rootObj && rootObj.name) || '').trim().toUpperCase();
   }
+  if ((rootNameUpper === 'CBGS' || rootNameUpper === 'OBAT_KRONIS' || rootNameUpper === 'OBAT KRONIS') && rootObj && rootObj.parents && rootObj.parents.length > 0) {
+    effectiveRootId = rootObj.parents[0];
+    rootObj = fastIndex.foldersById[effectiveRootId];
+    rootNameUpper = String((rootObj && rootObj.name) || '').trim().toUpperCase();
+  }
+
+  const rawSegments = (rootNameUpper === domainSegment.toUpperCase())
+    ? [routingInfo.folderKategori, routingInfo.tahun, routingInfo.folderBulan, stageSegment, layananSegment, routingInfo.subFolderDetail]
+    : [domainSegment, routingInfo.folderKategori, routingInfo.tahun, routingInfo.folderBulan, stageSegment, layananSegment, routingInfo.subFolderDetail];
+  const segments = rawSegments.filter(function(s) { return Boolean(String(s || '').trim()); });
 
   let currId = effectiveRootId;
   for (let i = 0; i < segments.length; i++) {
@@ -10725,9 +10867,9 @@ function fastMoveDriveFilesBatch_(moveItems, primaryRootFolder, fastIndex, fastF
       const item = moveItems[idx++];
       const fileId = item.fileId;
       const meta = (fastIndex && fastIndex.fileMetaByIdMap) ? fastIndex.fileMetaByIdMap[fileId] : null;
-      if (meta && meta.trailUpper) {
+      if (meta && meta.trailUpper && !item.routingInfo.isKronisDomain) {
         const trailCls = classifyDriveTrailCategory_(meta.trailUpper);
-        if ((trailCls.inReguler && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder)) {
+        if (((trailCls.inReguler || trailCls.inSusulan) && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder)) {
           alreadyValidCount++;
           results.push({ item: item, moved: false, alreadyValid: true, protectedCrossCategory: true, error: false });
           continue;
@@ -11168,7 +11310,7 @@ function syncDriveFilesToSheet(actorRole) {
       tglAcuanStr,
       isPendingFlag,
       ".pdf",
-      isPendingFlag ? "PENDING" : "REGULER",
+      isPendingFlag ? "PENDING" : "AUTO",
       "",
       ""
     );
@@ -11176,8 +11318,8 @@ function syncDriveFilesToSheet(actorRole) {
     const meta = fileMetaByIdMap[fileId];
     if (meta && meta.trailUpper) {
       const metaCat = classifyDriveTrailCategory_(meta.trailUpper);
-      // Proteksi anti cross-move: jangan memindahkan file Reguler ke Pending atau Pending ke Reguler
-      if ((metaCat.inReguler && routingInfo.isPendingFolder) || (metaCat.inPending && !routingInfo.isPendingFolder)) {
+      // Proteksi anti cross-move: jangan memindahkan file Reguler/Susulan ke Pending atau Pending ke Reguler/Susulan
+      if (((metaCat.inReguler || metaCat.inSusulan) && routingInfo.isPendingFolder) || (metaCat.inPending && !routingInfo.isPendingFolder)) {
         return fileUrl;
       }
     }
@@ -11847,8 +11989,10 @@ function syncPatientIcdDescriptionsInSheets(actorRole) {
 }
 
 // =========================================================================================
-// FUNGSI MANDIRI PENATAAN & PEMINDAHAN FILE GOOGLE DRIVE MASSAL (TANPA DUPLIKAT)
-// Struktur Baku: [Reguler|Pending] / YYYY / YYYY-MM / [Rawat_Inap|Rawat_Jalan] / YYYY-MM-DD
+// FUNGSI MANDIRI PENATAAN & MIGRASI FILE GOOGLE DRIVE MASSAL (CBGS & OBAT_KRONIS)
+// Struktur Baku:
+// 1. CBGS / [Reguler | Susulan | Pending] / YYYY / YYYY-MM / ...
+// 2. Obat_Kronis / [Reguler | Susulan | Pending] / YYYY / YYYY-MM / YYYY-MM-DD
 // =========================================================================================
 function inspectFileCurrentTrailFromTarget_(file, routingInfo) {
   const result = {
@@ -11869,7 +12013,7 @@ function inspectFileCurrentTrailFromTarget_(file, routingInfo) {
     const segments = [];
     let cursor = firstParentList[0];
     let depth = 0;
-    while (cursor && depth < 7) {
+    while (cursor && depth < 8) {
       const name = String(cursor.getName() || '').trim();
       if (name) segments.unshift(name);
       try {
@@ -11882,29 +12026,95 @@ function inspectFileCurrentTrailFromTarget_(file, routingInfo) {
     }
     result.currentPathDisplay = segments.length > 0 ? segments.join(' / ') : '(Root Drive)';
 
-    const expected = [
-      String(routingInfo.folderKategori || '').toUpperCase(),
-      String(routingInfo.tahun || '').toUpperCase(),
-      String(routingInfo.folderBulan || '').toUpperCase(),
-      String(routingInfo.folderLayananName || '').toUpperCase(),
-      String(routingInfo.subFolderDetail || '').toUpperCase()
-    ];
-
+    const expected = getExpectedTrailSuffix_(routingInfo).split('/').filter(Boolean);
     if (segments.length >= expected.length && result.parentCount === 1) {
       const tail = segments.slice(segments.length - expected.length).map(function(s) {
         return s.toUpperCase();
       });
-      // Wajib cocok persis 5 tingkat termasuk garis bawah Rawat_Inap / Rawat_Jalan & format bulan YYYY-MM
-      const matchesAll =
-        tail[0] === expected[0] &&
-        tail[1] === expected[1] &&
-        tail[2] === expected[2] &&
-        tail[3] === expected[3] &&
-        tail[4] === expected[4];
+      let matchesAll = true;
+      for (let m = 0; m < expected.length; m++) {
+        if (tail[m] !== expected[m]) {
+          matchesAll = false;
+          break;
+        }
+      }
       result.isAlreadyExact = matchesAll;
     }
   } catch (eInspect) {}
   return result;
+}
+
+// Migrasi instan level-folder induk: memindahkan folder Reguler, Susulan, Pending lama di Root Drive
+// ke dalam folder induk CBGS, serta memindahkan folder Tahun (YYYY) lama di dalam Obat_Kronis ke Obat_Kronis / Reguler
+function migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFilter) {
+  const movedFolders = [];
+  if (!primaryRootFolder) return movedFolders;
+  try {
+    const filterUpper = String(categoryFilter || 'ALL').trim().toUpperCase();
+    const allowCbgs = (filterUpper === 'ALL' || filterUpper === 'CBGS' || filterUpper === 'REGULER' || filterUpper === 'SUSULAN' || filterUpper === 'PENDING');
+    const allowKronis = (filterUpper === 'ALL' || filterUpper === 'OBAT_KRONIS' || filterUpper === 'KRONIS');
+
+    if (allowCbgs) {
+      const cbgsFolder = getOrCreateSubfolderWithAliases_(primaryRootFolder, 'CBGS', ['CBGS', 'INA-CBGS', 'INACBGS']);
+      if (cbgsFolder && cbgsFolder.getId() !== primaryRootFolder.getId()) {
+        const existingInCbgs = {};
+        const cbgsSubs = cbgsFolder.getFolders();
+        while (cbgsSubs.hasNext()) {
+          const sf = cbgsSubs.next();
+          existingInCbgs[String(sf.getName() || '').trim().toUpperCase()] = sf.getId();
+        }
+
+        const rootSubs = primaryRootFolder.getFolders();
+        const legacyFoldersToMove = [];
+        while (rootSubs.hasNext()) {
+          const rf = rootSubs.next();
+          const rfName = String(rf.getName() || '').trim();
+          const rfUpper = rfName.toUpperCase();
+          if (rfUpper === 'REGULER' || rfUpper === 'SUSULAN' || rfUpper === 'PENDING') {
+            if (!existingInCbgs[rfUpper]) {
+              legacyFoldersToMove.push(rf);
+            }
+          }
+        }
+        for (let i = 0; i < legacyFoldersToMove.length; i++) {
+          const lf = legacyFoldersToMove[i];
+          const lfName = String(lf.getName() || '').trim();
+          lf.moveTo(cbgsFolder);
+          movedFolders.push('Root / ' + lfName + ' -> CBGS / ' + lfName);
+        }
+      }
+    }
+
+    if (allowKronis) {
+      const kronisFolder = getOrCreateSubfolderWithAliases_(primaryRootFolder, 'Obat_Kronis', ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']);
+      if (kronisFolder) {
+        const kronisRegulerFolder = getOrCreateSubfolderWithAliases_(kronisFolder, 'Reguler', ['Reguler', 'REGULER']);
+        const existingYearsInReguler = {};
+        const regSubs = kronisRegulerFolder.getFolders();
+        while (regSubs.hasNext()) {
+          const rsf = regSubs.next();
+          existingYearsInReguler[String(rsf.getName() || '').trim().toUpperCase()] = rsf.getId();
+        }
+
+        const kSubs = kronisFolder.getFolders();
+        const legacyYearFolders = [];
+        while (kSubs.hasNext()) {
+          const kf = kSubs.next();
+          const kfName = String(kf.getName() || '').trim();
+          if (/^20\d{2}$/.test(kfName) && !existingYearsInReguler[kfName.toUpperCase()]) {
+            legacyYearFolders.push(kf);
+          }
+        }
+        for (let j = 0; j < legacyYearFolders.length; j++) {
+          const yf = legacyYearFolders[j];
+          const yfName = String(yf.getName() || '').trim();
+          yf.moveTo(kronisRegulerFolder);
+          movedFolders.push('Obat_Kronis / ' + yfName + ' -> Obat_Kronis / Reguler / ' + yfName);
+        }
+      }
+    }
+  } catch (eMigTop) {}
+  return movedFolders;
 }
 
 function batchRelocateDriveFiles(options) {
@@ -11927,25 +12137,30 @@ function batchRelocateDriveFiles(options) {
   const dryRun = Boolean(opts.dryRun);
   const startOffset = Math.max(0, Number(opts.startOffset || 0) || 0);
   const limitPerBatch = Math.max(10, Math.min(400, Number(opts.limitPerBatch || 200) || 200));
-  const skipValidSheetLinks = Boolean(opts.skipValidSheetLinks);
+  const forceMigrateLegacyStructure = opts.forceMigrateLegacyStructure !== false;
+  const skipValidSheetLinks = Boolean(opts.skipValidSheetLinks) && !forceMigrateLegacyStructure;
   const hasExplicitOnlyFileIds = Array.isArray(opts.onlyFileIds);
   const onlyFileIdSet = {};
-  let onlyFileIdCount = 0;
   if (hasExplicitOnlyFileIds) {
     for (let k = 0; k < opts.onlyFileIds.length; k++) {
       const fid = String(opts.onlyFileIds[k] || '').trim();
       if (fid && !onlyFileIdSet[fid]) {
         onlyFileIdSet[fid] = true;
-        onlyFileIdCount++;
       }
     }
   }
   const startMs = Date.now();
   const MAX_EXEC_MS = 230000;
 
+  let instantMigratedFolders = [];
+  if (!dryRun && startOffset === 0) {
+    instantMigratedFolders = migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFilter);
+  }
+
   const sheetPending = ss.getSheetByName(SHEET_PENDING);
   const sheetInap = getSheetFlexible_(ss, SHEET_INAP, ['Rawat Inap', 'RAWAT INAP', 'RANAP', 'RITL']);
   const sheetJalan = getSheetFlexible_(ss, SHEET_JALAN, ['Rawat Jalan', 'RAWAT JALAN', 'RAJAL', 'RJTL']);
+  const sheetKronis = ss.getSheetByName(SHEET_OBAT_KRONIS);
 
   const candidates = [];
   const seenFileIds = {};
@@ -11953,6 +12168,10 @@ function batchRelocateDriveFiles(options) {
   const regularSheetFileIds = {};
   let skippedKonsulBayi = 0;
   let skippedValidSheetLinkCount = 0;
+
+  const includeCbgsPending = (categoryFilter === 'ALL' || categoryFilter === 'CBGS' || categoryFilter === 'PENDING');
+  const includeCbgsNonPending = (categoryFilter === 'ALL' || categoryFilter === 'CBGS' || categoryFilter === 'REGULER' || categoryFilter === 'SUSULAN');
+  const includeKronis = (categoryFilter === 'ALL' || categoryFilter === 'OBAT_KRONIS' || categoryFilter === 'KRONIS');
 
   // Catat semua File ID milik sheet Reguler lebih dahulu agar file Reguler tidak pernah tersentuh oleh kandidat Pending
   [
@@ -11971,8 +12190,8 @@ function batchRelocateDriveFiles(options) {
     }
   });
 
-  // 1. Kumpulkan kandidat dari Klaim_Pending terlebih dahulu (Prioritas: tetap di folder Pending!)
-  if (sheetPending && sheetPending.getLastRow() > 1) {
+  // 1. Kumpulkan kandidat dari Klaim_Pending (CBGS / Pending)
+  if (includeCbgsPending && sheetPending && sheetPending.getLastRow() > 1) {
     const lastRowP = sheetPending.getLastRow();
     const lastColP = Math.max(sheetPending.getLastColumn(), 23);
     const pVals = sheetPending.getRange(2, 1, lastRowP - 1, lastColP).getDisplayValues();
@@ -11997,7 +12216,6 @@ function batchRelocateDriveFiles(options) {
         continue;
       }
       if (skipValidSheetLinks && !hasExplicitOnlyFileIds) {
-        // Link PDF pada Klaim_Pending sudah valid & bukan link warisan Reguler -> lewati
         skippedValidSheetLinkCount++;
         continue;
       }
@@ -12012,8 +12230,6 @@ function batchRelocateDriveFiles(options) {
       const routingInfo = resolveDriveRouting(
         noSep, jenisLayanan, tglReg, tglPlg, tglAcuan, true, '.pdf', 'PENDING', detectedStageP, ''
       );
-      if (categoryFilter === 'REGULER' && routingInfo.isPendingFolder) continue;
-      if (categoryFilter === 'PENDING' && !routingInfo.isPendingFolder) continue;
 
       seenFileIds[fileId] = true;
       candidates.push({
@@ -12027,35 +12243,87 @@ function batchRelocateDriveFiles(options) {
     }
   }
 
-  // 2. Kumpulkan kandidat dari Rawat_Inap dan Rawat_Jalan (selalu dirutekan ke folder Reguler)
+  // 2. Kumpulkan kandidat dari Rawat_Inap dan Rawat_Jalan (CBGS / Reguler atau CBGS / Susulan)
   const regularSources = [
     { sheet: sheetInap, isRanap: true, sheetName: SHEET_INAP },
     { sheet: sheetJalan, isRanap: false, sheetName: SHEET_JALAN }
   ];
 
-  regularSources.forEach(function(src) {
-    if (!src.sheet || src.sheet.getLastRow() <= 1) return;
-    const isRanap = src.isRanap;
-    const lastRow = src.sheet.getLastRow();
-    const lastCol = src.sheet.getLastColumn();
-    const disp = src.sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
-    const idxSep = 0;
-    const idxNama = 1;
-    const idxTglReg = isRanap ? 7 : 4;
-    const idxTglPlg = isRanap ? 8 : -1;
-    const idxTglAcuan = isRanap ? 9 : 5;
-    const idxLink = isRanap ? 18 : 15;
+  if (includeCbgsNonPending) {
+    regularSources.forEach(function(src) {
+      if (!src.sheet || src.sheet.getLastRow() <= 1) return;
+      const isRanap = src.isRanap;
+      const lastRow = src.sheet.getLastRow();
+      const lastCol = src.sheet.getLastColumn();
+      const disp = src.sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
+      const idxSep = 0;
+      const idxNama = 1;
+      const idxTglReg = isRanap ? 7 : 4;
+      const idxTglPlg = isRanap ? 8 : -1;
+      const idxTglAcuan = isRanap ? 9 : 5;
+      const idxLink = isRanap ? 18 : 15;
 
-    for (let i = 0; i < disp.length; i++) {
-      const r = disp[i];
-      const noSep = String(r[idxSep] || '').trim();
-      const nama = String(r[idxNama] || '').trim();
-      if (isKonsulInternalRow(noSep, nama) || isBayiSehatRow_(noSep, nama)) {
-        skippedKonsulBayi++;
-        continue;
+      for (let i = 0; i < disp.length; i++) {
+        const r = disp[i];
+        const noSep = String(r[idxSep] || '').trim();
+        const nama = String(r[idxNama] || '').trim();
+        if (isKonsulInternalRow(noSep, nama) || isBayiSehatRow_(noSep, nama)) {
+          skippedKonsulBayi++;
+          continue;
+        }
+
+        const linkUrl = findDriveLinkInRow_(r, idxLink);
+        const fileId = extractDriveFileIdFromUrl_(linkUrl);
+        if (!fileId || seenFileIds[fileId]) continue;
+        if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
+          skippedValidSheetLinkCount++;
+          continue;
+        }
+        if (skipValidSheetLinks && !hasExplicitOnlyFileIds) {
+          skippedValidSheetLinkCount++;
+          continue;
+        }
+
+        const tglReg = formatDateStr(r[idxTglReg], noSep);
+        const tglPlg = isRanap && idxTglPlg !== -1 ? formatDateStr(r[idxTglPlg], noSep) : '';
+        const tglAcuan = formatDateStr(r[idxTglAcuan], noSep) || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSep);
+        if (!tglAcuan) continue;
+
+        const routingInfo = resolveDriveRouting(
+          noSep,
+          isRanap ? 'Rawat Inap' : 'Rawat Jalan',
+          tglReg,
+          tglPlg,
+          tglAcuan,
+          false,
+          '.pdf',
+          'AUTO',
+          '',
+          ''
+        );
+        if (categoryFilter === 'REGULER' && routingInfo.folderKategori !== 'Reguler') continue;
+        if (categoryFilter === 'SUSULAN' && routingInfo.folderKategori !== 'Susulan') continue;
+
+        seenFileIds[fileId] = true;
+        candidates.push({
+          sheetSource: src.sheetName,
+          noSep: noSep,
+          namaPasien: nama,
+          fileId: fileId,
+          linkUrl: linkUrl,
+          routingInfo: routingInfo
+        });
       }
+    });
+  }
 
-      const linkUrl = findDriveLinkInRow_(r, idxLink);
+  // 3. Kumpulkan kandidat dari Obat_Kronis (Obat_Kronis / [Reguler | Susulan | Pending] / YYYY / YYYY-MM / YYYY-MM-DD)
+  if (includeKronis && sheetKronis && sheetKronis.getLastRow() > 1) {
+    const kronisRes = getObatKronisData();
+    const kItems = (kronisRes && Array.isArray(kronisRes.items)) ? kronisRes.items : [];
+    for (let k = 0; k < kItems.length; k++) {
+      const kRow = kItems[k];
+      const linkUrl = String(kRow.link_gdrive || '').trim();
       const fileId = extractDriveFileIdFromUrl_(linkUrl);
       if (!fileId || seenFileIds[fileId]) continue;
       if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
@@ -12063,42 +12331,34 @@ function batchRelocateDriveFiles(options) {
         continue;
       }
       if (skipValidSheetLinks && !hasExplicitOnlyFileIds) {
-        // Link PDF pada sheet Reguler sudah memiliki File ID Drive yang valid -> lewati
         skippedValidSheetLinkCount++;
         continue;
       }
 
-      const tglReg = formatDateStr(r[idxTglReg], noSep);
-      const tglPlg = isRanap && idxTglPlg !== -1 ? formatDateStr(r[idxTglPlg], noSep) : '';
-      const tglAcuan = formatDateStr(r[idxTglAcuan], noSep) || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSep);
-      if (!tglAcuan) continue;
-
-      const routingInfo = resolveDriveRouting(
-        noSep,
-        isRanap ? 'Rawat Inap' : 'Rawat Jalan',
-        tglReg,
-        tglPlg,
-        tglAcuan,
-        false,
-        '.pdf',
-        'REGULER',
-        '',
-        ''
+      const idForKronis = (kRow.no_sep && kRow.no_sep !== '-') ? kRow.no_sep : ((kRow.no_apotik && kRow.no_apotik !== '-') ? kRow.no_apotik : 'BERKAS_KRONIS');
+      const isPendingKronis = Boolean(
+        String(kRow.status_kelengkapan || '').toUpperCase() === 'BELUM LENGKAP' &&
+        /PENDING|REVISI|KURANG|KENDALA/i.test(String(kRow.note_kendala || ''))
       );
-      if (categoryFilter === 'REGULER' && routingInfo.isPendingFolder) continue;
-      if (categoryFilter === 'PENDING' && !routingInfo.isPendingFolder) continue;
+      const routingInfoK = resolveKronisDriveRouting_(
+        idForKronis,
+        kRow.tgl_entry || kRow.tgl_pelayanan || '',
+        'AUTO',
+        isPendingKronis,
+        '.pdf'
+      );
 
       seenFileIds[fileId] = true;
       candidates.push({
-        sheetSource: src.sheetName,
-        noSep: noSep,
-        namaPasien: nama,
+        sheetSource: SHEET_OBAT_KRONIS,
+        noSep: idForKronis,
+        namaPasien: kRow.nama_pasien || '-',
         fileId: fileId,
         linkUrl: linkUrl,
-        routingInfo: routingInfo
+        routingInfo: routingInfoK
       });
     }
-  });
+  }
 
   const totalCandidates = candidates.length;
   const driveFolderCache = {};
@@ -12112,8 +12372,23 @@ function batchRelocateDriveFiles(options) {
   let cursorIdx = startOffset;
   const samples = [];
 
+  for (let mf = 0; mf < instantMigratedFolders.length && samples.length < 60; mf++) {
+    const parts = instantMigratedFolders[mf].split(' -> ');
+    samples.push({
+      sheetSource: 'FOLDER_INDUK',
+      noSep: 'MIGRASI FOLDER',
+      namaPasien: 'Pemindahan Langsung Folder Lama',
+      fromPath: parts[0] || '',
+      toPath: parts[1] || '',
+      status: 'DIPINDAHKAN'
+    });
+  }
+
   if (totalCandidates === 0) {
-    const modeLabelEmpty = dryRun ? 'Simulasi (Dry-Run)' : 'Pemindahan Massal';
+    const modeLabelEmpty = dryRun ? 'Simulasi (Dry-Run)' : 'Pemindahan & Migrasi Massal';
+    const folderNote = instantMigratedFolders.length > 0
+      ? (' (' + instantMigratedFolders.length + ' folder induk berhasil dimigrasikan ke struktur baru: ' + instantMigratedFolders.join('; ') + ').')
+      : '.';
     return {
       success: true,
       usedFastApi: true,
@@ -12123,7 +12398,7 @@ function batchRelocateDriveFiles(options) {
       totalPendingRelocate: 0,
       remainingPending: 0,
       processedCount: skippedValidSheetLinkCount,
-      movedCount: 0,
+      movedCount: instantMigratedFolders.length,
       wouldMoveCount: 0,
       alreadyValidCount: skippedValidSheetLinkCount,
       skippedValidSheetLinkCount: skippedValidSheetLinkCount,
@@ -12136,8 +12411,8 @@ function batchRelocateDriveFiles(options) {
       stoppedByTimeGuard: false,
       samples: samples,
       message:
-        modeLabelEmpty + ' selesai: 0 berkas perlu dipindahkan, ' +
-        skippedValidSheetLinkCount + ' link PDF pada sheet sudah benar & sesuai (dilewati otomatis tanpa migrasi ulang).'
+        modeLabelEmpty + ' selesai: 0 berkas perlu dipindahkan ulang, ' +
+        skippedValidSheetLinkCount + ' link PDF sudah sesuai struktur CBGS / Obat_Kronis' + folderNote
     };
   }
 
@@ -12164,10 +12439,12 @@ function batchRelocateDriveFiles(options) {
         continue;
       }
       const trailCls = classifyDriveTrailCategory_(meta.trailUpper);
-      // Proteksi keras: file Reguler tidak pernah dipindahkan ke Pending (atau sebaliknya)
-      if ((trailCls.inReguler && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder)) {
-        alreadyValidCount++;
-        continue;
+      // Proteksi keras pada CBGS: file Reguler/Susulan tidak pernah dipindahkan ke Pending (atau sebaliknya)
+      if (!item.routingInfo.isKronisDomain) {
+        if (((trailCls.inReguler || trailCls.inSusulan) && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder)) {
+          alreadyValidCount++;
+          continue;
+        }
       }
       if (isFileMetaTrailExact_(meta, item.routingInfo)) {
         alreadyValidCount++;
@@ -12239,7 +12516,10 @@ function batchRelocateDriveFiles(options) {
       ? (hasMoreFast ? pendingCursor : totalPending)
       : (hasMoreFast ? (startOffset + sliceErrors) : 0);
     const remainingPendingFast = Math.max(0, totalPending - pendingCursor);
-    const modeLabelFast = dryRun ? 'Simulasi (Dry-Run)' : 'Pemindahan Massal';
+    const modeLabelFast = dryRun ? 'Simulasi (Dry-Run)' : 'Pemindahan & Migrasi Massal';
+    const topFolderMsg = instantMigratedFolders.length > 0
+      ? (' [' + instantMigratedFolders.length + ' folder induk langsung dimigrasikan ke CBGS/Obat_Kronis] ')
+      : ' ';
     return {
       success: true,
       usedFastApi: true,
@@ -12249,7 +12529,7 @@ function batchRelocateDriveFiles(options) {
       totalPendingRelocate: totalPending,
       remainingPending: remainingPendingFast,
       processedCount: processedCount + alreadyValidCount,
-      movedCount: movedCount,
+      movedCount: movedCount + instantMigratedFolders.length,
       wouldMoveCount: wouldMoveCount,
       alreadyValidCount: alreadyValidCount,
       skippedKonsulBayi: skippedKonsulBayi,
@@ -12261,9 +12541,9 @@ function batchRelocateDriveFiles(options) {
       stoppedByTimeGuard: stoppedByTimeGuard,
       samples: samples,
       message:
-        modeLabelFast + ' kilat selesai (' + totalCandidates + ' berkas diperiksa di memori): ' +
+        modeLabelFast + ' kilat selesai (' + totalCandidates + ' berkas diperiksa di memori):' + topFolderMsg +
         (dryRun ? (wouldMoveCount + ' siap dipindahkan') : (movedCount + ' berkas berhasil dipindahkan')) +
-        ', ' + alreadyValidCount + ' sudah sesuai struktur (dilewati otomatis)' +
+        ', ' + alreadyValidCount + ' sudah sesuai struktur CBGS/Obat_Kronis (dilewati otomatis)' +
         (errorCount > 0 ? ', ' + errorCount + ' gagal/tidak ditemukan' : '') +
         (hasMoreFast ? ' (Masih ada sisa batch berikutnya).' : '.')
     };
@@ -12288,18 +12568,15 @@ function batchRelocateDriveFiles(options) {
 
       const inspect = inspectFileCurrentTrailFromTarget_(file, item.routingInfo);
       const fallbackCat = classifyDriveTrailCategory_(inspect.currentPathDisplay);
-      if (inspect.isAlreadyExact || (fallbackCat.inReguler && item.routingInfo.isPendingFolder) || (fallbackCat.inPending && !item.routingInfo.isPendingFolder)) {
+      if (
+        inspect.isAlreadyExact ||
+        (!item.routingInfo.isKronisDomain && (((fallbackCat.inReguler || fallbackCat.inSusulan) && item.routingInfo.isPendingFolder) || (fallbackCat.inPending && !item.routingInfo.isPendingFolder)))
+      ) {
         alreadyValidCount++;
         continue;
       }
 
-      const targetFolderStr = [
-        item.routingInfo.folderKategori,
-        item.routingInfo.tahun,
-        item.routingInfo.folderBulan,
-        item.routingInfo.folderLayananName,
-        item.routingInfo.subFolderDetail
-      ].join(' / ');
+      const targetFolderStr = getExpectedTrailSuffix_(item.routingInfo).replace(/\//g, ' / ');
 
       if (dryRun) {
         wouldMoveCount++;
@@ -14279,27 +14556,17 @@ function canMutateObatKronisRole_(roleInput) {
   return false;
 }
 
-function uploadObatKronisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileNameHint, existingLinkToReplace) {
+function uploadObatKronisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileNameHint, existingLinkToReplace, kategoriOverride, isPendingHint) {
   try {
     const rootFolder = getOrCreateRootClaimDriveFolder_();
-    const normDate = normalizeKronisDateStr_(tglPelayanan, noSep, '') ||
-      new Date().toISOString().slice(0, 10);
-    const tahun = /^\d{4}/.test(normDate) ? normDate.slice(0, 4) : String(new Date().getFullYear());
-    const ym = /^\d{4}-\d{2}/.test(normDate) ? normDate.slice(0, 7) : (tahun + '-01');
-    const ymd = /^\d{4}-\d{2}-\d{2}$/.test(normDate) ? normDate : (ym + '-01');
-
-    const folderKronis = getOrCreateSubfolderCaseInsensitive(rootFolder, 'Obat_Kronis');
-    const folderTahun = getOrCreateSubfolderCaseInsensitive(folderKronis, tahun);
-    const folderBulan = getOrCreateSubfolderCaseInsensitive(folderTahun, ym);
-    const folderTanggal = getOrCreateSubfolderCaseInsensitive(folderBulan, ymd);
-
     let ext = '.pdf';
     const rawHint = String(fileNameHint || '').trim();
     const mExt = rawHint.match(/\.[a-zA-Z0-9]{2,5}$/);
     if (mExt) ext = mExt[0].toLowerCase();
 
-    const cleanSep = String(noSep || 'BERKAS_KRONIS').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
-    const finalFileName = cleanSep + ext;
+    const routingInfo = resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext);
+    const folderTanggal = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, null);
+    const finalFileName = routingInfo.finalFileName;
 
     const existingFiles = folderTanggal.getFilesByName(finalFileName);
     while (existingFiles.hasNext()) {
@@ -14325,7 +14592,7 @@ function uploadObatKronisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, 
 
     return {
       url: 'https://drive.google.com/file/d/' + newFileId + '/view',
-      folderPath: 'Obat_Kronis / ' + tahun + ' / ' + ym + ' / ' + ymd + ' / ' + finalFileName
+      folderPath: routingInfo.folderPathPreview
     };
   } catch (eUpK) {
     throw new Error('Gagal mengunggah berkas PDF Obat Kronis ke Google Drive: ' + eUpK.message);
@@ -14601,20 +14868,6 @@ function saveObatKronisRecord(payload) {
     let finalLinkGdrive = String(payload.link_gdrive || (existingRowVals ? existingRowVals[8] : '') || '').trim();
     let uploadedFolderPath = '';
     const fileIdentifier = (noSep && noSep !== '-') ? noSep : ((noApotik && noApotik !== '-') ? noApotik : (namaPasien || 'KRONIS'));
-
-    if (payload.fileData) {
-      const upRes = uploadObatKronisPdfToDrive_(
-        payload.fileData,
-        payload.mimeType || 'application/pdf',
-        fileIdentifier,
-        tglEntry,
-        payload.fileName || (fileIdentifier + '.pdf'),
-        finalLinkGdrive
-      );
-      finalLinkGdrive = upRes.url;
-      uploadedFolderPath = upRes.folderPath;
-    }
-
     const rawStatus = String(payload.status_kelengkapan || '').trim().toUpperCase();
     let statusKelengkapan = 'LENGKAP';
     if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
@@ -14623,6 +14876,35 @@ function saveObatKronisRecord(payload) {
       statusKelengkapan = 'BELUM LENGKAP';
     } else {
       statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
+    }
+
+    const driveKategoriReq = String(payload.drive_kategori || 'AUTO').trim().toUpperCase();
+    const isPendingKronisHint = Boolean(
+      statusKelengkapan === 'BELUM LENGKAP' &&
+      /PENDING|REVISI|KURANG|KENDALA/i.test(noteKendala)
+    );
+
+    if (payload.fileData) {
+      const upRes = uploadObatKronisPdfToDrive_(
+        payload.fileData,
+        payload.mimeType || 'application/pdf',
+        fileIdentifier,
+        tglEntry,
+        payload.fileName || (fileIdentifier + '.pdf'),
+        finalLinkGdrive,
+        driveKategoriReq,
+        isPendingKronisHint
+      );
+      finalLinkGdrive = upRes.url;
+      uploadedFolderPath = upRes.folderPath;
+    } else if (finalLinkGdrive) {
+      try {
+        const routingInfoK = resolveKronisDriveRouting_(fileIdentifier, tglEntry, driveKategoriReq, isPendingKronisHint, '.pdf');
+        const moveResK = moveDriveFileToTargetFolder_(finalLinkGdrive, routingInfoK, null, null);
+        if (moveResK && moveResK.moved) {
+          uploadedFolderPath = routingInfoK.folderPathPreview;
+        }
+      } catch (eRelocK) {}
     }
 
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);

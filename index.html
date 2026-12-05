@@ -5607,6 +5607,9 @@
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasKronis()" title="Export Rekap Kelengkapan Berkas Obat Kronis beserta Tabel Jumlah Berkas per Tanggal ke Excel (.xlsx)">
                   <i class="fa-solid fa-file-excel text-success"></i> Export Rekap Excel
                 </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 kronis-mutasi-control" style="font-size:0.75rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="bukaModalRapikanDriveMassal('OBAT_KRONIS')" title="Migrasi & Rapikan file PDF Obat Kronis yang sudah diupload ke struktur Obat_Kronis / [Reguler|Susulan|Pending] / Tahun / Bulan / Tanggal">
+                  <i class="fa-solid fa-folder-tree text-primary"></i> Migrasi Drive Kronis
+                </button>
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 kronis-mutasi-control" style="font-size:0.75rem; background:#fff1f2; border-color:#fecdd3; color:#be123c;" id="btnResetKronisSheet" onclick="kosongkanSemuaBerkasKronis()" title="Kosongkan / Reset seluruh baris di Sheet Obat_Kronis sebelum import ulang">
                   <i class="fa-regular fa-trash-can"></i> Reset Sheet
                 </button>
@@ -6905,11 +6908,12 @@
             </div>
             <div class="row g-2">
               <div class="col-md-4">
-                <label class="form-label fw-bold text-primary">Mode Folder Drive</label>
+                <label class="form-label fw-bold text-primary">Mode Folder Drive (CBGS)</label>
                 <select class="form-select form-select-sm fw-bold" id="drive_kategori" onchange="updateDriveRoutingPreview()">
-                  <option value="AUTO">Otomatis (Reguler vs Pending sesuai Tanggal Acuan)</option>
-                  <option value="REGULER">Folder Reguler (5 Tingkat: Reguler / Tahun / YYYY-MM / ...)</option>
-                  <option value="PENDING">Folder Pending (6 Tingkat: Pending / Tahun / YYYY-MM / Tahap_1|2 / ...)</option>
+                  <option value="AUTO">Otomatis (Reguler / Lintas Bulan &rarr; Susulan / Pending)</option>
+                  <option value="REGULER">Folder Reguler (CBGS / Reguler / Tahun / YYYY-MM / ...)</option>
+                  <option value="SUSULAN">Folder Susulan (CBGS / Susulan / Tahun / YYYY-MM / ...)</option>
+                  <option value="PENDING">Folder Pending (CBGS / Pending / Tahun / YYYY-MM / Tahap_1|2 / ...)</option>
                 </select>
               </div>
               <div class="col-md-4 d-none" id="col_drive_tahap_pending">
@@ -6923,7 +6927,7 @@
               <div class="col-md-4 d-flex align-items-end">
                 <div class="small text-muted pb-1">
                   <i class="fa-solid fa-folder-tree text-success me-1"></i>
-                  Struktur folder mengikuti <b>Tanggal Acuan Klaim (tgl_acuan)</b>. Khusus <b>Pending</b> otomatis dipisah ke subfolder <b>Tahap_1</b> atau <b>Tahap_2</b> di dalam folder bulan.
+                  Folder awal pasien adalah <b>CBGS</b>, diikuti <b>Reguler</b>, <b>Susulan</b> (otomatis jika lintas bulan), atau <b>Pending</b> (dengan subfolder <b>Tahap_1</b> / <b>Tahap_2</b>).
                 </div>
               </div>
               <div class="col-md-4 d-none" id="col_drive_bulan_pending">
@@ -6937,7 +6941,7 @@
               <div class="col-md-6">
                 <label class="form-label fw-bold">Upload / Ganti File Berkas SEP (PDF / Gambar)</label>
                 <input type="file" class="form-control form-control-sm" id="file_upload" accept=".pdf,image/*" onchange="updateDriveRoutingPreview()">
-                <div class="form-text small" id="file_status_text">Reguler (5 Tingkat) &bull; Pending (6 Tingkat: Tahun &rarr; YYYY-MM &rarr; Tahap_1|Tahap_2 &rarr; Layanan &rarr; Tanggal).</div>
+                <div class="form-text small" id="file_status_text">CBGS / [Reguler | Susulan] &bull; CBGS / Pending (Tahun &rarr; YYYY-MM &rarr; Tahap_1|Tahap_2 &rarr; Layanan &rarr; Tanggal).</div>
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-bold">Opsi Status Kelengkapan Berkas *</label>
@@ -8298,43 +8302,46 @@
             <i class="fa-solid fa-folder-tree"></i>
           </span>
           <div>
-            <h6 class="modal-title fw-bold mb-0">Penataan &amp; Pemindahan File Google Drive Massal</h6>
-            <div style="font-size:0.72rem; color:#bbf7d0;">Struktur Target: [Reguler|Pending] / YYYY / YYYY-MM / [Rawat_Inap|Rawat_Jalan] / YYYY-MM-DD (Tanpa Duplikat)</div>
+            <h6 class="modal-title fw-bold mb-0">Migrasi &amp; Penataan File Google Drive Massal (CBGS &amp; Obat Kronis)</h6>
+            <div style="font-size:0.72rem; color:#bbf7d0;">CBGS / [Reguler|Susulan|Pending] / YYYY / YYYY-MM / ... &bull; Obat_Kronis / [Reguler|Susulan|Pending] / YYYY / YYYY-MM / YYYY-MM-DD</div>
           </div>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body small space-y-3">
         <div class="p-3 rounded-3 border bg-light mb-3">
-          <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-circle-info text-success me-1"></i> Aturan Penataan Otomatis:</div>
+          <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-circle-info text-success me-1"></i> Migrasi Langsung File Lama &amp; Aturan Penataan Otomatis:</div>
           <ul class="mb-0 ps-3 text-muted">
-            <li>Berkas dari lembar <b>Klaim_Pending</b> (termasuk yang berstatus <b>[SELESAI REVISI]</b>) tetap ditempatkan di folder akar <b>Pending</b>.</li>
-            <li>Berkas <b>Konsul Internal</b> dan <b>Bayi Sehat</b> dilewati otomatis agar file PDF milik SEP induk tidak ikut berpindah.</li>
-            <li>Pemindahan menggunakan <code>file.moveTo()</code> sehingga file lama berpindah bersih tanpa meninggalkan duplikat di Drive.</li>
+            <li><b>File yang Sudah Diupload Bisa Langsung Dimigrasikan:</b> Folder lama (<code>Reguler</code>, <code>Susulan</code>, <code>Pending</code>) otomatis dipindahkan ke dalam folder induk <b><code>CBGS</code></b>, dan berkas lama di <code>Obat_Kronis</code> otomatis dirapikan ke <b><code>Obat_Kronis / [Reguler|Susulan|Pending]</code></b>.</li>
+            <li><b>Link PDF di Google Sheet 100% Aman:</b> Pemindahan menggunakan <i>File ID</i> yang sama sehingga seluruh link PDF yang sudah ada di Sheet tetap aktif tanpa perlu upload ulang.</li>
+            <li>Berkas klaim pasien yang lintas bulan otomatis ditempatkan ke subfolder <b><code>Susulan</code></b>, sedangkan berkas <b>Klaim_Pending</b> tetap berada di <b><code>CBGS / Pending</code></b>.</li>
           </ul>
         </div>
         <div class="row g-2 align-items-end mb-2">
-          <div class="col-md-4">
-            <label class="form-label fw-bold">Filter Kategori Berkas</label>
+          <div class="col-md-5">
+            <label class="form-label fw-bold">Filter Kategori Berkas yang Dimigrasikan</label>
             <select id="batchDriveCategoryFilter" class="form-select form-select-sm fw-bold">
-              <option value="ALL">Semua Kategori (Reguler &amp; Pending)</option>
-              <option value="REGULER">Hanya Klaim Reguler</option>
-              <option value="PENDING">Hanya Klaim Pending</option>
+              <option value="ALL">Semua Berkas (CBGS Pasien &amp; Obat Kronis)</option>
+              <option value="CBGS">Semua Klaim Pasien (CBGS: Reguler, Susulan &amp; Pending)</option>
+              <option value="REGULER">Khusus CBGS Reguler</option>
+              <option value="SUSULAN">Khusus CBGS Susulan (Lintas Bulan)</option>
+              <option value="PENDING">Khusus CBGS Pending</option>
+              <option value="OBAT_KRONIS">Khusus Obat Kronis (Reguler, Susulan &amp; Pending)</option>
             </select>
           </div>
-          <div class="col-md-8 d-flex flex-wrap gap-2 justify-content-md-end">
+          <div class="col-md-7 d-flex flex-wrap gap-2 justify-content-md-end">
             <button type="button" id="btnBatchDriveDryRun" class="btn btn-sm btn-outline-success fw-bold" onclick="jalankanRapikanDriveMassal(true)">
-              <i class="fa-solid fa-magnifying-glass me-1"></i> Simulasi (Dry-Run)
+              <i class="fa-solid fa-magnifying-glass me-1"></i> Simulasi Migrasi (Dry-Run)
             </button>
             <button type="button" id="btnBatchDriveExecute" class="btn btn-sm btn-success fw-bold" onclick="jalankanRapikanDriveMassal(false)">
-              <i class="fa-solid fa-folder-tree me-1"></i> Jalankan Pemindahan Massal
+              <i class="fa-solid fa-folder-tree me-1"></i> Jalankan Migrasi &amp; Pemindahan Massal
             </button>
           </div>
         </div>
         <div class="form-check form-switch mb-3 p-2.5 rounded-3 border bg-success-subtle">
-          <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="batchDriveSkipValidSheetLinks" checked>
+          <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="batchDriveSkipValidSheetLinks">
           <label class="form-check-label fw-bold text-success-emphasis" for="batchDriveSkipValidSheetLinks">
-            Hemat Waktu: Jangan migrasikan ulang PDF yang Link-nya di Sheet sudah benar &amp; sesuai (Hanya proses yang belum ada / tidak sesuai)
+            Lewati pemeriksaan ulang lokasi folder Drive (Nonaktifkan opsi ini saat melakukan migrasi ke struktur baru <code>CBGS</code> &amp; <code>Obat_Kronis</code>)
           </label>
         </div>
         <div id="batchDriveStatusBox" class="d-none p-2.5 rounded-3 border mb-3"></div>
@@ -8867,25 +8874,35 @@
             </div>
 
             <div class="row g-2.5">
-              <div class="col-md-12">
-                <div id="kr_drive_path_preview" class="p-2 rounded-3 border bg-light small mono-num text-secondary">
-                  Folder Drive: <b>Obat_Kronis / Tahun / YYYY-MM / Tanggal / No_SEP.pdf</b>
-                </div>
-              </div>
-
               <div class="col-md-6">
-                <label class="form-label fw-bold">Upload / Ganti File PDF Berkas Kronis</label>
-                <input type="file" id="kr_file_upload" class="form-control form-control-sm" accept=".pdf,image/*" onchange="updateKronisDrivePathPreview()">
-                <div class="form-text small" id="kr_current_file_info">Pilih file PDF scan berkas obat kronis (Resep, SEP, Protokol, Lab).</div>
+                <label class="form-label fw-bold text-primary">Mode Kategori Folder Drive (Obat_Kronis)</label>
+                <select id="kr_drive_kategori" class="form-select form-select-sm fw-bold" onchange="updateKronisDrivePathPreview()">
+                  <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan)</option>
+                  <option value="REGULER">Folder Reguler (Obat_Kronis / Reguler / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="SUSULAN">Folder Susulan (Obat_Kronis / Susulan / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="PENDING">Folder Pending (Obat_Kronis / Pending / Tahun / YYYY-MM / Tanggal)</option>
+                </select>
               </div>
 
               <div class="col-md-6">
                 <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
-                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold">
+                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="updateKronisDrivePathPreview()">
                   <option value="LENGKAP">LENGKAP (Tanpa Note / Sudah Lengkap)</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP (Ada Note / Kekurangan)</option>
                 </select>
                 <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala, atau <b>LENGKAP</b> jika tanpa Note.</div>
+              </div>
+
+              <div class="col-md-12">
+                <div id="kr_drive_path_preview" class="p-2 rounded-3 border bg-light small mono-num text-secondary">
+                  Folder Drive: <b>Obat_Kronis / [Reguler | Susulan | Pending] / Tahun / YYYY-MM / Tanggal / No_SEP.pdf</b>
+                </div>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label fw-bold">Upload / Ganti File PDF Berkas Kronis</label>
+                <input type="file" id="kr_file_upload" class="form-control form-control-sm" accept=".pdf,image/*" onchange="updateKronisDrivePathPreview()">
+                <div class="form-text small" id="kr_current_file_info">Pilih file PDF scan berkas obat kronis (Resep, SEP, Protokol, Lab).</div>
               </div>
 
               <div class="col-md-12">
@@ -15071,9 +15088,24 @@
     const bulanAcuan = tglPengajuan ? tglPengajuan.substring(0, 7) : '';
 
     const isCrossMonth = Boolean(bulanAsal && bulanAcuan && bulanAcuan !== bulanAsal);
-    let isPendingFolder = Boolean(isPendingRev || statusPending === 'Ya' || isCrossMonth || origSheetTarget === 'Klaim_Pending');
-    if (katSelect === 'PENDING') isPendingFolder = true;
-    else if (katSelect === 'REGULER') isPendingFolder = false;
+    const isPendingContext = Boolean(isPendingRev || statusPending === 'Ya' || origSheetTarget === 'Klaim_Pending');
+    let isPendingFolder = false;
+    let isSusulanFolder = false;
+
+    if (katSelect === 'PENDING') {
+      isPendingFolder = true;
+    } else if (katSelect === 'SUSULAN') {
+      isSusulanFolder = true;
+    } else if (katSelect === 'REGULER') {
+      isPendingFolder = false;
+      isSusulanFolder = false;
+    } else {
+      if (isPendingContext) {
+        isPendingFolder = true;
+      } else if (isCrossMonth) {
+        isSusulanFolder = true;
+      }
+    }
 
     const colBulanPending = document.getElementById('col_drive_bulan_pending');
     const colTahapPending = document.getElementById('col_drive_tahap_pending');
@@ -15103,30 +15135,33 @@
 
     const tahun = tglPengajuan && tglPengajuan.length >= 4 ? tglPengajuan.substring(0, 4) : String(new Date().getFullYear());
     const tahunBulanAcuan = bulanAcuan || (tahun + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
-    const folderKategori = isPendingFolder ? 'Pending' : 'Reguler';
+    const folderDomain = 'CBGS';
+    const folderKategori = isPendingFolder ? 'Pending' : (isSusulanFolder ? 'Susulan' : 'Reguler');
     const folderLayanan = (jenis === 'Rawat Inap') ? 'Rawat_Inap' : 'Rawat_Jalan';
     const subDetailTanggal = /^\d{4}-\d{2}-\d{2}$/.test(tglPengajuan) ? tglPengajuan : 'Tanggal_Lainnya';
     const fileNamePreview = uniqueClaimId + '.pdf';
 
     const badgeHtml = isPendingFolder
-      ? '<span class="badge bg-warning text-dark"><i class="fa-solid fa-folder-tree me-1"></i>FOLDER PENDING (6 TINGKAT &bull; ' + folderTahapPending.toUpperCase() + (isAutoTahap2Detected ? ' OTOMATIS' : '') + ')</span>'
-      : '<span class="badge bg-primary"><i class="fa-solid fa-folder-open me-1"></i>FOLDER REGULER (HIERARKI 5 TINGKAT)</span>';
+      ? '<span class="badge bg-warning text-dark"><i class="fa-solid fa-folder-tree me-1"></i>CBGS / PENDING (' + folderTahapPending.toUpperCase() + (isAutoTahap2Detected ? ' OTOMATIS' : '') + ')</span>'
+      : (isSusulanFolder
+          ? '<span class="badge bg-info text-dark"><i class="fa-solid fa-calendar-plus me-1"></i>CBGS / SUSULAN' + (katSelect === 'AUTO' && isCrossMonth ? ' (DETEKSI LINTAS BULAN)' : '') + '</span>'
+          : '<span class="badge bg-primary"><i class="fa-solid fa-folder-open me-1"></i>CBGS / REGULER</span>');
 
     const autoMoveNote = isPendingFolder
       ? '<div class="text-success mt-1" style="font-size:0.72rem;"><i class="fa-solid fa-shield-halved me-1"></i>' +
         (origSheetTarget !== 'Klaim_Pending'
-          ? 'PDF asli di folder <b>Reguler</b> dibiarkan tetap utuh. File PDF perbaikan yang diupload akan disimpan sebagai <b>file baru terpisah</b> di folder <b>Pending / ' + folderTahapPending + '</b>.'
+          ? 'PDF asli di folder <b>CBGS / Reguler</b> dibiarkan tetap utuh. File PDF perbaikan yang diupload akan disimpan sebagai <b>file baru terpisah</b> di folder <b>CBGS / Pending / ' + folderTahapPending + '</b>.'
           : (existingLinkVal && folderTahapPending === 'Tahap_2'
-              ? 'Upload revisi ke-2 akan disimpan sebagai berkas baru di subfolder <b>Pending / Tahap_2</b> (PDF Reguler asli tetap aman).'
-              : 'Berkas revisi Pending dikelola terpisah di folder <b>Pending</b> tanpa mengubah/memindahkan berkas di folder <b>Reguler</b>.')) +
+              ? 'Upload revisi ke-2 akan disimpan sebagai berkas baru di subfolder <b>CBGS / Pending / Tahap_2</b> (PDF Reguler asli tetap aman).'
+              : 'Berkas revisi Pending dikelola terpisah di folder <b>CBGS / Pending</b> tanpa mengubah/memindahkan berkas di folder <b>Reguler</b>.')) +
         '</div>'
       : (existingLinkVal
-          ? '<div class="text-success mt-1" style="font-size:0.72rem;"><i class="fa-solid fa-arrows-turn-to-dots me-1"></i>Berkas PDF Reguler lama dirapikan di dalam folder <b>Reguler</b> sesuai tanggal/layanan tanpa menyentuh folder Pending.</div>'
+          ? '<div class="text-success mt-1" style="font-size:0.72rem;"><i class="fa-solid fa-arrows-turn-to-dots me-1"></i>Berkas PDF lama akan dirapikan ke dalam <b>CBGS / ' + folderKategori + '</b> sesuai tanggal/layanan tanpa menyentuh folder Pending.</div>'
           : '');
 
     const pathSegmentsHtml = isPendingFolder
-      ? '<code><b>' + folderKategori + '</b> / ' + tahun + ' / <b>' + tahunBulanAcuan + '</b> / <b class="text-warning-emphasis">' + folderTahapPending + '</b> / <b>' + folderLayanan + '</b> / <b>' + subDetailTanggal + '</b> / <b>' + fileNamePreview + '</b></code>'
-      : '<code><b>' + folderKategori + '</b> / ' + tahun + ' / <b>' + tahunBulanAcuan + '</b> / <b>' + folderLayanan + '</b> / <b>' + subDetailTanggal + '</b> / <b>' + fileNamePreview + '</b></code>';
+      ? '<code><b>' + folderDomain + '</b> / <b>' + folderKategori + '</b> / ' + tahun + ' / <b>' + tahunBulanAcuan + '</b> / <b class="text-warning-emphasis">' + folderTahapPending + '</b> / <b>' + folderLayanan + '</b> / <b>' + subDetailTanggal + '</b> / <b>' + fileNamePreview + '</b></code>'
+      : '<code><b>' + folderDomain + '</b> / <b>' + folderKategori + '</b> / ' + tahun + ' / <b>' + tahunBulanAcuan + '</b> / <b>' + folderLayanan + '</b> / <b>' + subDetailTanggal + '</b> / <b>' + fileNamePreview + '</b></code>';
 
     box.innerHTML =
       '<div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">' +
@@ -15396,7 +15431,7 @@
   }
 
   let modalRapikanDriveMassalInst = null;
-  function bukaModalRapikanDriveMassal() {
+  function bukaModalRapikanDriveMassal(presetCategory) {
     if (isViewerUser_()) {
       showInfoDialog('Role Viewer (Read-Only) tidak diizinkan memindahkan berkas Drive.', 'Akses Dibatasi');
       return;
@@ -15405,6 +15440,10 @@
     if (!el) return;
     if (!modalRapikanDriveMassalInst) {
       modalRapikanDriveMassalInst = new bootstrap.Modal(el);
+    }
+    const catSel = document.getElementById('batchDriveCategoryFilter');
+    if (catSel && presetCategory) {
+      catSel.value = presetCategory;
     }
     const statusBox = document.getElementById('batchDriveStatusBox');
     if (statusBox) statusBox.classList.add('d-none');
@@ -15430,7 +15469,7 @@
     if (statusBox) {
       statusBox.className = 'p-2.5 rounded-3 border bg-light text-dark mb-3';
       statusBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-success me-1"></i> ' +
-        (dryRun ? 'Menjalankan simulasi kilat folder Drive...' : 'Memindahkan berkas tersisa ke struktur 5-tier (batch ' + stateAcc.iter + ')...');
+        (dryRun ? 'Menjalankan simulasi migrasi & pemeriksaan folder Drive (CBGS & Obat_Kronis)...' : 'Memigrasikan & memindahkan berkas ke struktur CBGS / Obat_Kronis (batch ' + stateAcc.iter + ')...');
     }
 
     google.script.run
@@ -15468,7 +15507,7 @@
 
         if (tbody) {
           if (stateAcc.samples.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-success py-3 fw-bold">Seluruh berkas yang diperiksa (' + stateAcc.alreadyValid + ') sudah berada pada struktur folder 5 tingkat yang benar.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-success py-3 fw-bold">Seluruh berkas yang diperiksa (' + stateAcc.alreadyValid + ') sudah berada pada struktur folder CBGS &amp; Obat_Kronis yang benar.</td></tr>';
           } else {
             tbody.innerHTML = stateAcc.samples.map(function(s) {
               const badge = s.status === 'DIPINDAHKAN'
@@ -15496,16 +15535,19 @@
           statusBox.className = 'p-2.5 rounded-3 border border-success bg-success-subtle text-success mb-3 fw-semibold';
           const actionSummary = dryRun
             ? (stateAcc.wouldMove + ' berkas siap dipindahkan')
-            : (stateAcc.moved + ' berkas berhasil dipindahkan');
+            : (stateAcc.moved + ' berkas/folder berhasil dipindahkan');
           statusBox.innerHTML =
             '<i class="fa-solid fa-circle-check me-1"></i> ' +
-            (dryRun ? 'Simulasi' : 'Penataan Massal') + ' selesai (' + stateAcc.processed + '/' + (res.totalCandidates || stateAcc.processed) + ' berkas): ' +
-            actionSummary + ', ' + stateAcc.alreadyValid + ' sudah sesuai struktur' +
+            (dryRun ? 'Simulasi Migrasi' : 'Migrasi & Penataan Massal') + ' selesai (' + stateAcc.processed + '/' + (res.totalCandidates || stateAcc.processed) + ' berkas): ' +
+            actionSummary + ', ' + stateAcc.alreadyValid + ' sudah sesuai struktur CBGS/Obat_Kronis' +
             (stateAcc.error > 0 ? ', ' + stateAcc.error + ' error' : '') +
             (res.hasMore ? ' (Terhenti sementara agar bebas timeout; klik lagi untuk melanjutkan sisa berkas).' : '.');
         }
         if (!dryRun && stateAcc.moved > 0) {
           loadData(true);
+          if (typeof loadObatKronisDataUI === 'function' && (catFilter === 'ALL' || catFilter === 'OBAT_KRONIS')) {
+            loadObatKronisDataUI(true);
+          }
         }
       })
       .withFailureHandler(function(err) {
@@ -15522,9 +15564,10 @@
         dryRun: Boolean(dryRun),
         startOffset: offset,
         limitPerBatch: 200,
+        forceMigrateLegacyStructure: !document.getElementById('batchDriveSkipValidSheetLinks') || !document.getElementById('batchDriveSkipValidSheetLinks').checked,
         skipValidSheetLinks: document.getElementById('batchDriveSkipValidSheetLinks')
           ? Boolean(document.getElementById('batchDriveSkipValidSheetLinks').checked)
-          : true
+          : false
       });
   }
 
@@ -15647,11 +15690,11 @@
           : (hasPendEklaimRev
               ? 'Klaim_Pending (Otomatis SIAP KLAIM Terkoreksi)'
               : 'Klaim_Pending (Status tetap Pending)'),
-        folderPreview: 'Pending / ' + tahun + ' / ' + bulan + ' / ' + tahapDir + ' / ' + layananDir + ' / ' + (acuan || '-'),
+        folderPreview: 'CBGS / Pending / ' + tahun + ' / ' + bulan + ' / ' + tahapDir + ' / ' + layananDir + ' / ' + (acuan || '-'),
         eligible: true,
         status: 'READY',
         message: isCreateNewPend
-          ? 'Siap upload ke folder Pending (PDF Reguler utuh)'
+          ? 'Siap upload ke folder CBGS / Pending (PDF Reguler utuh)'
           : (hasPendEklaimRev
               ? 'TXT E-Klaim sudah ada → Otomatis SIAP KLAIM (LENGKAP) setelah PDF diupload'
               : 'Siap upload (tetap Pending hingga TXT E-Klaim)')
@@ -15671,20 +15714,24 @@
         message: 'No. SEP tidak ditemukan di Rawat_Inap / Rawat_Jalan'
       };
     }
-    const acuanR = regRow.tgl_acuan || (regRow.jenis_rawat === 'Rawat Inap' ? (regRow.tgl_pulang || regRow.tgl_registrasi) : regRow.tgl_registrasi) || '';
+    const asalR = (regRow.jenis_rawat === 'Rawat Inap') ? (regRow.tgl_pulang || regRow.tgl_registrasi || '') : (regRow.tgl_registrasi || '');
+    const acuanR = regRow.tgl_acuan || asalR || '';
     const tahunR = acuanR ? acuanR.substring(0, 4) : String(new Date().getFullYear());
     const bulanR = acuanR ? acuanR.substring(0, 7) : (tahunR + '-01');
+    const bulanAsalR = asalR ? asalR.substring(0, 7) : '';
+    const isSusulanR = Boolean(bulanAsalR && bulanR && bulanAsalR !== bulanR);
+    const katLabelR = isSusulanR ? 'Susulan' : 'Reguler';
     const layananDirR = regRow.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan';
     return {
       file: fileObj,
       detectedSep: regRow.no_sep,
       matchedRow: regRow,
-      targetCategory: 'REGULER',
+      targetCategory: isSusulanR ? 'SUSULAN' : 'REGULER',
       targetSheetLabel: regRow.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan',
-      folderPreview: 'Reguler / ' + tahunR + ' / ' + bulanR + ' / ' + layananDirR + ' / ' + (acuanR || '-'),
+      folderPreview: 'CBGS / ' + katLabelR + ' / ' + tahunR + ' / ' + bulanR + ' / ' + layananDirR + ' / ' + (acuanR || '-'),
       eligible: true,
       status: 'READY',
-      message: 'Siap upload ke folder Reguler'
+      message: 'Siap upload ke folder CBGS / ' + katLabelR
     };
   }
 
@@ -26751,6 +26798,7 @@
     if (!noteEl || !stEl) return;
     const hasNote = Boolean(noteEl.value.trim());
     stEl.value = hasNote ? 'BELUM LENGKAP' : 'LENGKAP';
+    updateKronisDrivePathPreview();
   }
 
   function appendKronisNoteChip(label) {
@@ -26774,13 +26822,39 @@
     const fileId = noSep || noApotik || 'NO_SEP';
     const tgl = (document.getElementById('kr_tgl_entry') && document.getElementById('kr_tgl_entry').value.trim()) || new Date().toISOString().slice(0, 10);
     const tahun = /^\d{4}/.test(tgl) ? tgl.slice(0, 4) : String(new Date().getFullYear());
-    const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-01');
+    const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
+    const katSel = (document.getElementById('kr_drive_kategori') && document.getElementById('kr_drive_kategori').value) || 'AUTO';
+    const stVal = (document.getElementById('kr_status_kelengkapan') && document.getElementById('kr_status_kelengkapan').value) || 'LENGKAP';
+    const noteVal = (document.getElementById('kr_note_kendala') && document.getElementById('kr_note_kendala').value.trim()) || '';
+
+    const nowYm = new Date().toISOString().slice(0, 7);
+    const isCrossMonth = Boolean(ym && nowYm && ym < nowYm);
+    const isPendHint = Boolean(stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal));
+
+    let folderKat = 'Reguler';
+    let autoNote = '';
+    if (katSel === 'PENDING') {
+      folderKat = 'Pending';
+    } else if (katSel === 'SUSULAN') {
+      folderKat = 'Susulan';
+    } else if (katSel === 'REGULER') {
+      folderKat = 'Reguler';
+    } else {
+      if (isPendHint) {
+        folderKat = 'Pending';
+        autoNote = ' (Otomatis Pending)';
+      } else if (isCrossMonth) {
+        folderKat = 'Susulan';
+        autoNote = ' (Deteksi Lintas Bulan)';
+      }
+    }
+
     const fileInput = document.getElementById('kr_file_upload');
     const hasNewFile = fileInput && fileInput.files && fileInput.files.length > 0;
     const cleanSep = fileId.replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
     previewEl.innerHTML =
-      '<i class="fa-brands fa-google-drive text-success me-1"></i>Tujuan Folder Drive: <b>Obat_Kronis / ' +
-      escapeHtmlUI(tahun) + ' / ' + escapeHtmlUI(ym) + ' / ' + escapeHtmlUI(tgl) + ' / ' + escapeHtmlUI(cleanSep) + '.pdf</b>' +
+      '<i class="fa-brands fa-google-drive text-success me-1"></i>Tujuan Folder Drive' + escapeHtmlUI(autoNote) + ': <b>Obat_Kronis / ' +
+      escapeHtmlUI(folderKat) + ' / ' + escapeHtmlUI(tahun) + ' / ' + escapeHtmlUI(ym) + ' / ' + escapeHtmlUI(tgl) + ' / ' + escapeHtmlUI(cleanSep) + '.pdf</b>' +
       (hasNewFile ? ' <span class="text-success fw-bold ms-1">(Siap Upload: ' + escapeHtmlUI(fileInput.files[0].name) + ')</span>' : '');
   }
 
@@ -26811,6 +26885,9 @@
     document.getElementById('kr_status_kelengkapan').value = item
       ? (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP' ? 'LENGKAP' : 'BELUM LENGKAP')
       : 'LENGKAP';
+    if (document.getElementById('kr_drive_kategori')) {
+      document.getElementById('kr_drive_kategori').value = 'AUTO';
+    }
 
     const titleEl = document.getElementById('modalBerkasKronisTitle');
     if (titleEl) {
@@ -26854,6 +26931,7 @@
     const byTagihan = parseKronisTagihanClient_(document.getElementById('kr_by_tagihan').value);
     const noteKendala = document.getElementById('kr_note_kendala').value.trim();
     const statusKelengkapan = document.getElementById('kr_status_kelengkapan').value;
+    const driveKategori = (document.getElementById('kr_drive_kategori') && document.getElementById('kr_drive_kategori').value) || 'AUTO';
 
     const fileInput = document.getElementById('kr_file_upload');
     const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
@@ -26870,6 +26948,7 @@
         by_tagihan: byTagihan,
         note_kendala: noteKendala,
         status_kelengkapan: statusKelengkapan,
+        drive_kategori: driveKategori,
         // Properti kompatibilitas penuh 11-kolom
         tgl_pelayanan: tglEntry,
         no_rm: noKartu,
