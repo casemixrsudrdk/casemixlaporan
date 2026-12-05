@@ -474,52 +474,52 @@
       }
     }
     :root {
-      /* DONEZO FOREST EMERALD GREEN & CLEAN WHITE PALETTE (SESUAI GAMBAR REFERENSI) — LIGHT MODE */
-      --palette-forest-deep: #062816;
-      --palette-moss-primary: #115e38;
-      --palette-sage-mid: #15803d;
-      --palette-celadon-soft: #10b981;
-      --palette-pistachio-light: #dcfce7;
+      /* MEDBOARD MEDICAL DASHBOARD PALETTE (SOFT TEAL, PASTEL BLUE, WARM YELLOW & CLEAN WHITE) — LIGHT MODE */
+      --palette-forest-deep: #256f7b;
+      --palette-moss-primary: #429eab;
+      --palette-sage-mid: #56a7b4;
+      --palette-celadon-soft: #7cc0cb;
+      --palette-pistachio-light: #dff3f6;
 
-      --bg-outer: #eef0f3;
-      --bg-canvas: #f7f8fa;
+      --bg-outer: #e4f1f4;
+      --bg-canvas: #f4f8fb;
       --surface-card: #ffffff;
-      --surface-soft: #f3f5f7;
-      --border-subtle: #e5e7eb;
-      --border-hover: #15803d;
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --text-muted: #64748b;
-      --donezo-dark: #0b4127;
-      --donezo-green: #115e38;
-      --donezo-mid: #15803d;
-      --donezo-light: #10b981;
-      --donezo-tint: #dcfce7;
-      --accent-blue: #115e38;
-      --accent-indigo: #15803d;
-      --accent-emerald: #10b981;
-      --accent-rose: #e11d48;
-      --accent-amber: #d97706;
+      --surface-soft: #eef5f9;
+      --border-subtle: #e3ecf2;
+      --border-hover: #429eab;
+      --text-primary: #1a2b49;
+      --text-secondary: #526583;
+      --text-muted: #8798b0;
+      --donezo-dark: #256f7b;
+      --donezo-green: #429eab;
+      --donezo-mid: #56a7b4;
+      --donezo-light: #7cc0cb;
+      --donezo-tint: #dff3f6;
+      --accent-blue: #79adfe;
+      --accent-indigo: #5b95f9;
+      --accent-emerald: #429eab;
+      --accent-rose: #f43f5e;
+      --accent-amber: #f6be4f;
     }
 
-    /* DARK MODE PALETTE (DEEP EMERALD NIGHT) */
+    /* DARK MODE PALETTE (MEDBOARD DEEP TEAL SLATE NIGHT) */
     [data-theme="dark"] {
-      --bg-outer: #05130b;
-      --bg-canvas: #091e12;
-      --surface-card: #0f2c1c;
-      --surface-soft: #163d27;
-      --border-subtle: #1e4d32;
-      --border-hover: #10b981;
-      --text-primary: #ecfdf5;
-      --text-secondary: #a7f3d0;
-      --text-muted: #6ee7b7;
-      --donezo-dark: #062816;
-      --donezo-green: #34d399;
-      --donezo-mid: #10b981;
-      --donezo-light: #a7f3d0;
-      --donezo-tint: #163d27;
-      --accent-blue: #10b981;
-      --accent-indigo: #34d399;
+      --bg-outer: #0b1620;
+      --bg-canvas: #0f1e2b;
+      --surface-card: #152838;
+      --surface-soft: #1c3448;
+      --border-subtle: #25435b;
+      --border-hover: #7cc0cb;
+      --text-primary: #f0f9ff;
+      --text-secondary: #bae6fd;
+      --text-muted: #7dd3fc;
+      --donezo-dark: #164e63;
+      --donezo-green: #7cc0cb;
+      --donezo-mid: #429eab;
+      --donezo-light: #a5f3fc;
+      --donezo-tint: #1c3448;
+      --accent-blue: #79adfe;
+      --accent-indigo: #93c5fd;
     }
 
     body {
@@ -1849,227 +1849,875 @@
     }
 
     /* ============================================================================
-       DONEZO FOREST EMERALD GREEN PALETTE (SESUAI GAMBAR REFERENSI) & DARK/LIGHT MODE
+       MEDBOARD MEDICAL DASHBOARD PALETTE & LAYOUT (SESUAI GAMBAR REFERENSI)
+       Soft Teal (#7cc0cb / #429eab), Pastel Blue (#79adfe), Warm Yellow (#f6be4f), Clean White (#ffffff)
        ============================================================================ */
     #login-screen {
-      background: radial-gradient(circle at 25% 20%, #15803d 0%, #0b4127 52%, #062816 100%);
+      background: radial-gradient(circle at 25% 20%, #7cc0cb 0%, #429eab 52%, #256f7b 100%);
     }
+
+    /* SHELL CONTAINER: ROUNDED 3-COLUMN MEDBOARD FRAME ON DESKTOP */
+    @media (min-width: 992px) {
+      .donezo-shell {
+        margin: 14px;
+        padding: 0;
+        gap: 0;
+        min-height: calc(100vh - 28px);
+        background: var(--bg-canvas);
+        border-radius: 32px;
+        box-shadow: 0 24px 64px rgba(37, 111, 123, 0.14);
+        border: 4px solid #ffffff;
+        align-items: stretch;
+      }
+    }
+
+    /* LEFT SIDEBAR: SOFT TEAL VERTICAL RAIL (#7cc0cb -> #58a9b6) */
+    .donezo-sidebar {
+      background: linear-gradient(180deg, #7cc0cb 0%, #58a9b6 100%);
+      border: none;
+      color: #ffffff;
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.18);
+    }
+    @media (min-width: 992px) {
+      .donezo-sidebar {
+        top: 14px;
+        height: calc(100vh - 28px);
+        border-radius: 28px 0 0 28px;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) {
+        width: 88px;
+        padding: 1.35rem 0.65rem;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .donezo-brand {
+        flex-direction: column;
+        gap: 0.45rem;
+        padding: 0 0 1rem 0;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .donezo-brand-mark {
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem !important;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .donezo-brand-info {
+        max-width: 76px;
+        text-align: center;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .donezo-brand-text {
+        font-size: 0.72rem;
+        line-height: 1.1;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .donezo-brand-sub {
+        display: none;
+      }
+    }
+
     .donezo-logo-circle {
-      background: #ffffff;
-      border: 2.5px solid #15803d;
-      color: #15803d;
-      border-radius: 50%;
-      box-shadow: 0 4px 12px rgba(21, 128, 61, 0.16);
+      width: 38px;
+      height: 38px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      border-radius: 13px;
+      box-shadow: 0 6px 14px rgba(24, 83, 94, 0.16);
     }
     .donezo-brand-text {
-      color: var(--text-primary);
+      color: #ffffff !important;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .donezo-brand-sub {
+      color: rgba(255, 255, 255, 0.84) !important;
+    }
+    .sidebar-pin-btn {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+      border-radius: 12px;
     }
     .sidebar-pin-btn:hover,
     .donezo-sidebar.sidebar-expanded .sidebar-pin-btn {
-      background: #dcfce7;
-      color: #115e38;
-      border-color: #86efac;
+      background: #ffffff;
+      color: #368f9d;
+      border-color: #ffffff;
+    }
+    .sidebar-section-label {
+      color: rgba(255, 255, 255, 0.75);
     }
     .sidebar-link {
-      color: #64748b;
+      color: rgba(255, 255, 255, 0.9);
+      border-radius: 16px;
     }
     .sidebar-link i {
-      color: #64748b;
+      color: rgba(255, 255, 255, 0.92) !important;
     }
     .sidebar-link:hover {
-      background: #f3f5f7;
-      color: #0f172a;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
     }
     .sidebar-link:hover i {
-      color: #15803d;
+      color: #ffffff !important;
+      transform: scale(1.07);
     }
     .sidebar-link.active {
-      color: #0f172a;
-      font-weight: 700;
-      background: #f3f5f7;
+      color: #ffffff;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 18px rgba(27, 94, 105, 0.18);
     }
     .sidebar-link.active::before {
-      background: #115e38;
-      width: 5px;
+      background: #ffffff;
+      width: 4px;
     }
     .sidebar-link.active i {
-      color: #15803d;
-    }
-    .sidebar-count-pill {
-      background: #115e38;
-      color: #ffffff;
-      border-radius: 6px;
-      padding: 2px 7px;
-    }
-    #side-count-pending {
-      background: #d97706 !important;
       color: #ffffff !important;
     }
+    .sidebar-count-pill {
+      background: rgba(255, 255, 255, 0.24) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    #side-count-pending {
+      background: #f6be4f !important;
+      color: #1a2b49 !important;
+      border-color: #fde68a !important;
+    }
     #side-count-monitoring {
-      background: #dcfce7 !important;
-      color: #115e38 !important;
+      background: #ffffff !important;
+      color: #256f7b !important;
     }
     .sidebar-promo-card {
-      background: radial-gradient(circle at 85% 15%, #15803d 0%, #0b4127 52%, #052012 100%);
-      box-shadow: 0 14px 28px rgba(6, 40, 22, 0.28);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 24px rgba(24, 83, 94, 0.16);
+      backdrop-filter: blur(6px);
     }
     .sidebar-promo-icon {
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      border-radius: 50%;
+      background: #ffffff;
+      color: #429eab;
+      border-radius: 14px;
     }
     .btn-sidebar-green {
-      background: #1f7a4c;
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.2);
+      background: #ffffff;
+      color: #256f7b;
+      border-color: #ffffff;
+      font-weight: 800;
     }
     .btn-sidebar-green:hover {
-      background: #16a34a;
-      color: #ffffff;
+      background: #f6be4f;
+      color: #1a2b49;
+      border-color: #f6be4f;
     }
+    .medboard-sidebar-logout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: 100%;
+      margin-top: 0.75rem;
+      padding: 0.58rem 0.75rem;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .medboard-sidebar-logout:hover {
+      background: #ffffff;
+      color: #e11d48;
+      border-color: #ffffff;
+    }
+
+    /* CENTER MAIN WORKSPACE & TOPBAR */
+    .donezo-main {
+      background: var(--bg-canvas);
+      padding: 1.35rem 1.65rem;
+      gap: 1.1rem;
+    }
+    .donezo-topbar {
+      background: transparent;
+      border: none;
+      padding: 0.15rem 0.25rem;
+      border-radius: 0;
+    }
+    .medboard-greeting-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .medboard-greeting-title {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin: 0;
+    }
+    .medboard-greeting-date {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
     .donezo-search-box {
-      background: #f6f7f9;
-      border-color: #eaecf0;
+      background: #ffffff;
+      border: 1px solid #e4edf3;
+      border-radius: 999px;
+      padding: 0.56rem 1.15rem;
+      max-width: 370px;
+      box-shadow: 0 8px 22px rgba(26, 43, 73, 0.04);
     }
     .donezo-search-box:focus-within {
       background: #ffffff;
-      border-color: #15803d;
-      box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14);
+      border-color: #7cc0cb;
+      box-shadow: 0 0 0 3px rgba(124, 192, 203, 0.24);
     }
     .donezo-icon-circle-btn {
-      background: #f6f7f9;
-      border-color: #eaecf0;
-      color: #475569;
+      background: #ffffff;
+      border-color: #e4edf3;
+      color: #526583;
+      box-shadow: 0 4px 12px rgba(26, 43, 73, 0.04);
     }
     .donezo-icon-circle-btn:hover {
-      background: #dcfce7;
-      color: #115e38;
-      border-color: #86efac;
+      background: #dff3f6;
+      color: #256f7b;
+      border-color: #7cc0cb;
     }
     .donezo-avatar {
-      background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
-      color: #78350f;
+      background: linear-gradient(135deg, #dff3f6 0%, #7cc0cb 100%);
+      color: #1a2b49;
+      border: 2px solid #ffffff;
     }
+    .donezo-user-profile.medboard-profile-trigger {
+      background: #ffffff;
+      border: 1px solid #e4edf3;
+      border-radius: 999px;
+      padding: 0.28rem 0.75rem 0.28rem 0.32rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      box-shadow: 0 4px 14px rgba(26, 43, 73, 0.04);
+      user-select: none;
+    }
+    .donezo-user-profile.medboard-profile-trigger:hover {
+      border-color: #7cc0cb;
+      background: #f8fcfd;
+      transform: translateY(-1px);
+    }
+
     .donezo-canvas {
-      background: var(--bg-canvas);
+      background: transparent;
+      border: none;
+      padding: 0;
+      border-radius: 0;
     }
+
+    /* MEDBOARD TOP 2-CARD HERO BANNER (WELCOME TEAL CARD + LATEST RESULTS BLUE CARD) */
+    .medboard-hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 1.2rem;
+      margin-bottom: 1.2rem;
+    }
+    @media (max-width: 1199.98px) {
+      .medboard-hero-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .medboard-welcome-card {
+      position: relative;
+      background: linear-gradient(135deg, #47a1ae 0%, #3a919e 100%);
+      border-radius: 26px;
+      padding: 1.55rem 1.7rem;
+      color: #ffffff;
+      overflow: hidden;
+      box-shadow: 0 16px 34px rgba(66, 158, 171, 0.24);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 205px;
+    }
+    .medboard-welcome-card::before {
+      content: "";
+      position: absolute;
+      right: -28px;
+      bottom: -36px;
+      width: 225px;
+      height: 185px;
+      background: #f6be4f;
+      border-radius: 62% 38% 46% 54% / 60% 48% 52% 40%;
+      z-index: 1;
+      opacity: 0.96;
+    }
+    .medboard-welcome-card::after {
+      content: "";
+      position: absolute;
+      right: 135px;
+      bottom: -18px;
+      width: 68px;
+      height: 92px;
+      background: rgba(121, 173, 254, 0.55);
+      border-radius: 50% 50% 20% 80%;
+      z-index: 1;
+    }
+    .medboard-welcome-content {
+      position: relative;
+      z-index: 2;
+      max-width: 64%;
+    }
+    @media (max-width: 575.98px) {
+      .medboard-welcome-content {
+        max-width: 100%;
+      }
+      .medboard-welcome-illust {
+        display: none !important;
+      }
+    }
+    .medboard-welcome-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.45rem;
+      color: #ffffff !important;
+    }
+    .medboard-welcome-sub {
+      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.9);
+      line-height: 1.45;
+      margin-bottom: 1rem;
+    }
+    .medboard-plus-circle-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .medboard-plus-circle-btn:hover {
+      background: #ffffff;
+      color: #256f7b;
+      transform: translateY(-2px);
+    }
+    .medboard-welcome-illust {
+      position: absolute;
+      right: 16px;
+      bottom: 0;
+      width: 155px;
+      height: 175px;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .medboard-results-card {
+      background: linear-gradient(135deg, #79adfe 0%, #689ef8 100%);
+      border-radius: 26px;
+      padding: 1.5rem 1.65rem;
+      color: #ffffff;
+      box-shadow: 0 16px 34px rgba(121, 173, 254, 0.28);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 205px;
+    }
+    .medboard-results-title {
+      font-size: 1.32rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.25rem;
+      color: #ffffff !important;
+    }
+    .medboard-results-sub {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 0.95rem;
+    }
+    .medboard-param-row {
+      display: grid;
+      grid-template-columns: 112px 1fr 64px;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 0.55rem;
+    }
+    .medboard-param-row:last-child {
+      margin-bottom: 0;
+    }
+    .medboard-param-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      white-space: nowrap;
+      color: #ffffff;
+    }
+    .medboard-param-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .medboard-param-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .medboard-param-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .medboard-param-val {
+      text-align: right;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.73rem;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    /* MEDBOARD 3 QUICK ACTION CARDS (DIAGNOSIS / TESTS / DRUGS STYLE WITH + CORNER BADGE) */
+    .medboard-action-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.1rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 991.98px) {
+      .medboard-action-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .medboard-action-card {
+      position: relative;
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 22px;
+      padding: 1.15rem 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.95rem;
+      box-shadow: 0 10px 26px rgba(26, 43, 73, 0.04);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .medboard-action-card:hover {
+      transform: translateY(-2px);
+      border-color: #7cc0cb;
+      box-shadow: 0 14px 30px rgba(66, 158, 171, 0.12);
+    }
+    .medboard-action-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      flex-shrink: 0;
+    }
+    .medboard-action-title {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+    .medboard-action-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .medboard-action-plus {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .medboard-action-plus:hover {
+      transform: scale(1.1);
+    }
+
+    /* MEDBOARD RIGHT PROFILE & REMINDERS PANEL WITH 3 VERTICAL COLORED FOLDER TABS */
+    .medboard-right-panel {
+      width: 304px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border-left: 1px solid var(--border-subtle);
+      padding: 1.5rem 1.35rem 1.25rem 1.35rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      z-index: 1020;
+    }
+    @media (min-width: 992px) {
+      .medboard-right-panel {
+        position: sticky;
+        top: 14px;
+        height: calc(100vh - 28px);
+        border-radius: 0 28px 28px 0;
+        overflow-y: auto;
+        overflow-x: visible;
+      }
+    }
+    @media (max-width: 1279.98px) {
+      .medboard-right-panel {
+        width: 276px;
+        padding: 1.25rem 1.05rem;
+      }
+    }
+    @media (max-width: 991.98px) {
+      .medboard-right-panel {
+        width: 100%;
+        border-radius: 24px;
+        border: 1px solid var(--border-subtle);
+      }
+    }
+    .medboard-right-panel.panel-collapsed {
+      display: none !important;
+    }
+
+    /* 3 COLORED VERTICAL FOLDER TABS PROTRUDING FROM LEFT EDGE OF RIGHT PANEL */
+    .medboard-folder-tabs {
+      position: absolute;
+      left: -26px;
+      bottom: 86px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      z-index: 1025;
+    }
+    @media (max-width: 991.98px) {
+      .medboard-folder-tabs {
+        position: static;
+        flex-direction: row;
+        margin-bottom: 0.85rem;
+        gap: 0.4rem;
+      }
+    }
+    .medboard-folder-tab {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      border: none;
+      padding: 0.72rem 0.34rem;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      border-radius: 0 11px 11px 0;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+      box-shadow: -3px 3px 10px rgba(26, 43, 73, 0.08);
+    }
+    .medboard-folder-tab:hover {
+      filter: brightness(1.05);
+      transform: rotate(180deg) translateX(2px);
+    }
+    @media (max-width: 991.98px) {
+      .medboard-folder-tab {
+        writing-mode: horizontal-tb;
+        transform: none;
+        border-radius: 10px;
+        padding: 0.38rem 0.75rem;
+        flex: 1;
+        text-align: center;
+      }
+      .medboard-folder-tab:hover {
+        transform: translateY(-1px);
+      }
+    }
+
+    .medboard-profile-card-btn {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 20px;
+      padding: 0.55rem 0.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .medboard-profile-card-btn:hover,
+    .medboard-profile-card-btn[aria-expanded="true"] {
+      background: #f4f8fb;
+      border-color: #d6e6ee;
+    }
+    .medboard-avatar-circle {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      margin: 0 auto 0.65rem auto;
+      background: linear-gradient(180deg, #e5eef5 0%, #d4e4ef 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 8px 20px rgba(26, 43, 73, 0.08);
+      border: 3px solid #ffffff;
+    }
+    .medboard-avatar-status {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #429eab;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-size: 0.55rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .medboard-profile-name {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .medboard-profile-role {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .medboard-stat-trio {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.4rem;
+      background: #f8fbfd;
+      border: 1px solid #edf3f8;
+      border-radius: 18px;
+      padding: 0.7rem 0.5rem;
+      margin: 0.85rem 0 1rem 0;
+      text-align: center;
+    }
+    .medboard-stat-col-lbl {
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .medboard-stat-col-val {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .medboard-recent-card {
+      background: #f4f8fb;
+      border: 1px solid #e6eff5;
+      border-radius: 18px;
+      padding: 0.95rem 1rem;
+      margin-bottom: 1rem;
+    }
+    .medboard-reminder-item {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.62rem 0.75rem;
+      background: #f8fbfd;
+      border: 1px solid #edf3f8;
+      border-radius: 14px;
+      margin-bottom: 0.5rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .medboard-reminder-item:hover {
+      background: #eef6fa;
+      border-color: #7cc0cb;
+      transform: translateX(2px);
+    }
+    .medboard-reminder-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #e3ecf2;
+      color: #526583;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .medboard-bottom-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(135deg, #7cc0cb 0%, #56a7b4 100%);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 0.38rem 0.6rem;
+      width: 148px;
+      margin: 0.75rem auto 0 auto;
+      box-shadow: 0 10px 22px rgba(66, 158, 171, 0.28);
+      border: 2px solid #ffffff;
+    }
+    .medboard-bottom-pill button {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .medboard-bottom-pill button:hover {
+      background: rgba(255, 255, 255, 0.36);
+    }
+
+    /* ACTION BUTTONS & PILLS IN MEDBOARD THEME */
     .btn-donezo-primary {
-      background: linear-gradient(135deg, #146c43 0%, #0b4127 100%);
-      box-shadow: 0 6px 16px rgba(17, 94, 56, 0.25);
+      background: linear-gradient(135deg, #429eab 0%, #2e8491 100%);
+      box-shadow: 0 6px 16px rgba(66, 158, 171, 0.28);
     }
     .btn-donezo-primary:hover {
-      background: linear-gradient(135deg, #15803d 0%, #115e38 100%);
-      box-shadow: 0 8px 20px rgba(17, 94, 56, 0.34);
+      background: linear-gradient(135deg, #56a7b4 0%, #37909d 100%);
+      box-shadow: 0 8px 20px rgba(66, 158, 171, 0.36);
     }
     .btn-donezo-outline,
     .btn-donezo-soft {
       background: #ffffff;
-      border-color: #d0d5dd;
-      color: #1e293b !important;
+      border-color: #dce7ef;
+      color: #1a2b49 !important;
     }
     .btn-donezo-outline i,
     .btn-donezo-soft i {
-      color: #15803d !important;
+      color: #429eab !important;
     }
     .btn-donezo-outline:hover,
     .btn-donezo-soft:hover {
-      background: #f0fdf4;
-      border-color: #86efac;
-      color: #0b4127 !important;
+      background: #eef8fa;
+      border-color: #7cc0cb;
+      color: #256f7b !important;
     }
     .view-switcher-bar,
     .service-filter-seg {
-      background: #f3f4f6;
-      border-color: #e5e7eb;
+      background: #eef5f9;
+      border-color: #dce7ef;
     }
     .view-tab-btn.active,
     .service-seg-btn.active,
     .size-preset-btn.active {
-      background: #115e38;
+      background: #429eab;
       color: #ffffff;
-      border-color: #115e38;
-      box-shadow: 0 2px 8px rgba(17, 94, 56, 0.25);
+      border-color: #429eab;
+      box-shadow: 0 2px 8px rgba(66, 158, 171, 0.26);
     }
     .view-tab-btn.active-konsul {
-      background: #15803d;
+      background: #79adfe;
       color: #ffffff;
-      box-shadow: 0 2px 8px rgba(21, 128, 61, 0.25);
+      box-shadow: 0 2px 8px rgba(121, 173, 254, 0.28);
     }
     .size-preset-btn:hover {
-      border-color: #15803d;
-      color: #115e38;
+      border-color: #429eab;
+      color: #256f7b;
     }
     .col-resizer:hover,
     .col-resizer.resizing {
-      border-right-color: #15803d;
-      background-color: rgba(21, 128, 61, 0.16);
+      border-right-color: #429eab;
+      background-color: rgba(66, 158, 171, 0.16);
     }
 
-    /* 6-CARD DONEZO KPI STYLING: CARD 1 & CARD 6 DARK FOREST GREEN, CARDS 2-5 CLEAN WHITE */
+    /* 6-CARD MEDBOARD KPI STYLING: CARD 1 TEAL HERO, CARD 6 PASTEL BLUE HERO, CARDS 2-5 CLEAN WHITE */
     .bento-kpi {
       background: #ffffff;
-      border: 1px solid #eaecf0;
-      border-radius: 20px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+      border: 1px solid #e4edf3;
+      border-radius: 22px;
+      box-shadow: 0 6px 18px rgba(26, 43, 73, 0.035);
     }
     .bento-kpi:hover {
-      border-color: #86efac;
-      box-shadow: 0 10px 24px rgba(17, 94, 56, 0.08);
+      border-color: #7cc0cb;
+      box-shadow: 0 12px 26px rgba(66, 158, 171, 0.11);
     }
     .kpi-arrow-circle {
       width: 32px;
       height: 32px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 1px solid #d0d5dd;
-      color: #1e293b;
+      border-radius: 10px;
+      background: #f0f8fa;
+      border: 1px solid #d5ebf0;
+      color: #256f7b;
       font-size: 0.78rem;
     }
     .bento-kpi:hover .kpi-arrow-circle {
-      background: #115e38;
-      border-color: #115e38;
+      background: #429eab;
+      border-color: #429eab;
       color: #ffffff;
     }
     .bento-kpi.bento-kpi-hero-green {
-      background: linear-gradient(145deg, #157347 0%, #0d4a2c 62%, #062816 100%);
-      border-color: #0d4a2c;
+      background: linear-gradient(145deg, #4da5b2 0%, #388d9a 65%, #287480 100%);
+      border-color: #388d9a;
       color: #ffffff;
-      box-shadow: 0 12px 26px rgba(11, 65, 39, 0.24);
+      box-shadow: 0 12px 26px rgba(56, 141, 154, 0.25);
     }
     .bento-kpi.bento-kpi-dark-tracker {
-      background: linear-gradient(145deg, #0f5132 0%, #052012 100%);
-      border-color: #0b4127;
+      background: linear-gradient(145deg, #79adfe 0%, #5b92eb 100%);
+      border-color: #639af2;
       color: #ffffff;
-      box-shadow: 0 12px 26px rgba(6, 40, 22, 0.26);
+      box-shadow: 0 12px 26px rgba(91, 146, 235, 0.26);
     }
     .bento-kpi.kpi-hero .kpi-label,
     .bento-kpi.kpi-hero .kpi-value {
       color: #ffffff !important;
     }
     .bento-kpi.bento-kpi-hero-green .kpi-arrow-circle {
-      background: #ffffff;
-      border-color: #ffffff;
-      color: #0b4127;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #ffffff;
     }
     .bento-kpi.bento-kpi-dark-tracker .kpi-arrow-circle {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.2);
-      color: #86efac;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #ffffff;
     }
     .bento-kpi.kpi-hero:hover .kpi-arrow-circle {
-      background: #bbf7d0;
-      border-color: #bbf7d0;
-      color: #062816;
+      background: #f6be4f;
+      border-color: #f6be4f;
+      color: #1a2b49;
     }
     .kpi-hero-sub {
       font-size: 0.75rem;
       font-weight: 700;
-      color: rgba(255, 255, 255, 0.92);
+      color: rgba(255, 255, 255, 0.94);
     }
     .kpi-hero-pill {
       display: inline-block;
-      background: rgba(255, 255, 255, 0.14);
-      color: #bbf7d0;
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
       font-size: 0.71rem;
       font-weight: 600;
       padding: 3px 10px;
@@ -2078,14 +2726,14 @@
     }
     .kpi-trend-pill-green {
       background: transparent;
-      color: #15803d;
+      color: #2e8491;
       padding: 0;
       font-size: 0.76rem;
       font-weight: 700;
     }
     .kpi-trend-pill-blue {
       background: transparent;
-      color: #15803d;
+      color: #4a83e0;
       padding: 0;
       font-size: 0.75rem;
       font-weight: 700;
@@ -2105,10 +2753,10 @@
       font-weight: 700;
     }
     .konsul-hero-panel {
-      background: linear-gradient(135deg, #062816 0%, #115e38 55%, #15803d 100%);
+      background: linear-gradient(135deg, #287480 0%, #429eab 55%, #79adfe 100%);
     }
     .row-konsul-highlight {
-      background-color: #f0fdf4 !important;
+      background-color: #f0f9fb !important;
     }
 
     /* THEME TOGGLE BUTTONS (TOPBAR, LOGIN, SIDEBAR) */
@@ -2120,7 +2768,7 @@
       padding: 0 0.85rem;
       border-radius: 999px;
       border: 1px solid var(--border-subtle);
-      background: var(--surface-soft);
+      background: #ffffff;
       color: var(--text-primary);
       font-size: 0.76rem;
       font-weight: 700;
@@ -2128,17 +2776,17 @@
       transition: all 0.2s ease;
     }
     .theme-toggle-pill:hover {
-      background: #dcfce7;
-      border-color: #86efac;
-      color: #0b4127;
+      background: #dff3f6;
+      border-color: #7cc0cb;
+      color: #256f7b;
       transform: translateY(-1px);
     }
     .theme-toggle-pill i {
       font-size: 0.9rem;
-      color: #15803d;
+      color: #429eab;
     }
     [data-theme="dark"] .theme-toggle-pill i {
-      color: #a7f3d0;
+      color: #f6be4f;
     }
 
     /* SWATCH INDICATOR PILLS ON TOPBAR */
@@ -2148,7 +2796,7 @@
       gap: 3px;
       padding: 4px 7px;
       border-radius: 999px;
-      background: var(--surface-soft);
+      background: #ffffff;
       border: 1px solid var(--border-subtle);
     }
     .palette-dot {
@@ -2159,9 +2807,17 @@
       display: inline-block;
     }
 
-    /* DARK MODE OVERRIDES ACROSS COMPONENTS & BOOTSTRAP */
-    [data-theme="dark"] .donezo-sidebar,
-    [data-theme="dark"] .donezo-topbar,
+    /* DARK MODE OVERRIDES ACROSS MEDBOARD COMPONENTS & BOOTSTRAP */
+    [data-theme="dark"] .donezo-shell {
+      border-color: #1c3448;
+      background: var(--bg-canvas);
+    }
+    [data-theme="dark"] .donezo-sidebar {
+      background: linear-gradient(180deg, #163746 0%, #102834 100%) !important;
+      border-color: var(--border-subtle) !important;
+    }
+    [data-theme="dark"] .medboard-right-panel,
+    [data-theme="dark"] .medboard-action-card,
     [data-theme="dark"] .surface-card,
     [data-theme="dark"] .bento-kpi:not(.kpi-hero),
     [data-theme="dark"] .monitoring-size-bar,
@@ -2170,56 +2826,57 @@
       border-color: var(--border-subtle) !important;
       color: var(--text-primary) !important;
     }
-
-    [data-theme="dark"] .donezo-logo-circle {
-      background-color: #091e12 !important;
-      border-color: #34d399 !important;
-      color: #34d399 !important;
+    [data-theme="dark"] .medboard-stat-trio,
+    [data-theme="dark"] .medboard-recent-card,
+    [data-theme="dark"] .medboard-reminder-item {
+      background-color: var(--surface-soft) !important;
+      border-color: var(--border-subtle) !important;
+      color: var(--text-primary) !important;
     }
-
-    [data-theme="dark"] .sidebar-pin-btn {
-      background-color: #091e12;
-      border-color: #1e4d32;
-      color: #a7f3d0;
-    }
-
-    [data-theme="dark"] .sidebar-pin-btn:hover,
-    [data-theme="dark"] .donezo-sidebar.sidebar-expanded .sidebar-pin-btn {
-      background-color: #134e30;
-      border-color: #34d399;
-      color: #ecfdf5;
-    }
-
-    [data-theme="dark"] .donezo-canvas {
-      background-color: var(--bg-canvas) !important;
+    [data-theme="dark"] .medboard-profile-card-btn:hover,
+    [data-theme="dark"] .medboard-profile-card-btn[aria-expanded="true"] {
+      background-color: var(--surface-soft) !important;
       border-color: var(--border-subtle) !important;
     }
-
+    [data-theme="dark"] .donezo-logo-circle {
+      background-color: rgba(124, 192, 203, 0.16) !important;
+      border-color: #7cc0cb !important;
+      color: #7cc0cb !important;
+    }
+    [data-theme="dark"] .sidebar-pin-btn {
+      background-color: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #bae6fd;
+    }
+    [data-theme="dark"] .sidebar-pin-btn:hover,
+    [data-theme="dark"] .donezo-sidebar.sidebar-expanded .sidebar-pin-btn {
+      background-color: #1c3448;
+      border-color: #7cc0cb;
+      color: #f0f9ff;
+    }
+    [data-theme="dark"] .donezo-main {
+      background-color: var(--bg-canvas) !important;
+    }
     [data-theme="dark"] .donezo-brand-text,
     [data-theme="dark"] .text-dark,
     [data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3,
     [data-theme="dark"] h4, [data-theme="dark"] h5, [data-theme="dark"] h6 {
       color: var(--text-primary) !important;
     }
-
     [data-theme="dark"] .text-secondary {
       color: var(--text-secondary) !important;
     }
-
     [data-theme="dark"] .text-muted {
       color: var(--text-muted) !important;
     }
-
     [data-theme="dark"] .bg-white {
       background-color: var(--surface-card) !important;
       color: var(--text-primary) !important;
     }
-
     [data-theme="dark"] .bg-light {
       background-color: var(--surface-soft) !important;
       color: var(--text-primary) !important;
     }
-
     [data-theme="dark"] .border,
     [data-theme="dark"] .border-top,
     [data-theme="dark"] .border-bottom,
@@ -2227,7 +2884,6 @@
     [data-theme="dark"] .border-end {
       border-color: var(--border-subtle) !important;
     }
-
     [data-theme="dark"] .donezo-search-box,
     [data-theme="dark"] .donezo-icon-circle-btn,
     [data-theme="dark"] .donezo-user-profile,
@@ -2235,78 +2891,55 @@
     [data-theme="dark"] .service-filter-seg,
     [data-theme="dark"] .btn-donezo-soft,
     [data-theme="dark"] .btn-donezo-outline,
-    [data-theme="dark"] .size-preset-btn {
+    [data-theme="dark"] .size-preset-btn,
+    [data-theme="dark"] .theme-toggle-pill {
       background-color: var(--surface-soft) !important;
       border-color: var(--border-subtle) !important;
       color: var(--text-primary) !important;
     }
-
     [data-theme="dark"] .btn-donezo-outline i,
     [data-theme="dark"] .btn-donezo-soft i {
-      color: #34d399 !important;
+      color: #7cc0cb !important;
     }
-
     [data-theme="dark"] .donezo-search-box input {
       color: var(--text-primary) !important;
     }
     [data-theme="dark"] .donezo-search-box input::placeholder {
       color: var(--text-muted) !important;
     }
-
     [data-theme="dark"] .view-tab-btn,
     [data-theme="dark"] .service-seg-btn {
       color: var(--text-secondary) !important;
     }
-
     [data-theme="dark"] .view-tab-btn.active,
     [data-theme="dark"] .service-seg-btn.active,
     [data-theme="dark"] .size-preset-btn.active {
-      background: #15803d !important;
+      background: #429eab !important;
       color: #ffffff !important;
-      border-color: #34d399 !important;
+      border-color: #7cc0cb !important;
     }
-
-    [data-theme="dark"] .sidebar-link {
-      color: var(--text-secondary);
-    }
-    [data-theme="dark"] .sidebar-link:hover {
-      background: var(--surface-soft);
-      color: #ecfdf5;
-    }
-    [data-theme="dark"] .sidebar-link.active {
-      background: #163d27;
-      color: #ecfdf5;
-    }
-    [data-theme="dark"] .sidebar-link.active i {
-      color: #34d399;
-    }
-    [data-theme="dark"] .sidebar-link.active::before {
-      background: #34d399;
-    }
-
-    [data-theme="dark"] .bento-kpi.kpi-hero {
-      background: linear-gradient(145deg, #157347 0%, #062816 100%) !important;
-      border-color: #10b981 !important;
+    [data-theme="dark"] .bento-kpi.bento-kpi-hero-green {
+      background: linear-gradient(145deg, #256f7b 0%, #164e63 100%) !important;
+      border-color: #429eab !important;
     }
     [data-theme="dark"] .bento-kpi:not(.kpi-hero) .kpi-value {
-      color: #ecfdf5 !important;
+      color: #f0f9ff !important;
     }
     [data-theme="dark"] .bento-kpi:not(.kpi-hero) .kpi-label {
-      color: #a7f3d0 !important;
+      color: #bae6fd !important;
     }
     [data-theme="dark"] .bento-kpi:not(.kpi-hero) .kpi-arrow-circle {
       background: var(--surface-soft);
       border-color: var(--border-subtle);
-      color: #ecfdf5;
+      color: #f0f9ff;
     }
     [data-theme="dark"] .kpi-trend-pill-green,
     [data-theme="dark"] .kpi-trend-pill-blue {
-      color: #34d399 !important;
+      color: #7cc0cb !important;
     }
-
     [data-theme="dark"] .form-control,
     [data-theme="dark"] .form-select {
-      background-color: #07170e !important;
+      background-color: #0c1924 !important;
       border-color: var(--border-subtle) !important;
       color: var(--text-primary) !important;
     }
@@ -2315,10 +2948,9 @@
     }
     [data-theme="dark"] .form-control:focus,
     [data-theme="dark"] .form-select:focus {
-      border-color: #34d399 !important;
-      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2) !important;
+      border-color: #7cc0cb !important;
+      box-shadow: 0 0 0 3px rgba(124, 192, 203, 0.22) !important;
     }
-
     [data-theme="dark"] .table,
     [data-theme="dark"] .table-exec {
       color: var(--text-primary) !important;
@@ -2327,8 +2959,8 @@
       --bs-table-border-color: var(--border-subtle);
     }
     [data-theme="dark"] .table-exec thead th {
-      background: #07170e !important;
-      color: #a7f3d0 !important;
+      background: #0c1924 !important;
+      color: #bae6fd !important;
       border-bottom-color: var(--border-subtle) !important;
     }
     [data-theme="dark"] .table-exec tbody td {
@@ -2337,10 +2969,10 @@
       border-bottom-color: var(--border-subtle) !important;
     }
     [data-theme="dark"] .table-exec tbody tr:hover td {
-      background-color: #163d27 !important;
+      background-color: #1c3448 !important;
     }
     [data-theme="dark"] .row-konsul-highlight td {
-      background-color: #1b4b30 !important;
+      background-color: #1e3a52 !important;
     }
 
     /* ============================================================================
@@ -3670,14 +4302,14 @@
       <div>
         <div class="donezo-brand justify-content-between">
           <div class="donezo-brand-mark d-flex align-items-center gap-2 min-w-0">
-            <span class="donezo-logo-circle" title="Casemix Command Center BPJS"><i class="fa-solid fa-heart-pulse"></i></span>
+            <span class="donezo-logo-circle" title="MedBoard Casemix Command Center BPJS"><i class="fa-solid fa-plus"></i></span>
             <div class="donezo-brand-info">
-              <div class="donezo-brand-text">Casemix</div>
-              <span class="donezo-brand-sub">Command Center BPJS</span>
+              <div class="donezo-brand-text">Med<br class="d-none d-lg-inline">Board</div>
+              <span class="donezo-brand-sub">Casemix BPJS</span>
             </div>
           </div>
           <div class="d-flex align-items-center gap-1">
-            <button type="button" id="btnPinSidebar" class="sidebar-pin-btn d-none d-lg-inline-flex" onclick="toggleSidebarExpanded()" aria-expanded="false" aria-label="Perbesar Menu Samping" title="Perbesar Menu Samping">
+            <button type="button" id="btnPinSidebar" class="sidebar-pin-btn d-none d-lg-inline-flex" onclick="toggleSidebarExpanded()" aria-expanded="false" aria-label="Perbesar Menu Samping" title="Perbesar / Perkecil Menu Samping">
               <i id="iconToggleSidebar" class="fa-solid fa-bars"></i>
             </button>
             <button type="button" class="btn btn-sm btn-light d-lg-none rounded-circle" onclick="closeMobileSidebar()" title="Tutup Menu">
@@ -3690,17 +4322,17 @@
         <nav class="sidebar-nav">
           <button type="button" id="nav-side-all" class="sidebar-link active kronis-scoped-hidden" title="Dashboard Analitik" onclick="switchMainPage('DASHBOARD', 'ALL'); closeMobileSidebar();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-compass"></i>
+              <i class="fa-solid fa-house"></i>
               <span>Dashboard Analitik</span>
             </span>
           </button>
 
           <button type="button" id="nav-side-monitoring" class="sidebar-link kronis-scoped-hidden" title="Tabel Monitoring" onclick="switchMainPage('MONITORING', 'ALL'); closeMobileSidebar();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-table-list"></i>
+              <i class="fa-solid fa-heart-pulse"></i>
               <span>Tabel Monitoring</span>
             </span>
-            <span class="sidebar-count-pill" style="background:var(--donezo-tint); color:var(--donezo-green);" id="side-count-monitoring">0</span>
+            <span class="sidebar-count-pill" id="side-count-monitoring">0</span>
           </button>
 
           <button type="button" id="nav-side-utama" class="sidebar-link kronis-scoped-hidden" title="Berkas SEP Utama" onclick="switchMainPage('MONITORING', 'SEP_UTAMA'); closeMobileSidebar();">
@@ -3723,15 +4355,15 @@
               <i class="fa-solid fa-hourglass-half"></i>
               <span>Kasus Pending</span>
             </span>
-            <span class="sidebar-count-pill" style="background:#fef3c7; color:#d97706;" id="side-count-pending">0</span>
+            <span class="sidebar-count-pill" id="side-count-pending">0</span>
           </button>
 
           <button type="button" id="nav-side-kronis" class="sidebar-link" title="Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis)" onclick="switchMainPage('KRONIS', 'OBAT_KRONIS'); closeMobileSidebar();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-file-prescription" style="color:#0d9488;"></i>
+              <i class="fa-solid fa-file-prescription"></i>
               <span>Berkas Obat Kronis</span>
             </span>
-            <span class="sidebar-count-pill" style="background:#ccfbf1; color:#0f766e;" id="side-count-kronis">0</span>
+            <span class="sidebar-count-pill" id="side-count-kronis">0</span>
           </button>
 
           <button type="button" id="nav-side-timeline" class="sidebar-link kronis-scoped-hidden" title="Timeline Kerja & Kalender Deadline Casemix" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA'); closeMobileSidebar();">
@@ -3739,20 +4371,20 @@
               <i class="fa-regular fa-calendar-check"></i>
               <span>Timeline Kerja</span>
             </span>
-            <span class="sidebar-count-pill" style="background:#dcfce7; color:#15803d;" id="side-count-timeline">0</span>
+            <span class="sidebar-count-pill" id="side-count-timeline">0</span>
           </button>
 
           <button type="button" id="nav-side-notulensi" class="sidebar-link kronis-scoped-hidden" title="Notulensi Pertemuan Rapat Otomatis (Sheet Notulensi_Rapat)" onclick="switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT'); closeMobileSidebar();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-file-Waveform fa-microphone-lines" style="color:#0284c7;"></i>
+              <i class="fa-solid fa-microphone-lines"></i>
               <span>Notulensi Rapat</span>
             </span>
-            <span class="sidebar-count-pill" style="background:#e0f2fe; color:#0369a1;" id="side-count-notulensi">0</span>
+            <span class="sidebar-count-pill" id="side-count-notulensi">0</span>
           </button>
 
           <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-code-merge text-success"></i>
+              <i class="fa-solid fa-code-merge"></i>
               <span>Import Gabungan SIMRS</span>
             </span>
           </button>
@@ -3765,11 +4397,11 @@
           </button>
         </nav>
 
-        <div class="sidebar-section-label mt-3">General</div>
+        <div class="sidebar-section-label mt-3">General &amp; Akun</div>
         <nav class="sidebar-nav">
           <button type="button" class="sidebar-link kronis-scoped-hidden" title="Generator & Export PDF Laporan JKN (Bulanan / Triwulan / Tahunan)" onclick="closeMobileSidebar(); bukaModalLaporanPdfJkn();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-file-pdf text-danger"></i>
+              <i class="fa-solid fa-file-pdf"></i>
               <span>Laporan PDF JKN</span>
             </span>
           </button>
@@ -3777,74 +4409,79 @@
           <button type="button" class="sidebar-link" title="Panduan & SOP" onclick="closeMobileSidebar(); bukaModalPanduanDatabase();">
             <span class="sidebar-link-left">
               <i class="fa-regular fa-circle-question"></i>
-              <span>Panduan & SOP</span>
+              <span>Panduan &amp; SOP</span>
             </span>
           </button>
 
           <button type="button" class="sidebar-link" id="side-nav-github-sync" title="Sinkronisasi Kode GitHub & Loader.gs (Cara B)" onclick="closeMobileSidebar(); window.openGitHubLoaderSyncModal();">
             <span class="sidebar-link-left">
-              <i class="fa-brands fa-github" id="sidebarGitHubSyncIcon" style="color:#047857;"></i>
+              <i class="fa-brands fa-github" id="sidebarGitHubSyncIcon"></i>
               <span>Sinkron Kode GitHub</span>
             </span>
-            <span class="sidebar-badge" id="side-badge-github-sync" style="background:#ecfdf5;color:#047857;font-size:0.65rem;">SIAP</span>
+            <span class="sidebar-badge" id="side-badge-github-sync" style="background:rgba(255,255,255,0.22);color:#ffffff;font-size:0.65rem;">SIAP</span>
           </button>
 
-          <button type="button" class="sidebar-link" title="Pengaturan Akun" onclick="closeMobileSidebar(); openModalAccount();">
+          <button type="button" class="sidebar-link" title="Profil & Pengaturan Akun" onclick="closeMobileSidebar(); openModalAccount();">
             <span class="sidebar-link-left">
-              <i class="fa-solid fa-gear"></i>
+              <i class="fa-regular fa-user"></i>
               <span>Pengaturan Akun</span>
-            </span>
-          </button>
-
-          <button type="button" class="sidebar-link text-danger" title="Logout" onclick="closeMobileSidebar(); logoutUser();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-arrow-right-from-bracket text-danger"></i>
-              <span>Logout</span>
             </span>
           </button>
         </nav>
       </div>
 
-      <!-- BOTTOM PROMO / SYNC DRIVE CARD -->
-      <div class="sidebar-promo-card" title="Sinkronisasi Berkas Google Drive">
-        <div class="sidebar-promo-icon" onclick="triggerSyncDrive(event)" title="Klik untuk Sinkronkan Drive">
-          <i class="fa-brands fa-google-drive"></i>
+      <!-- BOTTOM PROMO / SYNC DRIVE CARD & MEDBOARD LOGOUT FOOTER -->
+      <div>
+        <div class="sidebar-promo-card" title="Sinkronisasi Berkas Google Drive">
+          <div class="sidebar-promo-icon" onclick="triggerSyncDrive(event)" title="Klik untuk Sinkronkan Drive">
+            <i class="fa-brands fa-google-drive"></i>
+          </div>
+          <div class="sidebar-promo-details">
+            <div class="fw-bold" style="font-size: 0.88rem; line-height: 1.25;">Sinkronisasi Berkas Drive</div>
+            <div style="font-size: 0.69rem; opacity: 0.9; margin: 0.25rem 0 0.75rem 0;">Tautkan otomatis PDF klaim ke database Spreadsheet</div>
+            <button type="button" class="btn-sidebar-green mb-1 mutasi-only-control" onclick="triggerSyncDrive(event)">
+              <i class="fa-solid fa-rotate me-1"></i> Sinkronkan Drive
+            </button>
+            <button type="button" class="btn btn-link btn-sm text-white text-decoration-none w-100 p-0 mt-1" style="font-size: 0.69rem; opacity: 0.92;" onclick="bukaFolderBulanan()">
+              <i class="fa-solid fa-folder-open me-1"></i> Buka Folder Utama
+            </button>
+          </div>
         </div>
-        <div class="sidebar-promo-details">
-          <div class="fw-bold" style="font-size: 0.92rem; line-height: 1.25;">Sinkronisasi Berkas Google Drive</div>
-          <div style="font-size: 0.7rem; opacity: 0.85; margin: 0.25rem 0 0.85rem 0;">Tautkan otomatis PDF klaim ke database Spreadsheet</div>
-          <button type="button" class="btn-sidebar-green mb-1 mutasi-only-control" onclick="triggerSyncDrive(event)">
-            <i class="fa-solid fa-rotate me-1"></i> Sinkronkan Drive
-          </button>
-          <button type="button" class="btn btn-link btn-sm text-white text-decoration-none w-100 p-0 mt-1" style="font-size: 0.7rem; opacity: 0.9;" onclick="bukaFolderBulanan()">
-            <i class="fa-solid fa-folder-open me-1"></i> Buka Folder Utama
-          </button>
-        </div>
+
+        <button type="button" class="medboard-sidebar-logout" title="Keluar Sesi (Logout)" onclick="closeMobileSidebar(); logoutUser();">
+          <span>Logout</span>
+          <i class="fa-solid fa-arrow-right-long"></i>
+        </button>
       </div>
     </aside>
 
     <!-- MAIN CONTENT COLUMN -->
     <div class="donezo-main">
 
-      <!-- TOP SEARCH & USER BAR -->
+      <!-- TOP MEDBOARD GREETING, SEARCH & PROFILE DROPDOWN BAR -->
       <header class="donezo-topbar">
-        <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 200px;">
+        <div class="d-flex align-items-center gap-3">
           <button type="button" class="mobile-menu-toggle-btn" onclick="toggleMobileSidebar()" title="Buka Menu Navigasi">
             <i class="fa-solid fa-bars"></i>
           </button>
-          <div class="donezo-search-box">
-            <i class="fa-solid fa-magnifying-glass text-muted"></i>
-            <input type="text" id="topSearchInput" placeholder="Cari SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'NOTULENSI'){ const ns=document.getElementById('ntl-search-input'); if(ns){ns.value=this.value;} if(typeof renderNotulensiRapatTableUI === 'function'){ renderNotulensiRapatTableUI(); } return; } if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
-            <span class="donezo-kbd-badge">⌘K</span>
+          <div class="medboard-greeting-block">
+            <h1 class="medboard-greeting-title">Hello, <span id="medboard-greet-name">User</span>!</h1>
+            <div class="medboard-greeting-date" id="medboard-greet-date">Casemix Command Center BPJS Kesehatan</div>
           </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <div class="palette-swatch-bar d-none d-xl-inline-flex" title="Donezo Forest Emerald Palette: #062816 · #115e38 · #15803d · #10b981 · #ffffff">
-            <span class="palette-dot" style="background:#062816;"></span>
-            <span class="palette-dot" style="background:#115e38;"></span>
-            <span class="palette-dot" style="background:#15803d;"></span>
-            <span class="palette-dot" style="background:#10b981;"></span>
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end flex-grow-1">
+          <div class="donezo-search-box">
+            <i class="fa-solid fa-magnifying-glass text-muted"></i>
+            <input type="text" id="topSearchInput" placeholder="Search SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'NOTULENSI'){ const ns=document.getElementById('ntl-search-input'); if(ns){ns.value=this.value;} if(typeof renderNotulensiRapatTableUI === 'function'){ renderNotulensiRapatTableUI(); } return; } if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
+            <span class="donezo-kbd-badge">⌘K</span>
+          </div>
+
+          <div class="palette-swatch-bar d-none d-xxl-inline-flex" title="MedBoard Palette: #7cc0cb · #429eab · #79adfe · #f6be4f · #ffffff">
+            <span class="palette-dot" style="background:#7cc0cb;"></span>
+            <span class="palette-dot" style="background:#429eab;"></span>
+            <span class="palette-dot" style="background:#79adfe;"></span>
+            <span class="palette-dot" style="background:#f6be4f;"></span>
             <span class="palette-dot" style="background:#ffffff;"></span>
           </div>
 
@@ -3855,7 +4492,7 @@
 
           <button type="button" class="donezo-icon-circle-btn position-relative" id="btnTopbarGitHubSync" onclick="window.openGitHubLoaderSyncModal()" title="Sinkronisasi Kode GitHub & Loader.gs (Cara B)">
             <i class="fa-brands fa-github" id="topbarGitHubSyncIcon"></i>
-            <span id="topbarGitHubSyncDot" style="position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#10b981;border:1.5px solid #fff;"></span>
+            <span id="topbarGitHubSyncDot" style="position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#429eab;border:1.5px solid #fff;"></span>
           </button>
           <button type="button" class="donezo-icon-circle-btn btn-tarik-data-manual" onclick="tarikDataSpreadsheetManual(event)" title="Tarik & Segarkan Data dari Google Spreadsheet">
             <i class="fa-solid fa-arrows-rotate"></i>
@@ -3864,19 +4501,74 @@
             <i class="fa-regular fa-circle-question"></i>
           </button>
 
-          <div class="donezo-user-profile" id="user-badge">
-            <div class="donezo-avatar">
-              <i class="fa-solid fa-user-doctor"></i>
-            </div>
-            <div>
-              <div class="fw-bold text-dark" style="font-size: 0.86rem; line-height: 1.2;" id="nav-nama">User</div>
-              <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                <div class="text-muted" style="font-size: 0.72rem;" id="nav-role">Role</div>
-                <button type="button" id="btn-switch-role-header" class="btn btn-sm py-0 px-1.5 fw-bold d-none" style="font-size:0.63rem; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; line-height:1.35;" onclick="bukaModalPilihRoleSesi(false)" title="Akun Anda memiliki Rangkap Role — Klik untuk mengganti Role aktif tanpa perlu logout">
-                  <i class="fa-solid fa-repeat me-1"></i>Ganti Role
-                </button>
+          <!-- CLICKABLE USER PROFILE DROPDOWN (PENGATURAN AKUN / GANTI PASSWORD / GANTI ROLE / LOGOUT) -->
+          <div class="dropdown">
+            <div class="donezo-user-profile medboard-profile-trigger dropdown-toggle" id="user-badge" data-bs-toggle="dropdown" aria-expanded="false" role="button" title="Klik untuk membuka Pengaturan Akun, Ganti Password, Ganti Role, atau Logout">
+              <div class="donezo-avatar">
+                <i class="fa-solid fa-user-doctor"></i>
+              </div>
+              <div class="text-start">
+                <div class="fw-bold text-dark" style="font-size: 0.84rem; line-height: 1.2;" id="nav-nama">User</div>
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                  <div class="text-muted" style="font-size: 0.7rem;" id="nav-role">Role</div>
+                </div>
               </div>
             </div>
+            <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu shadow-lg" aria-labelledby="user-badge">
+              <li>
+                <div class="px-3 py-2 border-bottom mb-1">
+                  <div class="fw-bolder text-dark" style="font-size:0.86rem;" id="topbar-dropdown-nama">User</div>
+                  <div class="text-muted" style="font-size:0.72rem;" id="topbar-dropdown-role">Role Aktif</div>
+                </div>
+              </li>
+              <li><h6 class="dropdown-header">Akun &amp; Keamanan</h6></li>
+              <li>
+                <button type="button" class="dropdown-item donezo-dropdown-item" onclick="openModalAccount()">
+                  <span class="donezo-dropdown-icon" style="background:#dff3f6; color:#256f7b;"><i class="fa-solid fa-user-gear"></i></span>
+                  <div>
+                    <div class="fw-bold">Pengaturan Akun &amp; Password</div>
+                    <div class="text-muted" style="font-size:0.68rem;">Ubah username, password &amp; kelola user</div>
+                  </div>
+                </button>
+              </li>
+              <li>
+                <button type="button" id="btn-switch-role-header" class="dropdown-item donezo-dropdown-item d-none" onclick="bukaModalPilihRoleSesi(false)" title="Akun Anda memiliki Rangkap Role — Klik untuk mengganti Role aktif tanpa perlu logout">
+                  <span class="donezo-dropdown-icon" style="background:#e7f0ff; color:#3b76dd;"><i class="fa-solid fa-repeat"></i></span>
+                  <div>
+                    <div class="fw-bold">Ganti Role Aktif</div>
+                    <div class="text-muted" style="font-size:0.68rem;">Beralih sesi role tanpa perlu logout</div>
+                  </div>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="dropdown-item donezo-dropdown-item" onclick="toggleTheme()">
+                  <span class="donezo-dropdown-icon" style="background:#fff4db; color:#c88719;"><i class="fa-solid fa-circle-half-stroke"></i></span>
+                  <div>
+                    <div class="fw-bold">Ubah Mode Tampilan</div>
+                    <div class="text-muted" style="font-size:0.68rem;">Beralih antara Light Mode &amp; Dark Mode</div>
+                  </div>
+                </button>
+              </li>
+              <li class="kronis-scoped-hidden">
+                <button type="button" class="dropdown-item donezo-dropdown-item" onclick="window.openGitHubLoaderSyncModal()">
+                  <span class="donezo-dropdown-icon" style="background:#eef5f9; color:#334155;"><i class="fa-brands fa-github"></i></span>
+                  <div>
+                    <div class="fw-bold">Sinkron Kode GitHub</div>
+                    <div class="text-muted" style="font-size:0.68rem;">Pembaruan Loader.gs &amp; repositori</div>
+                  </div>
+                </button>
+              </li>
+              <li><hr class="dropdown-divider my-1"></li>
+              <li>
+                <button type="button" class="dropdown-item donezo-dropdown-item text-danger" onclick="logoutUser()">
+                  <span class="donezo-dropdown-icon" style="background:#ffe4e6; color:#e11d48;"><i class="fa-solid fa-arrow-right-from-bracket"></i></span>
+                  <div>
+                    <div class="fw-bold text-danger">Logout / Keluar Sesi</div>
+                    <div class="text-muted" style="font-size:0.68rem;">Akhiri sesi kerja akun saat ini</div>
+                  </div>
+                </button>
+              </li>
+            </ul>
           </div>
         </div>
       </header>
@@ -3884,193 +4576,332 @@
       <!-- MAIN DASHBOARD SURFACE -->
       <div class="donezo-canvas">
 
-        <!-- HEADER HALAMAN 1: DASHBOARD ANALITIK (DENGAN MENU DROPDOWN TERSTRUKTUR & RAPI) -->
-        <div id="header-page-dashboard" class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-          <div>
-            <h2 class="fw-bolder text-dark mb-1" data-gsap-title="immediate" style="font-size: 1.8rem; letter-spacing: -0.03em;">Dashboard Analisa Klaim BPJS</h2>
-            <div class="text-muted" style="font-size: 0.85rem;">Pantau, prioritaskan, dan selesaikan verifikasi berkas klaim BPJS Kesehatan dengan mudah.</div>
+        <!-- HEADER HALAMAN 1: DASHBOARD ANALITIK (GAYA MEDBOARD: 2-CARD HERO BANNER + 3 QUICK ACTION CARDS + TOOLBAR DROPDOWN) -->
+        <div id="header-page-dashboard" class="mb-3">
+          <!-- MEDBOARD 2-CARD HERO ROW (WELCOME BACK TEAL CARD + LATEST RESULTS PASTEL BLUE CARD) -->
+          <div class="medboard-hero-grid">
+            <!-- CARD KIRI: WELCOME BACK... (SOFT TEAL + WARM YELLOW ACCENT + ILLUSTRATION + TOMBOL +) -->
+            <div class="medboard-welcome-card">
+              <div class="medboard-welcome-content">
+                <h2 class="medboard-welcome-title" data-gsap-title="immediate">Welcome back...</h2>
+                <div class="medboard-welcome-sub">
+                  Pantau, prioritaskan, dan selesaikan verifikasi berkas klaim BPJS Kesehatan dengan cepat &amp; akurat.
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <button type="button" class="medboard-plus-circle-btn mutasi-only-control" onclick="openModalInput()" title="Input Pasien / SEP Baru">
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+                  <button type="button" class="btn btn-sm fw-bold px-3 py-2 mutasi-only-control" style="background:rgba(255,255,255,0.2); color:#ffffff; border:1px solid rgba(255,255,255,0.45); border-radius:12px; font-size:0.76rem;" onclick="openModalInput()">
+                    <i class="fa-solid fa-file-circle-plus me-1"></i> Input Pasien / SEP
+                  </button>
+                  <button type="button" class="btn btn-sm fw-bold px-3 py-2" style="background:#ffffff; color:#256f7b; border:none; border-radius:12px; font-size:0.76rem;" onclick="switchMainPage('MONITORING', 'ALL')">
+                    <i class="fa-solid fa-table-list me-1"></i> Tabel Monitoring
+                  </button>
+                </div>
+              </div>
+
+              <!-- MEDICAL CLINICIAN SVG ILLUSTRATION (MATCHING MEDBOARD REFERENCE) -->
+              <div class="medboard-welcome-illust" aria-hidden="true">
+                <svg viewBox="0 0 180 190" width="152" height="168" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M22 185C16 156 26 136 42 128L46 185H22Z" fill="#79ADFE" opacity="0.72"/>
+                  <path d="M52 108C52 96 64 90 90 90C116 90 128 96 132 110L144 188H42L52 108Z" fill="#FFFFFF"/>
+                  <path d="M77 90L90 132L103 90" stroke="#7CC0CB" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M74 44C74 29 86 22 102 25C118 28 126 44 128 64C130 82 140 94 134 106C128 116 112 110 106 96" fill="#8C4A27"/>
+                  <rect x="81" y="68" width="18" height="24" rx="9" fill="#F9D2B8"/>
+                  <ellipse cx="90" cy="52" rx="18" ry="21" fill="#F9D2B8"/>
+                  <path d="M72 48C74 33 88 26 105 32C113 35 118 44 118 54C110 46 98 42 84 44C78 45 75 47 72 48Z" fill="#7A3E1D"/>
+                  <circle cx="84" cy="52" r="4.5" stroke="#256F7B" stroke-width="1.8"/>
+                  <circle cx="97" cy="52" r="4.5" stroke="#256F7B" stroke-width="1.8"/>
+                  <line x1="88.5" y1="52" x2="92.5" y2="52" stroke="#256F7B" stroke-width="1.8"/>
+                  <path d="M86 61C88.5 63 92.5 63 95 61" stroke="#B4654A" stroke-width="1.8" stroke-linecap="round"/>
+                  <rect x="46" y="122" width="38" height="48" rx="6" transform="rotate(-6 46 122)" fill="#355C7D" stroke="#FFFFFF" stroke-width="2"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- CARD KANAN: LATEST RESULTS (PASTEL BLUE + 3 PARAMETER PROGRESS BARS) -->
+            <div class="medboard-results-card">
+              <div>
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <h3 class="medboard-results-title">Latest results</h3>
+                    <div class="medboard-results-sub" id="mb-results-subtitle">Progres kelengkapan &amp; verifikasi berkas klaim periode aktif</div>
+                  </div>
+                  <span class="badge rounded-pill" style="background:rgba(255,255,255,0.22); color:#ffffff; font-size:0.7rem;" id="mb-results-total-pill">0 Berkas</span>
+                </div>
+              </div>
+
+              <div>
+                <div class="medboard-param-row" onclick="quickFilterStatus('LENGKAP')" style="cursor:pointer;" title="Klik untuk memfilter berkas Siap Klaim (Lengkap)">
+                  <span class="medboard-param-label">
+                    <span class="medboard-param-dot" style="background:#ffffff;"></span>
+                    <span>Siap Klaim</span>
+                  </span>
+                  <div class="medboard-param-track">
+                    <div class="medboard-param-fill" id="mb-bar-siap" style="width:0%; background:#ffffff;"></div>
+                  </div>
+                  <span class="medboard-param-val" id="mb-val-siap">0 (0%)</span>
+                </div>
+
+                <div class="medboard-param-row" onclick="switchMainPage('MONITORING', 'ALL')" style="cursor:pointer;" title="Progres Berkas Sudah Koding ICD">
+                  <span class="medboard-param-label">
+                    <span class="medboard-param-dot" style="background:#9be2eb;"></span>
+                    <span>Sudah Koding</span>
+                  </span>
+                  <div class="medboard-param-track">
+                    <div class="medboard-param-fill" id="mb-bar-koding" style="width:0%; background:#9be2eb;"></div>
+                  </div>
+                  <span class="medboard-param-val" id="mb-val-koding">0 (0%)</span>
+                </div>
+
+                <div class="medboard-param-row" onclick="switchMainPage('MONITORING', 'PENDING')" style="cursor:pointer;" title="Klik untuk membuka berkas Kasus Pending BPJS">
+                  <span class="medboard-param-label">
+                    <span class="medboard-param-dot" style="background:#f6be4f;"></span>
+                    <span>Kasus Pending</span>
+                  </span>
+                  <div class="medboard-param-track">
+                    <div class="medboard-param-fill" id="mb-bar-pending" style="width:0%; background:#f6be4f;"></div>
+                  </div>
+                  <span class="medboard-param-val" id="mb-val-pending">0 kasus</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <!-- 1. TOMBOL AKSI UTAMA: INPUT PASIEN / SEP -->
-            <button type="button" class="btn-donezo-primary mutasi-only-control" onclick="openModalInput()">
-              <i class="fa-solid fa-plus"></i> Input Pasien / SEP
-            </button>
-
-            <!-- 2. DROPDOWN MENU: IMPORT DATA -->
-            <div class="dropdown mutasi-only-control">
-              <button class="btn-donezo-outline fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="border-color:#059669; color:#065f46; background:#ecfdf5;">
-                <i class="fa-solid fa-file-import text-success"></i> Import Data
+          <!-- MEDBOARD 3 QUICK ACTION CARDS (DIAGNOSIS / TESTS / DRUGS LAYOUT WITH TOP-RIGHT + BADGE) & DROPDOWN TOOLBAR -->
+          <div class="medboard-action-grid">
+            <!-- ACTION CARD 1: DIAGNOSIS & KODING ICD / IMPORT DATA -->
+            <div class="medboard-action-card" onclick="bukaModalMasterIcd()" title="Klik untuk membuka Kamus Master ICD e-Klaim, atau klik tombol (+) untuk Import Gabungan SIMRS">
+              <button type="button" class="medboard-action-plus mutasi-only-control" style="background:#dff3f6; color:#256f7b;" onclick="event.stopPropagation(); bukaModalImportGabungan();" title="Import Gabungan 3 Sumber (Histori SIMRS + Validasi + E-Klaim)">
+                <i class="fa-solid fa-plus"></i>
               </button>
-              <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu">
-                <li><h6 class="dropdown-header">Rekonsiliasi &amp; Import Berkas</h6></li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalImportGabungan()">
-                    <span class="donezo-dropdown-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-code-merge"></i></span>
-                    <div>
-                      <div class="fw-bold">Import Gabungan 3 Sumber</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Histori SIMRS + Validasi + E-Klaim</div>
-                    </div>
-                  </button>
-                </li>
-                <li>
-                  <label class="dropdown-item donezo-dropdown-item mb-0">
-                    <span class="donezo-dropdown-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fa-solid fa-file-lines"></i></span>
-                    <div>
-                      <div class="fw-bold">Import Rekap / E-Klaim TXT</div>
-                      <div class="text-muted" style="font-size:0.68rem;">File Excel Rekap atau TXT UNENC E-Klaim</div>
-                    </div>
-                    <input type="file" id="excel_reguler_upload" accept=".xlsx, .xls, .csv, .txt, .tsv" class="d-none" onchange="uploadExcelReguler(event)">
-                  </label>
-                </li>
-                <li>
-                  <label class="dropdown-item donezo-dropdown-item mb-0">
-                    <span class="donezo-dropdown-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fa-solid fa-bed"></i></span>
-                    <div>
-                      <div class="fw-bold">Import Semongko Ranap</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Sinkron Kamar &amp; Ruangan Rawat Inap</div>
-                    </div>
-                    <input type="file" id="excel_semongko_upload" accept=".xlsx, .xls, .csv" class="d-none" onchange="uploadExcelSemongko(event)">
-                  </label>
-                </li>
-                <li>
-                  <label class="dropdown-item donezo-dropdown-item mb-0">
-                    <span class="donezo-dropdown-icon" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-clock-rotate-left"></i></span>
-                    <div>
-                      <div class="fw-bold">Import Klaim Pending BPJS</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Laporan Excel Pending RITL / RJTL</div>
-                    </div>
-                    <input type="file" id="excel_pending_upload" accept=".xlsx, .xls" class="d-none" onchange="uploadExcelPending(event)">
-                  </label>
-                </li>
-                <li><hr class="dropdown-divider my-1"></li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="downloadTemplateReguler()">
-                    <span class="donezo-dropdown-icon" style="background:#f1f5f9; color:#475569;"><i class="fa-solid fa-download"></i></span>
-                    <div>
-                      <div class="fw-bold">Unduh Template Reguler</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Format Standar Excel Rawat Inap &amp; Jalan</div>
-                    </div>
-                  </button>
-                </li>
-              </ul>
+              <div class="medboard-action-icon" style="background:#dff3f6; color:#2e8491;">
+                <i class="fa-solid fa-clipboard-check"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="medboard-action-title">Diagnosis &amp; ICD</div>
+                <div class="medboard-action-sub" id="mb-card-sub-diagnosis">Master ICD-10/9 &amp; Import SIMRS</div>
+              </div>
             </div>
 
-            <!-- 3. DROPDOWN MENU: EXPORT & LAPORAN -->
-            <div class="dropdown">
-              <button class="btn-donezo-outline fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fa-solid fa-file-export text-danger"></i> Export &amp; Laporan
+            <!-- ACTION CARD 2: TESTS & VERIFIKASI BERKAS PDF -->
+            <div class="medboard-action-card" onclick="switchMainPage('MONITORING', 'ALL')" title="Klik untuk membuka Tabel Monitoring Berkas Klaim, atau klik tombol (+) untuk Sinkronisasi PDF Drive">
+              <button type="button" class="medboard-action-plus mutasi-only-control" style="background:#e7f0ff; color:#3b76dd;" onclick="event.stopPropagation(); triggerSyncDrive(event);" title="Sinkronkan PDF Klaim dari Google Drive">
+                <i class="fa-solid fa-plus"></i>
               </button>
-              <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu">
-                <li><h6 class="dropdown-header">Laporan Resmi &amp; Ekspor Data</h6></li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalLaporanPdfJkn()">
-                    <span class="donezo-dropdown-icon" style="background:#fee2e2; color:#dc2626;"><i class="fa-solid fa-file-pdf"></i></span>
-                    <div>
-                      <div class="fw-bold">Laporan PDF JKN Resmi</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Laporan Bulanan, Triwulan I-IV &amp; Tahunan</div>
-                    </div>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="exportFilteredExcel('FILTERED')">
-                    <span class="donezo-dropdown-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-file-excel"></i></span>
-                    <div>
-                      <div class="fw-bold">Export Excel (.xlsx)</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Unduh data sesuai filter periode aktif</div>
-                    </div>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="exportFilteredCSV()">
-                    <span class="donezo-dropdown-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fa-solid fa-file-csv"></i></span>
-                    <div>
-                      <div class="fw-bold">Export CSV (.csv)</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Format teks tabular untuk olah data</div>
-                    </div>
-                  </button>
-                </li>
-              </ul>
+              <div class="medboard-action-icon" style="background:#e7f0ff; color:#4f89eb;">
+                <i class="fa-solid fa-microscope"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="medboard-action-title">Verifikasi &amp; PDF</div>
+                <div class="medboard-action-sub" id="mb-card-sub-tests">Arsip PDF Klaim &amp; Monitoring</div>
+              </div>
             </div>
 
-            <!-- 4. DROPDOWN MENU: ALAT & GOOGLE DRIVE -->
-            <div class="dropdown">
-              <button class="btn-donezo-outline fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fa-brands fa-google-drive text-success"></i> Alat &amp; Drive
+            <!-- ACTION CARD 3: DRUGS / OBAT KRONIS & LAPORAN JKN -->
+            <div class="medboard-action-card" onclick="if(!isAdminBerkasUser_()){ switchMainPage('KRONIS', 'OBAT_KRONIS'); } else { bukaModalLaporanPdfJkn(); }" title="Klik untuk membuka Berkas Obat Kronis / Laporan Resmi JKN">
+              <button type="button" class="medboard-action-plus" style="background:#fff4db; color:#c88719;" onclick="event.stopPropagation(); bukaModalLaporanPdfJkn();" title="Buka Generator Laporan PDF JKN Resmi">
+                <i class="fa-solid fa-plus"></i>
               </button>
-              <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu">
-                <li><h6 class="dropdown-header">Google Drive &amp; Master Database</h6></li>
-                <li class="mutasi-only-control">
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="triggerSyncDrive(event)">
-                    <span class="donezo-dropdown-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-rotate"></i></span>
-                    <div>
-                      <div class="fw-bold">Sinkronkan Berkas Drive</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Tautkan otomatis PDF klaim ke Spreadsheet</div>
-                    </div>
-                  </button>
-                </li>
-                <li class="berkas-super-only-control d-none">
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalCekIsiPdf()">
-                    <span class="donezo-dropdown-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-file-circle-check"></i></span>
-                    <div>
-                      <div class="fw-bold">Cek Ulang Isi PDF</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Verifikasi cepat isi PDF, tandai Sesuai/Kurang &amp; ganti file (Admin Berkas &amp; Super Admin)</div>
-                    </div>
-                  </button>
-                </li>
-                <li class="mutasi-only-control">
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalUploadBanyakPdf()">
-                    <span class="donezo-dropdown-icon" style="background:#fee2e2; color:#dc2626;"><i class="fa-solid fa-file-arrow-up"></i></span>
-                    <div>
-                      <div class="fw-bold">Upload Banyak PDF</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Unggah massal PDF revisi Pending via No. SEP</div>
-                    </div>
-                  </button>
-                </li>
-                <li class="mutasi-only-control">
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalRapikanDriveMassal()">
-                    <span class="donezo-dropdown-icon" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-folder-tree"></i></span>
-                    <div>
-                      <div class="fw-bold">Rapikan Drive Massal</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Tata struktur folder 5 tingkat otomatis</div>
-                    </div>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaFolderBulanan()">
-                    <span class="donezo-dropdown-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fa-solid fa-folder-open"></i></span>
-                    <div>
-                      <div class="fw-bold">Buka Folder Utama Drive</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Akses penyimpanan PDF klaim di Google Drive</div>
-                    </div>
-                  </button>
-                </li>
-                <li><hr class="dropdown-divider my-1"></li>
-                <li class="mutasi-only-control">
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalMasterIcd()">
-                    <span class="donezo-dropdown-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fa-solid fa-book-medical"></i></span>
-                    <div>
-                      <div class="fw-bold">Sheet Master ICD e-Klaim</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Kelola kamus kode ICD-10 &amp; ICD-9-CM</div>
-                    </div>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalPanduanDatabase()">
-                    <span class="donezo-dropdown-icon" style="background:#f1f5f9; color:#475569;"><i class="fa-solid fa-book-open-reader"></i></span>
-                    <div>
-                      <div class="fw-bold">Panduan &amp; SOP Casemix</div>
-                      <div class="text-muted" style="font-size:0.68rem;">Urutan baku upload &amp; aturan database</div>
-                    </div>
-                  </button>
-                </li>
-              </ul>
+              <div class="medboard-action-icon" style="background:#fff4db; color:#e09f2d;">
+                <i class="fa-solid fa-pills"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="medboard-action-title">Obat Kronis &amp; JKN</div>
+                <div class="medboard-action-sub" id="mb-card-sub-drugs">Resep Kronis &amp; Laporan PDF JKN</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BARIS TOMBOL AKSI CEPAT & DROPDOWN LENGKAP (IMPORT DATA, EXPORT & LAPORAN, ALAT & DRIVE) -->
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge rounded-pill px-3 py-1.5 fw-bold" style="background:#dff3f6; color:#256f7b; font-size:0.73rem;">
+                <i class="fa-solid fa-chart-pie me-1"></i> Ringkasan KPI &amp; Analitik Klaim
+              </span>
             </div>
 
-            <!-- 5. TOMBOL LANGSUNG KE TABEL MONITORING -->
-            <button type="button" class="btn-donezo-soft fw-bold" onclick="switchMainPage('MONITORING', 'ALL')">
-              <i class="fa-solid fa-table-list"></i> Tabel Monitoring
-            </button>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <!-- 1. TOMBOL AKSI UTAMA: INPUT PASIEN / SEP -->
+              <button type="button" class="btn-donezo-primary mutasi-only-control" onclick="openModalInput()">
+                <i class="fa-solid fa-plus"></i> Input Pasien / SEP
+              </button>
+
+              <!-- 2. DROPDOWN MENU: IMPORT DATA -->
+              <div class="dropdown mutasi-only-control">
+                <button class="btn-donezo-outline fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="border-color:#7cc0cb; color:#256f7b; background:#f2fbfd;">
+                  <i class="fa-solid fa-file-import"></i> Import Data
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu">
+                  <li><h6 class="dropdown-header">Rekonsiliasi &amp; Import Berkas</h6></li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalImportGabungan()">
+                      <span class="donezo-dropdown-icon" style="background:#dff3f6; color:#256f7b;"><i class="fa-solid fa-code-merge"></i></span>
+                      <div>
+                        <div class="fw-bold">Import Gabungan 3 Sumber</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Histori SIMRS + Validasi + E-Klaim</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li>
+                    <label class="dropdown-item donezo-dropdown-item mb-0">
+                      <span class="donezo-dropdown-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fa-solid fa-file-lines"></i></span>
+                      <div>
+                        <div class="fw-bold">Import Rekap / E-Klaim TXT</div>
+                        <div class="text-muted" style="font-size:0.68rem;">File Excel Rekap atau TXT UNENC E-Klaim</div>
+                      </div>
+                      <input type="file" id="excel_reguler_upload" accept=".xlsx, .xls, .csv, .txt, .tsv" class="d-none" onchange="uploadExcelReguler(event)">
+                    </label>
+                  </li>
+                  <li>
+                    <label class="dropdown-item donezo-dropdown-item mb-0">
+                      <span class="donezo-dropdown-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fa-solid fa-bed"></i></span>
+                      <div>
+                        <div class="fw-bold">Import Semongko Ranap</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Sinkron Kamar &amp; Ruangan Rawat Inap</div>
+                      </div>
+                      <input type="file" id="excel_semongko_upload" accept=".xlsx, .xls, .csv" class="d-none" onchange="uploadExcelSemongko(event)">
+                    </label>
+                  </li>
+                  <li>
+                    <label class="dropdown-item donezo-dropdown-item mb-0">
+                      <span class="donezo-dropdown-icon" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-clock-rotate-left"></i></span>
+                      <div>
+                        <div class="fw-bold">Import Klaim Pending BPJS</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Laporan Excel Pending RITL / RJTL</div>
+                      </div>
+                      <input type="file" id="excel_pending_upload" accept=".xlsx, .xls" class="d-none" onchange="uploadExcelPending(event)">
+                    </label>
+                  </li>
+                  <li><hr class="dropdown-divider my-1"></li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="downloadTemplateReguler()">
+                      <span class="donezo-dropdown-icon" style="background:#f1f5f9; color:#475569;"><i class="fa-solid fa-download"></i></span>
+                      <div>
+                        <div class="fw-bold">Unduh Template Reguler</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Format Standar Excel Rawat Inap &amp; Jalan</div>
+                      </div>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <!-- 3. DROPDOWN MENU: EXPORT & LAPORAN -->
+              <div class="dropdown">
+                <button class="btn-donezo-outline fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i class="fa-solid fa-file-export text-danger"></i> Export &amp; Laporan
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu">
+                  <li><h6 class="dropdown-header">Laporan Resmi &amp; Ekspor Data</h6></li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalLaporanPdfJkn()">
+                      <span class="donezo-dropdown-icon" style="background:#fee2e2; color:#dc2626;"><i class="fa-solid fa-file-pdf"></i></span>
+                      <div>
+                        <div class="fw-bold">Laporan PDF JKN Resmi</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Laporan Bulanan, Triwulan I-IV &amp; Tahunan</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="exportFilteredExcel('FILTERED')">
+                      <span class="donezo-dropdown-icon" style="background:#dff3f6; color:#256f7b;"><i class="fa-solid fa-file-excel"></i></span>
+                      <div>
+                        <div class="fw-bold">Export Excel (.xlsx)</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Unduh data sesuai filter periode aktif</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="exportFilteredCSV()">
+                      <span class="donezo-dropdown-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fa-solid fa-file-csv"></i></span>
+                      <div>
+                        <div class="fw-bold">Export CSV (.csv)</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Format teks tabular untuk olah data</div>
+                      </div>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <!-- 4. DROPDOWN MENU: ALAT & GOOGLE DRIVE -->
+              <div class="dropdown">
+                <button class="btn-donezo-outline fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i class="fa-brands fa-google-drive"></i> Alat &amp; Drive
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu">
+                  <li><h6 class="dropdown-header">Google Drive &amp; Master Database</h6></li>
+                  <li class="mutasi-only-control">
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="triggerSyncDrive(event)">
+                      <span class="donezo-dropdown-icon" style="background:#dff3f6; color:#256f7b;"><i class="fa-solid fa-rotate"></i></span>
+                      <div>
+                        <div class="fw-bold">Sinkronkan Berkas Drive</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Tautkan otomatis PDF klaim ke Spreadsheet</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li class="berkas-super-only-control d-none">
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalCekIsiPdf()">
+                      <span class="donezo-dropdown-icon" style="background:#dff3f6; color:#256f7b;"><i class="fa-solid fa-file-circle-check"></i></span>
+                      <div>
+                        <div class="fw-bold">Cek Ulang Isi PDF</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Verifikasi cepat isi PDF, tandai Sesuai/Kurang &amp; ganti file (Admin Berkas &amp; Super Admin)</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li class="mutasi-only-control">
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalUploadBanyakPdf()">
+                      <span class="donezo-dropdown-icon" style="background:#fee2e2; color:#dc2626;"><i class="fa-solid fa-file-arrow-up"></i></span>
+                      <div>
+                        <div class="fw-bold">Upload Banyak PDF</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Unggah massal PDF revisi Pending via No. SEP</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li class="mutasi-only-control">
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalRapikanDriveMassal()">
+                      <span class="donezo-dropdown-icon" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-folder-tree"></i></span>
+                      <div>
+                        <div class="fw-bold">Rapikan Drive Massal</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Tata struktur folder 5 tingkat otomatis</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaFolderBulanan()">
+                      <span class="donezo-dropdown-icon" style="background:#e0f2fe; color:#0369a1;"><i class="fa-solid fa-folder-open"></i></span>
+                      <div>
+                        <div class="fw-bold">Buka Folder Utama Drive</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Akses penyimpanan PDF klaim di Google Drive</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li><hr class="dropdown-divider my-1"></li>
+                  <li class="mutasi-only-control">
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalMasterIcd()">
+                      <span class="donezo-dropdown-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fa-solid fa-book-medical"></i></span>
+                      <div>
+                        <div class="fw-bold">Sheet Master ICD e-Klaim</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Kelola kamus kode ICD-10 &amp; ICD-9-CM</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalPanduanDatabase()">
+                      <span class="donezo-dropdown-icon" style="background:#f1f5f9; color:#475569;"><i class="fa-solid fa-book-open-reader"></i></span>
+                      <div>
+                        <div class="fw-bold">Panduan &amp; SOP Casemix</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Urutan baku upload &amp; aturan database</div>
+                      </div>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <!-- 5. TOMBOL LANGSUNG KE TABEL MONITORING -->
+              <button type="button" class="btn-donezo-soft fw-bold" onclick="switchMainPage('MONITORING', 'ALL')">
+                <i class="fa-solid fa-table-list"></i> Tabel Monitoring
+              </button>
+            </div>
           </div>
         </div>
 
@@ -5548,6 +6379,176 @@
 
       </div>
     </div>
+
+    <!-- MEDBOARD RIGHT PANEL (USER PROFILE DROPDOWN, QUICK STATS, 3 VERTICAL COLORED FOLDER TABS, RECENT RESULTS & REMINDERS) -->
+    <aside class="medboard-right-panel" id="medboardRightPanel">
+      <!-- 3 COLORED VERTICAL FOLDER TABS PROTRUDING ON LEFT EDGE -->
+      <div class="medboard-folder-tabs">
+        <button type="button" class="medboard-folder-tab kronis-scoped-hidden" style="background:#f6be4f; color:#1a2b49;" onclick="switchMainPage('MONITORING', 'ALL')" title="Buka Tabel Monitoring Berkas Klaim (Documents)">
+          Documents
+        </button>
+        <button type="button" class="medboard-folder-tab kronis-scoped-hidden" style="background:#9be2eb; color:#1a2b49;" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA')" title="Buka Timeline Kerja &amp; Jadwal Unit Casemix">
+          Timeline
+        </button>
+        <button type="button" class="medboard-folder-tab" style="background:#6ec1cb; color:#ffffff;" onclick="bukaFolderBulanan()" title="Buka Penyimpanan Utama PDF Google Drive">
+          Drive PDF
+        </button>
+      </div>
+
+      <div>
+        <!-- CLICKABLE PROFILE AVATAR CARD WITH DROPDOWN FOR ACCOUNT SETTINGS, PASSWORD CHANGE, ROLE SWITCH & LOGOUT -->
+        <div class="dropdown">
+          <button type="button" class="medboard-profile-card-btn dropdown-toggle" id="medboardProfileDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Klik Profil untuk membuka Pengaturan Akun, Ganti Password, Ganti Role, atau Logout">
+            <div class="medboard-avatar-circle">
+              <svg viewBox="0 0 68 68" width="54" height="54" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="34" cy="34" r="32" fill="#DCE9F3"/>
+                <path d="M18 62C19 49 25 44 34 44C43 44 49 49 50 62" fill="#FFFFFF"/>
+                <rect x="29" y="34" width="10" height="12" rx="5" fill="#F7C9AC"/>
+                <circle cx="34" cy="27" r="11" fill="#F7C9AC"/>
+                <path d="M23 26C23 18 28 14 35 14C41 14 45 18 45 25C41 21 36 20 30 21C26 22 24 24 23 26Z" fill="#7A4424"/>
+                <path d="M44 26C47 28 49 32 47 36C45 34 44 31 44 26Z" fill="#7A4424"/>
+                <circle cx="30" cy="27" r="1.4" fill="#1A2B49"/>
+                <circle cx="38" cy="27" r="1.4" fill="#1A2B49"/>
+                <path d="M31.5 31.5C33 33 35 33 36.5 31.5" stroke="#C56E52" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span class="medboard-avatar-status" title="Klik untuk Pengaturan Akun &amp; Logout">
+                <i class="fa-solid fa-gear"></i>
+              </span>
+            </div>
+            <div class="medboard-profile-name" id="mb-right-profile-name">User Casemix</div>
+            <div class="medboard-profile-role" id="mb-right-profile-role">Role Aktif</div>
+            <div class="mt-1">
+              <span class="badge rounded-pill px-2.5 py-1" style="background:#eef5f9; color:#429eab; font-size:0.65rem; font-weight:700;">
+                <i class="fa-solid fa-sliders me-1"></i>Pengaturan Akun &amp; Logout
+              </span>
+            </div>
+          </button>
+
+          <ul class="dropdown-menu dropdown-menu-end donezo-dropdown-menu shadow-lg w-100" aria-labelledby="medboardProfileDropdownBtn">
+            <li><h6 class="dropdown-header">Menu Profil &amp; Sesi</h6></li>
+            <li>
+              <button type="button" class="dropdown-item donezo-dropdown-item" onclick="openModalAccount()">
+                <span class="donezo-dropdown-icon" style="background:#dff3f6; color:#256f7b;"><i class="fa-solid fa-key"></i></span>
+                <div>
+                  <div class="fw-bold">Ubah Username &amp; Password</div>
+                  <div class="text-muted" style="font-size:0.68rem;">Pengaturan akun &amp; manajemen user</div>
+                </div>
+              </button>
+            </li>
+            <li>
+              <button type="button" id="btn-switch-role-right-panel" class="dropdown-item donezo-dropdown-item d-none" onclick="bukaModalPilihRoleSesi(false)">
+                <span class="donezo-dropdown-icon" style="background:#e7f0ff; color:#3b76dd;"><i class="fa-solid fa-repeat"></i></span>
+                <div>
+                  <div class="fw-bold">Ganti Role Aktif</div>
+                  <div class="text-muted" style="font-size:0.68rem;">Beralih role tanpa perlu logout</div>
+                </div>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="dropdown-item donezo-dropdown-item" onclick="toggleTheme()">
+                <span class="donezo-dropdown-icon" style="background:#fff4db; color:#c88719;"><i class="fa-solid fa-moon"></i></span>
+                <div>
+                  <div class="fw-bold">Dark / Light Mode</div>
+                  <div class="text-muted" style="font-size:0.68rem;">Ganti tema tampilan aplikasi</div>
+                </div>
+              </button>
+            </li>
+            <li class="kronis-scoped-hidden">
+              <button type="button" class="dropdown-item donezo-dropdown-item" onclick="window.openGitHubLoaderSyncModal()">
+                <span class="donezo-dropdown-icon" style="background:#eef5f9; color:#334155;"><i class="fa-brands fa-github"></i></span>
+                <div>
+                  <div class="fw-bold">Sinkron Kode GitHub</div>
+                  <div class="text-muted" style="font-size:0.68rem;">Status Loader.gs &amp; repositori</div>
+                </div>
+              </button>
+            </li>
+            <li><hr class="dropdown-divider my-1"></li>
+            <li>
+              <button type="button" class="dropdown-item donezo-dropdown-item text-danger" onclick="logoutUser()">
+                <span class="donezo-dropdown-icon" style="background:#ffe4e6; color:#e11d48;"><i class="fa-solid fa-arrow-right-from-bracket"></i></span>
+                <div>
+                  <div class="fw-bold text-danger">Logout / Keluar</div>
+                  <div class="text-muted" style="font-size:0.68rem;">Keluar dari sesi aplikasi</div>
+                </div>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 3 COMPACT STAT COLUMNS (BLOOD / HEIGHT / WEIGHT LAYOUT FROM MEDBOARD REFERENCE) -->
+        <div class="medboard-stat-trio kronis-scoped-hidden">
+          <div onclick="switchMainPage('MONITORING', 'SEP_UTAMA')" style="cursor:pointer;" title="Klik untuk melihat Berkas SEP Utama">
+            <div class="medboard-stat-col-lbl">SEP Utama</div>
+            <div class="medboard-stat-col-val mono-num" id="mb-stat-sep">0</div>
+          </div>
+          <div onclick="quickFilterStatus('LENGKAP')" style="cursor:pointer; border-left:1px solid #e4edf3; border-right:1px solid #e4edf3;" title="Klik untuk memfilter Berkas Siap Klaim (Lengkap)">
+            <div class="medboard-stat-col-lbl">Siap Klaim</div>
+            <div class="medboard-stat-col-val mono-num" style="color:#2e8491;" id="mb-stat-lengkap">0%</div>
+          </div>
+          <div onclick="switchMainPage('MONITORING', 'PENDING')" style="cursor:pointer;" title="Klik untuk membuka Kasus Pending">
+            <div class="medboard-stat-col-lbl">Pending</div>
+            <div class="medboard-stat-col-val mono-num" style="color:#d97706;" id="mb-stat-pending">0</div>
+          </div>
+        </div>
+
+        <!-- RECENT RESULTS SUMMARY CARD -->
+        <div class="medboard-recent-card">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted fw-bold mono-num" style="font-size:0.67rem;" id="mb-recent-date">Hari Ini</span>
+            <i class="fa-solid fa-paperclip text-muted" style="font-size:0.78rem;"></i>
+          </div>
+          <div class="fw-bolder text-dark mb-1" style="font-size:0.84rem;">Recent Results</div>
+          <div class="text-muted" style="font-size:0.72rem; line-height:1.45;" id="mb-recent-summary">
+            Memuat ringkasan kesiapan berkas klaim BPJS, status koding ICD, dan estimasi INA-CBG periode aktif...
+          </div>
+        </div>
+
+        <!-- REMINDERS / TIMELINE KERJA LIST -->
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bolder text-dark" style="font-size:0.86rem;">Reminders</span>
+            <button type="button" class="btn btn-sm p-0 border-0 text-muted" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA')" title="Buka Halaman Timeline Kerja &amp; Pengingat Deadline">
+              <i class="fa-regular fa-bell"></i>
+            </button>
+          </div>
+
+          <div id="mb-reminders-list">
+            <div class="medboard-reminder-item" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA')">
+              <span class="medboard-reminder-icon"><i class="fa-regular fa-envelope"></i></span>
+              <div class="min-w-0">
+                <div class="fw-bold text-dark text-truncate" style="font-size:0.76rem;">Timeline Kerja Casemix</div>
+                <div class="text-muted text-truncate" style="font-size:0.67rem;">Klik untuk cek jadwal &amp; deadline aktif</div>
+              </div>
+            </div>
+            <div class="medboard-reminder-item" onclick="switchMainPage('MONITORING', 'PENDING')">
+              <span class="medboard-reminder-icon"><i class="fa-solid fa-paperclip"></i></span>
+              <div class="min-w-0">
+                <div class="fw-bold text-dark text-truncate" style="font-size:0.76rem;">Revisi Klaim Pending</div>
+                <div class="text-muted text-truncate" style="font-size:0.67rem;">Periksa berkas klaim tertahan BPJS</div>
+              </div>
+            </div>
+            <div class="medboard-reminder-item" onclick="triggerSyncDrive(event)">
+              <span class="medboard-reminder-icon"><i class="fa-brands fa-google-drive"></i></span>
+              <div class="min-w-0">
+                <div class="fw-bold text-dark text-truncate" style="font-size:0.76rem;">Sinkronisasi PDF Drive</div>
+                <div class="text-muted text-truncate" style="font-size:0.67rem;">Tautkan otomatis berkas PDF klaim</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM FLOATING TEAL PILL (+ | COUNT | -) -->
+      <div class="medboard-bottom-pill">
+        <button type="button" class="mutasi-only-control" onclick="openModalInput()" title="Tambah / Input Pasien &amp; SEP Baru">
+          <i class="fa-solid fa-plus"></i>
+        </button>
+        <span class="fw-bolder mono-num" style="font-size:0.86rem;" id="mb-bottom-pill-count" title="Jumlah Pengingat / Kasus Pending Aktif">0</span>
+        <button type="button" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA')" title="Buka Kalender &amp; Timeline Kerja">
+          <i class="fa-solid fa-calendar-day"></i>
+        </button>
+      </div>
+    </aside>
   </div>
 </div>
 
@@ -8771,17 +9772,46 @@
     }
 
     const navRoleEl = document.getElementById('nav-role');
+    const resolvedRoleLabel = isViewer ? 'Viewer (Read-Only)' : (currentUser ? (currentUser.role || 'Role') : 'Role');
+    const resolvedUserName = currentUser && currentUser.nama ? currentUser.nama : 'User';
     if (navRoleEl && currentUser) {
-      navRoleEl.innerText = isViewer ? 'Viewer (Read-Only)' : (currentUser.role || 'Role');
+      navRoleEl.innerText = resolvedRoleLabel;
     }
+    const greetNameEl = document.getElementById('medboard-greet-name');
+    if (greetNameEl) greetNameEl.innerText = resolvedUserName;
+    const greetDateEl = document.getElementById('medboard-greet-date');
+    if (greetDateEl) {
+      try {
+        const nowD = new Date();
+        greetDateEl.innerText = nowD.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      } catch (errD) {}
+    }
+    const topDropNama = document.getElementById('topbar-dropdown-nama');
+    if (topDropNama) topDropNama.innerText = resolvedUserName;
+    const topDropRole = document.getElementById('topbar-dropdown-role');
+    if (topDropRole) topDropRole.innerText = resolvedRoleLabel;
+    const rightProfNama = document.getElementById('mb-right-profile-name');
+    if (rightProfNama) rightProfNama.innerText = resolvedUserName;
+    const rightProfRole = document.getElementById('mb-right-profile-role');
+    if (rightProfRole) rightProfRole.innerText = resolvedRoleLabel;
+
+    const rolesList = getCurrentUserRolesList_();
     const btnSwitchRole = document.getElementById('btn-switch-role-header');
     if (btnSwitchRole) {
-      const rolesList = getCurrentUserRolesList_();
       if (rolesList.length > 1) {
         btnSwitchRole.classList.remove('d-none');
         btnSwitchRole.title = 'Rangkap Role (' + rolesList.join(' + ') + ') — Klik untuk ganti Role aktif';
       } else {
         btnSwitchRole.classList.add('d-none');
+      }
+    }
+    const btnSwitchRoleRight = document.getElementById('btn-switch-role-right-panel');
+    if (btnSwitchRoleRight) {
+      if (rolesList.length > 1) {
+        btnSwitchRoleRight.classList.remove('d-none');
+        btnSwitchRoleRight.title = 'Rangkap Role (' + rolesList.join(' + ') + ') — Klik untuk ganti Role aktif';
+      } else {
+        btnSwitchRoleRight.classList.add('d-none');
       }
     }
 
@@ -17653,6 +18683,50 @@
         (bayiSehatCount > 0 ? ' · ' + bayiSehatCount.toLocaleString('id-ID') + ' Bayi' : '') + ')';
     }
 
+    // Update MedBoard "Latest results" Hero Card & Right Panel Quick Stats
+    const pendingPct = totalRows > 0 ? Math.min(100, Math.round((pending / totalRows) * 100)) : 0;
+    if (document.getElementById('mb-results-total-pill')) {
+      document.getElementById('mb-results-total-pill').innerText = totalRows.toLocaleString('id-ID') + ' Berkas';
+    }
+    if (document.getElementById('mb-bar-siap')) {
+      document.getElementById('mb-bar-siap').style.width = persentase + '%';
+    }
+    if (document.getElementById('mb-val-siap')) {
+      document.getElementById('mb-val-siap').innerText = lengkap.toLocaleString('id-ID') + ' (' + persentase + '%)';
+    }
+    if (document.getElementById('mb-bar-koding')) {
+      document.getElementById('mb-bar-koding').style.width = persenKoding + '%';
+    }
+    if (document.getElementById('mb-val-koding')) {
+      document.getElementById('mb-val-koding').innerText = sudahKodingAll.toLocaleString('id-ID') + ' (' + persenKoding + '%)';
+    }
+    if (document.getElementById('mb-bar-pending')) {
+      document.getElementById('mb-bar-pending').style.width = (pending > 0 ? Math.max(8, pendingPct) : 0) + '%';
+    }
+    if (document.getElementById('mb-val-pending')) {
+      document.getElementById('mb-val-pending').innerText = pending.toLocaleString('id-ID') + ' kasus';
+    }
+    if (document.getElementById('mb-stat-sep')) {
+      document.getElementById('mb-stat-sep').innerText = sepUtamaCount.toLocaleString('id-ID');
+    }
+    if (document.getElementById('mb-stat-lengkap')) {
+      document.getElementById('mb-stat-lengkap').innerText = persentase + '%';
+    }
+    if (document.getElementById('mb-stat-pending')) {
+      document.getElementById('mb-stat-pending').innerText = pending.toLocaleString('id-ID');
+    }
+    if (document.getElementById('mb-recent-date')) {
+      try {
+        document.getElementById('mb-recent-date').innerText = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      } catch (eDate) {}
+    }
+    if (document.getElementById('mb-recent-summary')) {
+      document.getElementById('mb-recent-summary').innerText =
+        'Dari ' + totalRows.toLocaleString('id-ID') + ' berkas klaim periode aktif, ' +
+        lengkap.toLocaleString('id-ID') + ' berkas (' + persentase + '%) telah Siap Klaim dengan estimasi total INA-CBG ' +
+        formatRupiah(totalTarif) + '.';
+    }
+
     // Update Panel Khusus Berkas Konsul Internal
     if (document.getElementById('konsul-view-total')) {
       document.getElementById('konsul-view-total').innerText = konsulRowsCount.toLocaleString('id-ID') + ' Baris';
@@ -17668,8 +18742,8 @@
     // RENDER HANYA ELEMEN PADA HALAMAN YANG SEDANG AKTIF (HEMAT >70% DOM & RAM DI IPHONE/TABLET)
     if (activeMainPage === 'DASHBOARD') {
       const isDark = currentThemeMode === 'dark';
-      renderChartICD('icd_10', 'chartICD10', isDark ? '#34d399' : '#14532d', true);
-      renderChartICD('icd_9', 'chartICD9', isDark ? '#10b981' : '#10b981', false);
+      renderChartICD('icd_10', 'chartICD10', isDark ? '#7cc0cb' : '#429eab', true);
+      renderChartICD('icd_9', 'chartICD9', isDark ? '#79adfe' : '#79adfe', false);
       renderRekapDokter();
       renderRekapRujukan();
       renderRekapAlasanPending();
@@ -24294,14 +25368,53 @@
     const sEl = document.getElementById('tl-cd-secs');
     const quickBtn = document.getElementById('tl-banner-quick-btn');
 
+    const mbPillCountEl = document.getElementById('mb-bottom-pill-count');
+    if (mbPillCountEl) {
+      mbPillCountEl.innerText = String(enriched.length);
+    }
+    const mbRemindersEl = document.getElementById('mb-reminders-list');
+    if (mbRemindersEl) {
+      if (enriched.length === 0) {
+        mbRemindersEl.innerHTML =
+          '<div class="medboard-reminder-item" onclick="switchMainPage(\'TIMELINE\', \'TIMELINE_KERJA\')">' +
+            '<span class="medboard-reminder-icon" style="color:#429eab;"><i class="fa-solid fa-circle-check"></i></span>' +
+            '<div class="min-w-0">' +
+              '<div class="fw-bold text-dark text-truncate" style="font-size:0.76rem;">Semua Jadwal Tuntas</div>' +
+              '<div class="text-muted text-truncate" style="font-size:0.67rem;">Tidak ada deadline timeline tertunda</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="medboard-reminder-item" onclick="switchMainPage(\'MONITORING\', \'PENDING\')">' +
+            '<span class="medboard-reminder-icon" style="color:#d97706;"><i class="fa-solid fa-paperclip"></i></span>' +
+            '<div class="min-w-0">' +
+              '<div class="fw-bold text-dark text-truncate" style="font-size:0.76rem;">Monitoring Klaim Pending</div>' +
+              '<div class="text-muted text-truncate" style="font-size:0.67rem;">Cek &amp; revisi berkas klaim pending BPJS</div>' +
+            '</div>' +
+          '</div>';
+      } else {
+        mbRemindersEl.innerHTML = enriched.slice(0, 4).map(function(item, idx) {
+          const t = item.task || {};
+          const iconCls = idx % 2 === 0 ? 'fa-regular fa-envelope' : 'fa-solid fa-paperclip';
+          const iconColor = item.cd.urgencyLevel === 'OVERDUE' ? '#e11d48' : (item.cd.urgencyLevel === 'URGENT' ? '#d97706' : '#429eab');
+          const subTxt = (t.tanggal_deadline || '-') + (t.nama_pic ? (' · ' + t.nama_pic) : '');
+          return '<div class="medboard-reminder-item" onclick="switchMainPage(\'TIMELINE\', \'TIMELINE_KERJA\')" title="' + escapeHtml(t.judul_kegiatan || '') + '">' +
+            '<span class="medboard-reminder-icon" style="color:' + iconColor + ';"><i class="' + iconCls + '"></i></span>' +
+            '<div class="min-w-0">' +
+              '<div class="fw-bold text-dark text-truncate" style="font-size:0.75rem;">' + escapeHtml(t.judul_kegiatan || 'Agenda Casemix') + '</div>' +
+              '<div class="text-muted text-truncate" style="font-size:0.67rem;">' + escapeHtml(subTxt) + '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
     if (enriched.length === 0) {
       _tlBannerFeaturedId = '';
-      if (bannerEl) bannerEl.style.borderLeftColor = '#16a34a';
+      if (bannerEl) bannerEl.style.borderLeftColor = '#429eab';
       if (badgeEl) {
         badgeEl.innerText = 'SEMUA TUNTAS';
-        badgeEl.style.background = '#dcfce7';
-        badgeEl.style.color = '#15803d';
-        badgeEl.style.borderColor = '#86efac';
+        badgeEl.style.background = '#dff3f6';
+        badgeEl.style.color = '#256f7b';
+        badgeEl.style.borderColor = '#7cc0cb';
       }
       if (titleEl) titleEl.innerText = 'Seluruh jadwal kegiatan Unit Casemix telah selesai dikerjakan.';
       if (deadlineEl) deadlineEl.innerHTML = '<i class="fa-regular fa-calendar-check me-1 text-success"></i>Tidak ada deadline tertunda';
@@ -24362,10 +25475,10 @@
         badgeEl.style.color = '#0369a1';
         badgeEl.style.borderColor = '#bae6fd';
       } else {
-        bannerEl.style.borderLeftColor = '#16a34a';
-        badgeEl.style.background = '#f0fdf4';
-        badgeEl.style.color = '#15803d';
-        badgeEl.style.borderColor = '#bbf7d0';
+        bannerEl.style.borderLeftColor = '#429eab';
+        badgeEl.style.background = '#dff3f6';
+        badgeEl.style.color = '#256f7b';
+        badgeEl.style.borderColor = '#7cc0cb';
       }
     }
   }
