@@ -6,6 +6,7 @@ const SHEET_ICD10 = 'Master_ICD10';
 const SHEET_ICD9 = 'Master_ICD9';
 const SHEET_TIMELINE = 'Timeline_Kerja';
 const SHEET_KRONIS = 'Obat_Kronis';
+const SHEET_OBAT_KRONIS = SHEET_KRONIS;
 
 const TIMELINE_HEADERS = [
   'ID_Kegiatan', 'Judul_Kegiatan', 'Tanggal_Deadline', 'Jam_Deadline',
@@ -12044,56 +12045,92 @@ function inspectFileCurrentTrailFromTarget_(file, routingInfo) {
   return result;
 }
 
+function findSubfolderWithAliasesNoCreate_(parentFolder, targetName, aliases) {
+  if (!parentFolder) return null;
+  const cleanTarget = String(targetName || '').trim();
+  if (!cleanTarget) return parentFolder;
+  const upperTargets = [cleanTarget.toUpperCase()];
+  if (Array.isArray(aliases)) {
+    aliases.forEach(function(a) {
+      const au = String(a || '').trim().toUpperCase();
+      if (au && upperTargets.indexOf(au) === -1) upperTargets.push(au);
+    });
+  }
+  const subFolders = parentFolder.getFolders();
+  while (subFolders.hasNext()) {
+    const f = subFolders.next();
+    const fNameUpper = String(f.getName() || '').trim().toUpperCase();
+    if (upperTargets.indexOf(fNameUpper) !== -1) {
+      return f;
+    }
+  }
+  return null;
+}
+
 // Migrasi instan level-folder induk: memindahkan folder Reguler, Susulan, Pending lama di Root Drive
 // ke dalam folder induk CBGS, serta memindahkan folder Tahun (YYYY) lama di dalam Obat_Kronis ke Obat_Kronis / Reguler
-function migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFilter) {
+function migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFilter, dryRun) {
   const movedFolders = [];
   if (!primaryRootFolder) return movedFolders;
   try {
+    const isSim = Boolean(dryRun);
     const filterUpper = String(categoryFilter || 'ALL').trim().toUpperCase();
     const allowCbgs = (filterUpper === 'ALL' || filterUpper === 'CBGS' || filterUpper === 'REGULER' || filterUpper === 'SUSULAN' || filterUpper === 'PENDING');
     const allowKronis = (filterUpper === 'ALL' || filterUpper === 'OBAT_KRONIS' || filterUpper === 'KRONIS');
 
     if (allowCbgs) {
-      const cbgsFolder = getOrCreateSubfolderWithAliases_(primaryRootFolder, 'CBGS', ['CBGS', 'INA-CBGS', 'INACBGS']);
+      const cbgsFolder = isSim
+        ? findSubfolderWithAliasesNoCreate_(primaryRootFolder, 'CBGS', ['CBGS', 'INA-CBGS', 'INACBGS'])
+        : getOrCreateSubfolderWithAliases_(primaryRootFolder, 'CBGS', ['CBGS', 'INA-CBGS', 'INACBGS']);
+      const existingInCbgs = {};
       if (cbgsFolder && cbgsFolder.getId() !== primaryRootFolder.getId()) {
-        const existingInCbgs = {};
         const cbgsSubs = cbgsFolder.getFolders();
         while (cbgsSubs.hasNext()) {
           const sf = cbgsSubs.next();
           existingInCbgs[String(sf.getName() || '').trim().toUpperCase()] = sf.getId();
         }
+      }
 
-        const rootSubs = primaryRootFolder.getFolders();
-        const legacyFoldersToMove = [];
-        while (rootSubs.hasNext()) {
-          const rf = rootSubs.next();
-          const rfName = String(rf.getName() || '').trim();
-          const rfUpper = rfName.toUpperCase();
-          if (rfUpper === 'REGULER' || rfUpper === 'SUSULAN' || rfUpper === 'PENDING') {
-            if (!existingInCbgs[rfUpper]) {
-              legacyFoldersToMove.push(rf);
-            }
+      const rootSubs = primaryRootFolder.getFolders();
+      const legacyFoldersToMove = [];
+      while (rootSubs.hasNext()) {
+        const rf = rootSubs.next();
+        const rfName = String(rf.getName() || '').trim();
+        const rfUpper = rfName.toUpperCase();
+        if (rfUpper === 'REGULER' || rfUpper === 'SUSULAN' || rfUpper === 'PENDING') {
+          if (filterUpper === 'REGULER' && rfUpper !== 'REGULER') continue;
+          if (filterUpper === 'SUSULAN' && rfUpper !== 'SUSULAN') continue;
+          if (filterUpper === 'PENDING' && rfUpper !== 'PENDING') continue;
+          if (!existingInCbgs[rfUpper]) {
+            legacyFoldersToMove.push(rf);
           }
         }
-        for (let i = 0; i < legacyFoldersToMove.length; i++) {
-          const lf = legacyFoldersToMove[i];
-          const lfName = String(lf.getName() || '').trim();
+      }
+      for (let i = 0; i < legacyFoldersToMove.length; i++) {
+        const lf = legacyFoldersToMove[i];
+        const lfName = String(lf.getName() || '').trim();
+        if (!isSim && cbgsFolder) {
           lf.moveTo(cbgsFolder);
-          movedFolders.push('Root / ' + lfName + ' -> CBGS / ' + lfName);
         }
+        movedFolders.push('Root / ' + lfName + ' -> CBGS / ' + lfName);
       }
     }
 
     if (allowKronis) {
-      const kronisFolder = getOrCreateSubfolderWithAliases_(primaryRootFolder, 'Obat_Kronis', ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']);
+      const kronisFolder = isSim
+        ? findSubfolderWithAliasesNoCreate_(primaryRootFolder, 'Obat_Kronis', ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS'])
+        : getOrCreateSubfolderWithAliases_(primaryRootFolder, 'Obat_Kronis', ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']);
       if (kronisFolder) {
-        const kronisRegulerFolder = getOrCreateSubfolderWithAliases_(kronisFolder, 'Reguler', ['Reguler', 'REGULER']);
+        const kronisRegulerFolder = isSim
+          ? findSubfolderWithAliasesNoCreate_(kronisFolder, 'Reguler', ['Reguler', 'REGULER'])
+          : getOrCreateSubfolderWithAliases_(kronisFolder, 'Reguler', ['Reguler', 'REGULER']);
         const existingYearsInReguler = {};
-        const regSubs = kronisRegulerFolder.getFolders();
-        while (regSubs.hasNext()) {
-          const rsf = regSubs.next();
-          existingYearsInReguler[String(rsf.getName() || '').trim().toUpperCase()] = rsf.getId();
+        if (kronisRegulerFolder) {
+          const regSubs = kronisRegulerFolder.getFolders();
+          while (regSubs.hasNext()) {
+            const rsf = regSubs.next();
+            existingYearsInReguler[String(rsf.getName() || '').trim().toUpperCase()] = rsf.getId();
+          }
         }
 
         const kSubs = kronisFolder.getFolders();
@@ -12108,13 +12145,65 @@ function migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFi
         for (let j = 0; j < legacyYearFolders.length; j++) {
           const yf = legacyYearFolders[j];
           const yfName = String(yf.getName() || '').trim();
-          yf.moveTo(kronisRegulerFolder);
+          if (!isSim && kronisRegulerFolder) {
+            yf.moveTo(kronisRegulerFolder);
+          }
           movedFolders.push('Obat_Kronis / ' + yfName + ' -> Obat_Kronis / Reguler / ' + yfName);
         }
       }
     }
   } catch (eMigTop) {}
   return movedFolders;
+}
+
+// Pindai seluruh file PDF di dalam folder Obat_Kronis di Google Drive agar file yang belum tertaut di Sheet
+// tetap terdeteksi, tertaut otomatis ke Sheet Obat_Kronis, dan ikut dimigrasikan ke struktur Reguler/Susulan/Pending
+function scanKronisDriveFilesRecursive_(kronisFolder, startMs, maxScanMs) {
+  const foundFiles = [];
+  const fileByCleanStem = {};
+  if (!kronisFolder) return { foundFiles: foundFiles, fileByCleanStem: fileByCleanStem };
+
+  function walkKronis_(folder, trailArr) {
+    if (maxScanMs && startMs && (Date.now() - startMs > maxScanMs)) return;
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      if (maxScanMs && startMs && (Date.now() - startMs > maxScanMs)) break;
+      const f = files.next();
+      const fName = String(f.getName() || '').trim();
+      if (!fName) continue;
+      const fId = f.getId();
+      const fUrl = 'https://drive.google.com/file/d/' + fId + '/view';
+      const dotIdx = fName.lastIndexOf('.');
+      const stem = (dotIdx !== -1 ? fName.substring(0, dotIdx) : fName).trim().toUpperCase();
+      const cleanStem = stem.split('_REV')[0].replace(/\s*\(\d+\)$/, '').replace(/[^A-Z0-9_-]/g, '');
+      const trailStr = trailArr.join('/');
+      const entry = {
+        fileId: fId,
+        fileName: fName,
+        cleanStem: cleanStem,
+        url: fUrl,
+        trailUpper: trailStr.toUpperCase()
+      };
+      foundFiles.push(entry);
+      if (cleanStem && !fileByCleanStem[cleanStem]) {
+        fileByCleanStem[cleanStem] = entry;
+      }
+      const canonSep = extractCanonicalBpjsSep(cleanStem);
+      if (canonSep && !fileByCleanStem[canonSep.toUpperCase()]) {
+        fileByCleanStem[canonSep.toUpperCase()] = entry;
+      }
+    }
+    const subs = folder.getFolders();
+    while (subs.hasNext()) {
+      if (maxScanMs && startMs && (Date.now() - startMs > maxScanMs)) break;
+      const sf = subs.next();
+      const sfName = String(sf.getName() || '').trim();
+      walkKronis_(sf, trailArr.concat([sfName]));
+    }
+  }
+
+  walkKronis_(kronisFolder, [String(kronisFolder.getName() || 'Obat_Kronis').trim()]);
+  return { foundFiles: foundFiles, fileByCleanStem: fileByCleanStem };
 }
 
 function batchRelocateDriveFiles(options) {
@@ -12153,14 +12242,16 @@ function batchRelocateDriveFiles(options) {
   const MAX_EXEC_MS = 230000;
 
   let instantMigratedFolders = [];
-  if (!dryRun && startOffset === 0) {
-    instantMigratedFolders = migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFilter);
+  if (startOffset === 0) {
+    instantMigratedFolders = migrateLegacyTopFoldersIntoCbgsAndKronis_(primaryRootFolder, categoryFilter, dryRun);
   }
 
   const sheetPending = ss.getSheetByName(SHEET_PENDING);
   const sheetInap = getSheetFlexible_(ss, SHEET_INAP, ['Rawat Inap', 'RAWAT INAP', 'RANAP', 'RITL']);
   const sheetJalan = getSheetFlexible_(ss, SHEET_JALAN, ['Rawat Jalan', 'RAWAT JALAN', 'RAJAL', 'RJTL']);
-  const sheetKronis = ss.getSheetByName(Obat_Kronis);
+  const sheetKronis = (typeof ensureObatKronisSheetExists_ === 'function')
+    ? ensureObatKronisSheetExists_(ss)
+    : ss.getSheetByName(SHEET_KRONIS);
 
   const candidates = [];
   const seenFileIds = {};
@@ -12317,14 +12408,37 @@ function batchRelocateDriveFiles(options) {
     });
   }
 
-  // 3. Kumpulkan kandidat dari Obat_Kronis (Obat_Kronis / [Reguler | Susulan | Pending] / YYYY / YYYY-MM / YYYY-MM-DD)
-  if (includeKronis && sheetKronis && sheetKronis.getLastRow() > 1) {
-    const kronisRes = getObatKronisData();
+  // 3. Kumpulkan kandidat dari Obat_Kronis (Sheet Obat_Kronis + Pemindaian langsung folder Obat_Kronis di Drive)
+  if (includeKronis) {
+    const kronisFolderDrive = findSubfolderWithAliasesNoCreate_(primaryRootFolder, 'Obat_Kronis', ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']);
+    const scannedKronis = kronisFolderDrive ? scanKronisDriveFilesRecursive_(kronisFolderDrive, startMs, 35000) : { foundFiles: [], fileByCleanStem: {} };
+    const kronisRes = (sheetKronis && sheetKronis.getLastRow() > 1) ? getObatKronisData() : { items: [] };
     const kItems = (kronisRes && Array.isArray(kronisRes.items)) ? kronisRes.items : [];
+
     for (let k = 0; k < kItems.length; k++) {
       const kRow = kItems[k];
-      const linkUrl = String(kRow.link_gdrive || '').trim();
-      const fileId = extractDriveFileIdFromUrl_(linkUrl);
+      const cleanRowSep = String(kRow.no_sep || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const cleanRowApotik = String(kRow.no_apotik || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const canonRowSep = extractCanonicalBpjsSep(cleanRowSep).toUpperCase();
+
+      let linkUrl = String(kRow.link_gdrive || '').trim();
+      let fileId = extractDriveFileIdFromUrl_(linkUrl);
+      if (!fileId) {
+        const matchedDriveEntry =
+          (cleanRowSep && scannedKronis.fileByCleanStem[cleanRowSep]) ||
+          (canonRowSep && scannedKronis.fileByCleanStem[canonRowSep]) ||
+          (cleanRowApotik && scannedKronis.fileByCleanStem[cleanRowApotik]) ||
+          null;
+        if (matchedDriveEntry) {
+          fileId = matchedDriveEntry.fileId;
+          linkUrl = matchedDriveEntry.url;
+          if (!dryRun && sheetKronis && kRow.row_number > 1) {
+            try {
+              sheetKronis.getRange(kRow.row_number, 9).setValue(linkUrl);
+            } catch (eSetLk) {}
+          }
+        }
+      }
       if (!fileId || seenFileIds[fileId]) continue;
       if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
         skippedValidSheetLinkCount++;
@@ -12350,12 +12464,38 @@ function batchRelocateDriveFiles(options) {
 
       seenFileIds[fileId] = true;
       candidates.push({
-        sheetSource: Obat_Kronis,
+        sheetSource: SHEET_KRONIS,
         noSep: idForKronis,
         namaPasien: kRow.nama_pasien || '-',
         fileId: fileId,
         linkUrl: linkUrl,
         routingInfo: routingInfoK
+      });
+    }
+
+    // Tambahkan juga file PDF yang ada di dalam folder Obat_Kronis Drive namun belum ada barisnya di Sheet Obat_Kronis
+    for (let fIdx = 0; fIdx < scannedKronis.foundFiles.length; fIdx++) {
+      const fEntry = scannedKronis.foundFiles[fIdx];
+      if (!fEntry || !fEntry.fileId || seenFileIds[fEntry.fileId]) continue;
+      if (hasExplicitOnlyFileIds && !onlyFileIdSet[fEntry.fileId]) continue;
+
+      const trailDateMatch = fEntry.trailUpper.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+      const inferredDate = (trailDateMatch && trailDateMatch[1]) || resolveFallbackTglAcuanFromSep_(fEntry.cleanStem) || new Date().toISOString().slice(0, 10);
+      const routingUnlinkedK = resolveKronisDriveRouting_(
+        fEntry.cleanStem || 'BERKAS_KRONIS',
+        inferredDate,
+        'AUTO',
+        false,
+        '.pdf'
+      );
+      seenFileIds[fEntry.fileId] = true;
+      candidates.push({
+        sheetSource: SHEET_KRONIS,
+        noSep: fEntry.cleanStem || fEntry.fileName,
+        namaPasien: '(Berkas Drive Obat_Kronis)',
+        fileId: fEntry.fileId,
+        linkUrl: fEntry.url,
+        routingInfo: routingUnlinkedK
       });
     }
   }
@@ -12374,32 +12514,37 @@ function batchRelocateDriveFiles(options) {
 
   for (let mf = 0; mf < instantMigratedFolders.length && samples.length < 60; mf++) {
     const parts = instantMigratedFolders[mf].split(' -> ');
+    if (dryRun) {
+      wouldMoveCount++;
+    } else {
+      movedCount++;
+    }
     samples.push({
       sheetSource: 'FOLDER_INDUK',
       noSep: 'MIGRASI FOLDER',
       namaPasien: 'Pemindahan Langsung Folder Lama',
       fromPath: parts[0] || '',
       toPath: parts[1] || '',
-      status: 'DIPINDAHKAN'
+      status: dryRun ? 'SIAP_PINDAH' : 'DIPINDAHKAN'
     });
   }
 
   if (totalCandidates === 0) {
     const modeLabelEmpty = dryRun ? 'Simulasi (Dry-Run)' : 'Pemindahan & Migrasi Massal';
     const folderNote = instantMigratedFolders.length > 0
-      ? (' (' + instantMigratedFolders.length + ' folder induk berhasil dimigrasikan ke struktur baru: ' + instantMigratedFolders.join('; ') + ').')
+      ? (' (' + instantMigratedFolders.length + ' folder induk ' + (dryRun ? 'siap dimigrasikan' : 'berhasil dimigrasikan') + ' ke struktur baru: ' + instantMigratedFolders.join('; ') + ').')
       : '.';
     return {
       success: true,
       usedFastApi: true,
       dryRun: dryRun,
       categoryFilter: categoryFilter,
-      totalCandidates: skippedValidSheetLinkCount,
-      totalPendingRelocate: 0,
+      totalCandidates: skippedValidSheetLinkCount + instantMigratedFolders.length,
+      totalPendingRelocate: dryRun ? instantMigratedFolders.length : 0,
       remainingPending: 0,
-      processedCount: skippedValidSheetLinkCount,
-      movedCount: instantMigratedFolders.length,
-      wouldMoveCount: 0,
+      processedCount: skippedValidSheetLinkCount + instantMigratedFolders.length,
+      movedCount: dryRun ? 0 : instantMigratedFolders.length,
+      wouldMoveCount: dryRun ? instantMigratedFolders.length : 0,
       alreadyValidCount: skippedValidSheetLinkCount,
       skippedValidSheetLinkCount: skippedValidSheetLinkCount,
       skippedKonsulBayi: skippedKonsulBayi,
@@ -12411,8 +12556,11 @@ function batchRelocateDriveFiles(options) {
       stoppedByTimeGuard: false,
       samples: samples,
       message:
-        modeLabelEmpty + ' selesai: 0 berkas perlu dipindahkan ulang, ' +
-        skippedValidSheetLinkCount + ' link PDF sudah sesuai struktur CBGS / Obat_Kronis' + folderNote
+        modeLabelEmpty + ' selesai: ' +
+        (instantMigratedFolders.length > 0
+          ? (instantMigratedFolders.length + ' folder induk ' + (dryRun ? 'siap dipindahkan' : 'berhasil dipindahkan'))
+          : '0 berkas perlu dipindahkan ulang') +
+        ', ' + skippedValidSheetLinkCount + ' link PDF sudah sesuai struktur CBGS / Obat_Kronis' + folderNote
     };
   }
 
@@ -12487,8 +12635,8 @@ function batchRelocateDriveFiles(options) {
         startMs,
         MAX_EXEC_MS
       );
-      processedCount = batchRes.processedCount;
-      movedCount = batchRes.movedCount;
+      processedCount += batchRes.processedCount;
+      movedCount += batchRes.movedCount;
       alreadyValidCount += batchRes.alreadyValidCount;
       sliceErrors = batchRes.errorCount;
       errorCount = missingMetaErrors + sliceErrors;
