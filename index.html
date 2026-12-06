@@ -1913,13 +1913,24 @@
     }
 
     .donezo-logo-circle {
-      width: 38px;
-      height: 38px;
-      background: rgba(255, 255, 255, 0.22);
-      border: 2px solid #ffffff;
-      color: #ffffff;
+      width: 40px;
+      height: 40px;
+      background: #ffffff !important;
+      border: 2px solid #dff3f6 !important;
+      color: #256f7b;
       border-radius: 13px;
       box-shadow: 0 6px 14px rgba(24, 83, 94, 0.16);
+      padding: 2px;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .donezo-logo-circle img.casemix-hospital-brand-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
     }
     .donezo-brand-text {
       color: #ffffff !important;
@@ -4239,8 +4250,9 @@
       </button>
     </div>
     <div class="text-center mb-4">
-      <div class="donezo-logo-circle mx-auto mb-3" style="width: 56px; height: 56px; font-size: 1.45rem; background: linear-gradient(135deg, #7cc0cb 0%, #429eab 100%); color: #ffffff; border: 2px solid #dff3f6; box-shadow: 0 10px 22px rgba(66, 158, 171, 0.28);">
-        <i class="fa-solid fa-heart-pulse"></i>
+      <div class="donezo-logo-circle mx-auto mb-3" style="width: 64px; height: 64px; border-radius: 18px; padding: 4px; background: #ffffff; border: 2px solid #dff3f6; box-shadow: 0 10px 24px rgba(37, 111, 123, 0.22);">
+        <img id="loginHospitalBrandLogo" class="casemix-hospital-brand-logo d-none" alt="Logo RSUD Rengasdengklok" />
+        <i id="loginHospitalBrandFallbackIcon" class="fa-solid fa-hospital" style="font-size: 1.5rem; color: #256f7b;"></i>
       </div>
       <h4 class="fw-bold text-dark mb-1">Casemix Klaim BPJS</h4>
       <div class="text-muted small">Sistem Analisa Klaim INA-CBGs & Kendali Mutu Berkas</div>
@@ -4280,7 +4292,10 @@
       <div>
         <div class="donezo-brand justify-content-between">
           <div class="donezo-brand-mark d-flex align-items-center gap-2 min-w-0">
-            <span class="donezo-logo-circle" title="MedBoard Casemix Command Center BPJS"><i class="fa-solid fa-plus"></i></span>
+            <span class="donezo-logo-circle" title="RSUD Rengasdengklok — Casemix Command Center BPJS">
+              <img id="sidebarHospitalBrandLogo" class="casemix-hospital-brand-logo d-none" alt="Logo RSUD Rengasdengklok" />
+              <i id="sidebarHospitalBrandFallbackIcon" class="fa-solid fa-plus" style="color: #256f7b;"></i>
+            </span>
             <div class="donezo-brand-info">
               <div class="donezo-brand-text">Med<br class="d-none d-lg-inline">Board</div>
               <span class="donezo-brand-sub">Casemix BPJS</span>
@@ -21203,6 +21218,7 @@
             driveReportLogosState.logos = trimmedLogos;
           }
           updateDriveReportLogosStatusUI();
+          syncHospitalBrandLogoUI();
           const modalEl = document.getElementById('modalLaporanPdfJkn');
           if (modalEl && modalEl.classList.contains('show')) {
             try { generatePreviewLaporanJkn(); } catch (e) {}
@@ -21219,6 +21235,77 @@
         if (typeof onDone === 'function') onDone(driveReportLogosState);
       })
       .getReportLogosFromDrive(Boolean(forceRefresh));
+  }
+
+  let _cachedRsudSingleLogoDataUri = '';
+
+  function applyHospitalBrandLogoSrc_(srcUri) {
+    if (!srcUri) return;
+    [
+      { imgId: 'loginHospitalBrandLogo', iconId: 'loginHospitalBrandFallbackIcon' },
+      { imgId: 'sidebarHospitalBrandLogo', iconId: 'sidebarHospitalBrandFallbackIcon' }
+    ].forEach(function(pair) {
+      const imgEl = document.getElementById(pair.imgId);
+      const iconEl = document.getElementById(pair.iconId);
+      if (imgEl) {
+        imgEl.src = srcUri;
+        imgEl.classList.remove('d-none');
+      }
+      if (iconEl) {
+        iconEl.classList.add('d-none');
+      }
+    });
+  }
+
+  function syncHospitalBrandLogoUI() {
+    // 1. Jika folder Drive laporan memiliki slot logo 'rsud', gunakan langsung
+    if (driveReportLogosState && Array.isArray(driveReportLogosState.logos) && driveReportLogosState.logos.length > 0) {
+      const rsudItem = driveReportLogosState.logos.find(function(l) {
+        return l && (l.slot === 'rsud' || /rsud|rengasdengklok/i.test(String(l.name || '') + ' ' + String(l.label || '')));
+      }) || driveReportLogosState.logos[0];
+      if (rsudItem && rsudItem.dataUri) {
+        applyHospitalBrandLogoSrc_(rsudItem.dataUri);
+        return;
+      }
+    }
+
+    // 2. Jika sudah pernah dipotong dari CASEMIX_THREE_LOGO_DATA_URI laporan, langsung pakai
+    if (_cachedRsudSingleLogoDataUri) {
+      applyHospitalBrandLogoSrc_(_cachedRsudSingleLogoDataUri);
+      return;
+    }
+
+    // 3. Potong bagian kiri (Logo RSUD Rengasdengklok) dari CASEMIX_THREE_LOGO_DATA_URI laporan PDF JKN
+    if (typeof CASEMIX_THREE_LOGO_DATA_URI === 'string' && CASEMIX_THREE_LOGO_DATA_URI.indexOf('data:image/') === 0) {
+      const img = new Image();
+      img.onload = function() {
+        try {
+          const w = img.naturalWidth || img.width || 472;
+          const h = img.naturalHeight || img.height || 152;
+          // Bagian kiri (x: 24..140, y: 16..136 pada 472x152) adalah Logo RSUD Rengasdengklok
+          const sx = Math.round(w * (24 / 472));
+          const sy = Math.round(h * (16 / 152));
+          const sw = Math.max(16, Math.round(w * (116 / 472)));
+          const sh = Math.max(16, Math.round(h * (120 / 152)));
+          const canvas = document.createElement('canvas');
+          canvas.width = sw;
+          canvas.height = sh;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+          _cachedRsudSingleLogoDataUri = canvas.toDataURL('image/png');
+          applyHospitalBrandLogoSrc_(_cachedRsudSingleLogoDataUri);
+        } catch (eCrop) {}
+      };
+      img.src = CASEMIX_THREE_LOGO_DATA_URI;
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      syncHospitalBrandLogoUI();
+    });
+  } else {
+    setTimeout(syncHospitalBrandLogoUI, 0);
   }
 
   function renderReportThreeLogosHtml(heightPx) {
