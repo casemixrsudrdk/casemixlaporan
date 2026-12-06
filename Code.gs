@@ -12160,7 +12160,7 @@ function batchRelocateDriveFiles(options) {
   const sheetPending = ss.getSheetByName(SHEET_PENDING);
   const sheetInap = getSheetFlexible_(ss, SHEET_INAP, ['Rawat Inap', 'RAWAT INAP', 'RANAP', 'RITL']);
   const sheetJalan = getSheetFlexible_(ss, SHEET_JALAN, ['Rawat Jalan', 'RAWAT JALAN', 'RAJAL', 'RJTL']);
-  const sheetKronis = ss.getSheetByName(SHEET_OBAT_KRONIS);
+  const sheetKronis = ss.getSheetByName(Obat_Kronis);
 
   const candidates = [];
   const seenFileIds = {};
@@ -12350,7 +12350,7 @@ function batchRelocateDriveFiles(options) {
 
       seenFileIds[fileId] = true;
       candidates.push({
-        sheetSource: SHEET_OBAT_KRONIS,
+        sheetSource: Obat_Kronis,
         noSep: idForKronis,
         namaPasien: kRow.nama_pasien || '-',
         fileId: fileId,
