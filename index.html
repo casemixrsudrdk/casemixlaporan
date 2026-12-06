@@ -538,14 +538,14 @@
       letter-spacing: -0.02em;
     }
 
-    /* LOGIN SCREEN — BOTANICAL FOREST SAGE PALETTE (#0F2A1D -> #375534 -> #6B9071) */
+    /* LOGIN SCREEN — MEDBOARD SOFT TEAL & PASTEL BLUE PALETTE (#7cc0cb -> #429eab -> #256f7b) */
     #login-screen {
       min-height: 100vh;
       min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 25% 20%, #6B9071 0%, #375534 48%, #0F2A1D 100%);
+      background: radial-gradient(circle at 25% 20%, #8ed1dc 0%, #4da6b3 48%, #256f7b 100%);
       padding: 1.25rem;
     }
 
@@ -555,9 +555,9 @@
       max-width: 430px;
       background: var(--surface-card);
       border: 1px solid var(--border-subtle);
-      border-radius: 24px;
+      border-radius: 26px;
       padding: 2.4rem;
-      box-shadow: 0 24px 48px rgba(15, 42, 29, 0.5);
+      box-shadow: 0 24px 54px rgba(24, 83, 94, 0.32);
       transition: background-color 0.25s ease, border-color 0.25s ease;
     }
 
@@ -601,20 +601,20 @@
       transition: color 0.16s ease, background-color 0.16s ease;
     }
     .password-toggle-btn:hover {
-      color: #15803d;
-      background: rgba(21, 128, 61, 0.08);
+      color: #256f7b;
+      background: rgba(66, 158, 171, 0.12);
     }
     .password-toggle-btn.is-visible {
-      color: #15803d;
-      background: rgba(16, 185, 129, 0.12);
+      color: #256f7b;
+      background: rgba(124, 192, 203, 0.18);
     }
     [data-theme="dark"] .password-toggle-btn {
       color: #94a3b8;
     }
     [data-theme="dark"] .password-toggle-btn:hover,
     [data-theme="dark"] .password-toggle-btn.is-visible {
-      color: #34d399;
-      background: rgba(52, 211, 153, 0.15);
+      color: #7cc0cb;
+      background: rgba(124, 192, 203, 0.18);
     }
 
     /* LEFT SIDEBAR — RINGKAS (HAMBURGER & IKON MENU SAJA) DI DESKTOP, KLIK HAMBURGER UNTUK PERBESAR/PERKECIL */
@@ -1343,8 +1343,8 @@
 
     .donezo-dropdown-item:hover,
     .donezo-dropdown-item:focus {
-      background-color: #f0fdf4 !important;
-      color: #0b4127 !important;
+      background-color: #eef8fa !important;
+      color: #256f7b !important;
     }
 
     [data-theme="dark"] .donezo-dropdown-menu {
@@ -2009,28 +2009,6 @@
       background: #f6be4f;
       color: #1a2b49;
       border-color: #f6be4f;
-    }
-    .medboard-sidebar-logout {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.45rem;
-      width: 100%;
-      margin-top: 0.75rem;
-      padding: 0.58rem 0.75rem;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-    .medboard-sidebar-logout:hover {
-      background: #ffffff;
-      color: #e11d48;
-      border-color: #ffffff;
     }
 
     /* CENTER MAIN WORKSPACE & TOPBAR */
@@ -3024,7 +3002,7 @@
     }
 
     .modal-header {
-      background: linear-gradient(135deg, #146c43 0%, #0b4127 65%, #062816 100%) !important;
+      background: linear-gradient(135deg, #47a1ae 0%, #368f9d 60%, #256f7b 100%) !important;
       color: #ffffff !important;
       border-bottom: none !important;
       padding: 0.9rem 1.35rem !important;
@@ -3074,7 +3052,7 @@
       border-radius: 8px;
     }
     .modal-body::-webkit-scrollbar-thumb:hover {
-      background: #15803d;
+      background: #429eab;
     }
 
     .modal-footer {
@@ -3109,13 +3087,13 @@
     }
 
     .modal .card-header.bento-header-forest {
-      background: linear-gradient(135deg, #146c43 0%, #0b4127 100%) !important;
+      background: linear-gradient(135deg, #429eab 0%, #256f7b 100%) !important;
       color: #ffffff !important;
       border-bottom: none !important;
     }
 
     .modal .card-header.bento-header-emerald {
-      background: linear-gradient(135deg, #15803d 0%, #115e38 100%) !important;
+      background: linear-gradient(135deg, #56a7b4 0%, #358996 100%) !important;
       color: #ffffff !important;
       border-bottom: none !important;
     }
@@ -3124,16 +3102,16 @@
     .modal .card-header.bento-header-emerald code,
     .modal-header code {
       background: rgba(255, 255, 255, 0.18) !important;
-      color: #bbf7d0 !important;
+      color: #dff3f6 !important;
       border: 1px solid rgba(255, 255, 255, 0.24) !important;
       padding: 2px 7px;
       border-radius: 6px;
     }
 
     .modal code {
-      background: #f0fdf4;
-      color: #115e38;
-      border: 1px solid #dcfce7;
+      background: #eef8fa;
+      color: #256f7b;
+      border: 1px solid #cce7ec;
       border-radius: 6px;
       padding: 1px 6px;
       font-family: 'JetBrains Mono', monospace;
@@ -3166,33 +3144,33 @@
 
     .modal .form-control:focus,
     .modal .form-select:focus {
-      border-color: #15803d !important;
-      box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14) !important;
+      border-color: #429eab !important;
+      box-shadow: 0 0 0 3px rgba(66, 158, 171, 0.18) !important;
     }
 
     .modal .text-primary {
-      color: #115e38 !important;
+      color: #256f7b !important;
     }
 
     .modal .border-primary {
-      border-color: #15803d !important;
+      border-color: #429eab !important;
     }
 
     .modal .bg-primary {
-      background-color: #115e38 !important;
+      background-color: #256f7b !important;
       color: #ffffff !important;
     }
 
     .modal .table thead th,
     .modal .table-dark th,
     .modal thead.table-dark th {
-      background-color: #f0fdf4 !important;
-      color: #115e38 !important;
+      background-color: #eef8fa !important;
+      color: #256f7b !important;
       font-size: 0.69rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      border-bottom: 1px solid #bbf7d0 !important;
+      border-bottom: 1px solid #cce7ec !important;
       padding: 0.52rem 0.65rem;
     }
 
@@ -3224,23 +3202,23 @@
     }
 
     .sop-tab-btn i {
-      color: #15803d;
+      color: #429eab;
       transition: color 0.15s ease;
     }
 
     .sop-tab-btn:hover {
-      background: #f0fdf4;
-      color: #0b4127;
+      background: #eef8fa;
+      color: #256f7b;
     }
 
     .sop-tab-btn.active {
-      background: linear-gradient(135deg, #146c43 0%, #0b4127 100%);
+      background: linear-gradient(135deg, #429eab 0%, #256f7b 100%);
       color: #ffffff !important;
-      box-shadow: 0 4px 12px rgba(17, 94, 56, 0.24);
+      box-shadow: 0 4px 12px rgba(37, 111, 123, 0.24);
     }
 
     .sop-tab-btn.active i {
-      color: #86efac !important;
+      color: #dff3f6 !important;
     }
 
     /* CALLOUT BANNERS INSIDE MODALS */
@@ -3253,9 +3231,9 @@
     }
 
     .modal-bento-banner-mint {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      color: #064e3b;
+      background: #eef8fa;
+      border: 1px solid #b6e0e7;
+      color: #1e5b65;
       border-radius: 16px;
       padding: 0.85rem 1.1rem;
     }
@@ -3274,18 +3252,18 @@
       background-color: var(--bg-canvas) !important;
     }
     [data-theme="dark"] .modal code {
-      background: #163d27;
-      color: #a7f3d0;
-      border-color: #1e4d32;
+      background: #1c3448;
+      color: #a5f3fc;
+      border-color: #25435b;
     }
     [data-theme="dark"] .modal .text-primary {
-      color: #34d399 !important;
+      color: #7cc0cb !important;
     }
     [data-theme="dark"] .modal .table thead th,
     [data-theme="dark"] .modal .table-dark th,
     [data-theme="dark"] .modal thead.table-dark th {
-      background-color: #07170e !important;
-      color: #a7f3d0 !important;
+      background-color: #0b1620 !important;
+      color: #a5f3fc !important;
       border-bottom-color: var(--border-subtle) !important;
     }
     [data-theme="dark"] .sop-tab-btn {
@@ -3293,12 +3271,12 @@
     }
     [data-theme="dark"] .sop-tab-btn:hover {
       background: var(--surface-soft);
-      color: #ecfdf5;
+      color: #f0f9ff;
     }
     [data-theme="dark"] .modal-bento-banner-mint {
-      background: #163d27;
-      border-color: #1e4d32;
-      color: #ecfdf5;
+      background: #1c3448;
+      border-color: #25435b;
+      color: #f0f9ff;
     }
     [data-theme="dark"] .modal-bento-banner-danger {
       background: rgba(136, 19, 55, 0.35);
@@ -3312,12 +3290,12 @@
       color: var(--text-primary) !important;
     }
     [data-theme="dark"] .page-item.active .page-link {
-      background-color: #15803d !important;
-      border-color: #34d399 !important;
+      background-color: #429eab !important;
+      border-color: #7cc0cb !important;
       color: #ffffff !important;
     }
     [data-theme="dark"] .page-item.disabled .page-link {
-      background-color: #07170e !important;
+      background-color: #0b1620 !important;
       color: var(--text-muted) !important;
     }
 
@@ -4248,11 +4226,11 @@
 <div id="login-screen">
   <div class="login-card">
     <div class="d-flex justify-content-between align-items-center mb-2">
-      <div class="palette-swatch-bar" title="Donezo Forest Emerald Palette: #062816 · #115e38 · #15803d · #10b981 · #ffffff">
-        <span class="palette-dot" style="background:#062816;"></span>
-        <span class="palette-dot" style="background:#115e38;"></span>
-        <span class="palette-dot" style="background:#15803d;"></span>
-        <span class="palette-dot" style="background:#10b981;"></span>
+      <div class="palette-swatch-bar" title="MedBoard Palette: #7cc0cb · #429eab · #79adfe · #f6be4f · #ffffff">
+        <span class="palette-dot" style="background:#7cc0cb;"></span>
+        <span class="palette-dot" style="background:#429eab;"></span>
+        <span class="palette-dot" style="background:#79adfe;"></span>
+        <span class="palette-dot" style="background:#f6be4f;"></span>
         <span class="palette-dot" style="background:#ffffff;"></span>
       </div>
       <button type="button" class="theme-toggle-pill" onclick="toggleTheme()" title="Ganti Dark Mode / Light Mode">
@@ -4261,7 +4239,7 @@
       </button>
     </div>
     <div class="text-center mb-4">
-      <div class="donezo-logo-circle mx-auto mb-3" style="width: 54px; height: 54px; font-size: 1.4rem;">
+      <div class="donezo-logo-circle mx-auto mb-3" style="width: 56px; height: 56px; font-size: 1.45rem; background: linear-gradient(135deg, #7cc0cb 0%, #429eab 100%); color: #ffffff; border: 2px solid #dff3f6; box-shadow: 0 10px 22px rgba(66, 158, 171, 0.28);">
         <i class="fa-solid fa-heart-pulse"></i>
       </div>
       <h4 class="fw-bold text-dark mb-1">Casemix Klaim BPJS</h4>
@@ -4430,7 +4408,7 @@
         </nav>
       </div>
 
-      <!-- BOTTOM PROMO / SYNC DRIVE CARD & MEDBOARD LOGOUT FOOTER -->
+      <!-- BOTTOM PROMO / SYNC DRIVE CARD -->
       <div>
         <div class="sidebar-promo-card" title="Sinkronisasi Berkas Google Drive">
           <div class="sidebar-promo-icon" onclick="triggerSyncDrive(event)" title="Klik untuk Sinkronkan Drive">
@@ -4447,11 +4425,6 @@
             </button>
           </div>
         </div>
-
-        <button type="button" class="medboard-sidebar-logout" title="Keluar Sesi (Logout)" onclick="closeMobileSidebar(); logoutUser();">
-          <span>Logout</span>
-          <i class="fa-solid fa-arrow-right-long"></i>
-        </button>
       </div>
     </aside>
 
@@ -4909,7 +4882,7 @@
         <div id="header-page-monitoring" class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 d-none">
           <div>
             <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge fw-bold px-2.5 py-1" style="background:#dcfce7; color:#115e38; border-radius:999px; font-size:0.7rem;">HALAMAN KHUSUS MONITORING</span>
+              <span class="badge fw-bold px-2.5 py-1" style="background:#dff3f6; color:#256f7b; border-radius:999px; font-size:0.7rem;">HALAMAN KHUSUS MONITORING</span>
               <span class="text-muted small" id="monitoring-page-subtitle-badge">Fokus Tabel Berkas Klaim</span>
             </div>
             <h2 class="fw-bolder text-dark mb-0" data-gsap-title="immediate" style="font-size: 1.55rem; letter-spacing: -0.03em;" id="monitoring-page-main-title">Tabel Monitoring Berkas Klaim BPJS</h2>
@@ -4931,9 +4904,9 @@
           </div>
         </div>
 
-        <!-- 6-CARD DONEZO FOREST EMERALD KPI ROW (CARD 1 & CARD 6 DARK FOREST GREEN HERO, CARDS 2-5 CLEAN WHITE) -->
+        <!-- 6-CARD MEDBOARD KPI ROW (CARD 1 TEAL HERO, CARD 6 PASTEL BLUE HERO, CARDS 2-5 CLEAN WHITE) -->
         <div id="section-kpi-cards" class="row g-3 mb-4 row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-6">
-          <!-- KARTU 1: TOTAL KESELURUHAN BERKAS (DARK FOREST GREEN HERO CARD) -->
+          <!-- KARTU 1: TOTAL KESELURUHAN BERKAS (MEDBOARD TEAL HERO CARD) -->
           <div class="col">
             <div data-gsap-kpi class="bento-kpi bento-kpi-hero-green kpi-hero" onclick="switchMainPage('MONITORING', 'ALL')" title="Klik untuk membuka Halaman Tabel Monitoring Seluruh Berkas (SEP Utama, Bayi Sehat & Konsul)">
               <div>
@@ -4963,7 +4936,7 @@
               <div>
                 <div class="kpi-trend-pill-green mono-num" id="kpi-nominal-lengkap">Rp 0</div>
                 <div class="progress mt-2" style="height: 5px; background-color: #eaecf0; border-radius: 99px;">
-                  <div id="kpi-bar-lengkap" class="progress-bar" role="progressbar" style="width: 0%; background-color: #15803d;"></div>
+                  <div id="kpi-bar-lengkap" class="progress-bar" role="progressbar" style="width: 0%; background-color: #429eab;"></div>
                 </div>
               </div>
             </div>
@@ -5015,7 +4988,7 @@
               </div>
               <div>
                 <div class="kpi-trend-pill-blue mb-1" id="kpi-konsul-koding">Sudah Koding: 0 / 0</div>
-                <div class="kpi-meta mt-1 d-flex align-items-center justify-content-between fw-bold" style="color:#115e38;">
+                <div class="kpi-meta mt-1 d-flex align-items-center justify-content-between fw-bold" style="color:#256f7b;">
                   <span>Buka Tampilan Konsul</span>
                   <i class="fa-solid fa-arrow-right"></i>
                 </div>
@@ -5023,7 +4996,7 @@
             </div>
           </div>
 
-          <!-- KARTU 6: ESTIMASI TOTAL KLAIM (DARK FOREST GREEN TRACKER CARD) -->
+          <!-- KARTU 6: ESTIMASI TOTAL KLAIM (MEDBOARD PASTEL BLUE HERO CARD) -->
           <div class="col">
             <div data-gsap-kpi class="bento-kpi bento-kpi-dark-tracker kpi-hero" onclick="switchMainPage('MONITORING', 'ALL')" title="Klik untuk membuka Halaman Tabel Monitoring Seluruh Berkas">
               <div>
@@ -5035,23 +5008,23 @@
               </div>
               <div>
                 <div class="kpi-hero-sub" id="kpi-total-baris-all">0 SEP + 0 Konsul</div>
-                <div class="kpi-meta mt-1" style="color:#86efac;">Akumulasi Periode Terpilih</div>
+                <div class="kpi-meta mt-1" style="color:#e0f2fe;">Akumulasi Periode Terpilih</div>
               </div>
             </div>
           </div>
         </div>
 
         <!-- BANNER HITUNG MUNDUR DEADLINE TIMELINE KERJA UNIT CASEMIX -->
-        <div id="banner-timeline-countdown" class="surface-card p-3 mb-4" style="border-left: 4px solid #16a34a;">
+        <div id="banner-timeline-countdown" class="surface-card p-3 mb-4" style="border-left: 4px solid #429eab;">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div class="d-flex align-items-start gap-3" style="min-width:260px; flex:1;">
-              <div id="tl-banner-icon-box" class="d-flex align-items-center justify-content-center" style="width:42px; height:42px; border-radius:10px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; flex-shrink:0;">
+              <div id="tl-banner-icon-box" class="d-flex align-items-center justify-content-center" style="width:42px; height:42px; border-radius:10px; background:#dff3f6; color:#256f7b; border:1px solid #b6e0e7; flex-shrink:0;">
                 <i class="fa-regular fa-clock fs-5"></i>
               </div>
               <div style="min-width:0; flex:1;">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                   <span class="text-uppercase fw-bold" style="font-size:0.68rem; letter-spacing:0.06em; color:#64748b;">Timeline Kerja Unit Casemix</span>
-                  <span id="tl-banner-urgency-badge" class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-size:0.68rem; border-radius:6px;">TERJADWAL</span>
+                  <span id="tl-banner-urgency-badge" class="badge" style="background:#dff3f6; color:#256f7b; border:1px solid #7cc0cb; font-size:0.68rem; border-radius:6px;">TERJADWAL</span>
                   <span id="tl-banner-urgent-counter" class="badge d-none" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:0.68rem; border-radius:6px;">0 Mendesak / Terlambat</span>
                 </div>
                 <div id="tl-banner-title" class="fw-bold text-dark text-truncate" style="font-size:0.95rem;">Memuat Jadwal Kegiatan Unit Casemix...</div>
@@ -5205,7 +5178,7 @@
 
             <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 mt-2 border-top">
               <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                <span id="badge-active-period" class="badge rounded-pill d-inline-flex align-items-center gap-1" style="background:#f0fdf4; color:#115e38; border:1px solid #bbf7d0; font-size:0.73rem; padding:0.38rem 0.75rem; font-weight:700;">
+                <span id="badge-active-period" class="badge rounded-pill d-inline-flex align-items-center gap-1" style="background:#dff3f6; color:#256f7b; border:1px solid #b6e0e7; font-size:0.73rem; padding:0.38rem 0.75rem; font-weight:700;">
                   <i class="fa-regular fa-calendar-check"></i>
                   <span>Periode: Semua Tanggal · Semua Bulan · Semua Triwulan · Semua Tahun</span>
                 </span>
@@ -5340,7 +5313,7 @@
               <small class="text-muted">Klik tombol <b>Input ICD Konsul</b> pada baris mana pun untuk mengisi kode ICD-10 & ICD-9 khusus dokter konsul tersebut.</small>
             </div>
             <div class="d-flex gap-2 flex-wrap">
-              <button type="button" class="btn-donezo-soft fw-bold" style="background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportFilteredExcel('KONSUL')">
+              <button type="button" class="btn-donezo-soft fw-bold" style="background:#eef8fa; border-color:#7cc0cb; color:#256f7b;" onclick="exportFilteredExcel('KONSUL')">
                 <i class="fa-solid fa-file-excel text-success"></i> Export Excel Konsul
               </button>
               <button type="button" class="btn-donezo-soft" onclick="switchDashboardView('ALL')">
@@ -5555,7 +5528,7 @@
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang sudah LENGKAP (Tanpa Kendala / Sudah PDF & Cek)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Lengkap (Sudah PDF &amp; Cek)</span>
-                  <span class="kpi-icon-sq" style="background:#dcfce7; color:#15803d; width:30px; height:30px; border-radius:8px;">
+                  <span class="kpi-icon-sq" style="background:#dff3f6; color:#256f7b; width:30px; height:30px; border-radius:8px;">
                     <i class="fa-solid fa-circle-check"></i>
                   </span>
                 </div>
@@ -6058,7 +6031,7 @@
                   <div class="text-muted" style="font-size:0.72rem; font-weight:600;">Analisa Morbiditas · Kode Pertama (1x/SEP)</div>
                   <h6 class="fw-bold text-dark mb-0 mt-0.5" data-gsap-title>Top 10 Diagnosa Utama (ICD-10)</h6>
                 </div>
-                <span class="kpi-icon-sq" style="background:#dcfce7; color:#15803d; border-radius:50%;"><i class="fa-solid fa-virus"></i></span>
+                <span class="kpi-icon-sq" style="background:#dff3f6; color:#256f7b; border-radius:50%;"><i class="fa-solid fa-virus"></i></span>
               </div>
               <div class="chart-box"><canvas id="chartICD10"></canvas></div>
             </div>
@@ -6070,7 +6043,7 @@
                   <div class="text-muted" style="font-size:0.72rem; font-weight:600;">Analisa Prosedur · Kode Pertama (1x/SEP)</div>
                   <h6 class="fw-bold text-dark mb-0 mt-0.5" data-gsap-title>Top 10 Tindakan Utama (ICD-9-CM)</h6>
                 </div>
-                <span class="kpi-icon-sq" style="background:#dcfce7; color:#10b981; border-radius:50%;"><i class="fa-solid fa-stethoscope"></i></span>
+                <span class="kpi-icon-sq" style="background:#e8f1ff; color:#4a83e0; border-radius:50%;"><i class="fa-solid fa-stethoscope"></i></span>
               </div>
               <div class="chart-box"><canvas id="chartICD9"></canvas></div>
             </div>
@@ -6082,7 +6055,7 @@
                   <div class="text-muted" style="font-size:0.72rem; font-weight:600;">Distribusi DPJP</div>
                   <h6 class="fw-bold text-dark mb-0 mt-0.5" data-gsap-title>Rekap Klaim &amp; Konsul Dokter</h6>
                 </div>
-                <span class="kpi-icon-sq" style="background:#dcfce7; color:#15803d; border-radius:50%;"><i class="fa-solid fa-user-doctor"></i></span>
+                <span class="kpi-icon-sq" style="background:#dff3f6; color:#256f7b; border-radius:50%;"><i class="fa-solid fa-user-doctor"></i></span>
               </div>
               <div class="table-responsive" style="max-height: 245px;">
                 <table class="table table-sm table-hover align-middle small mb-0">
@@ -6118,7 +6091,7 @@
                   </div>
                   <div class="text-end small">
                     <div class="fw-semibold text-dark mono-num" id="rekap-rujuk-split" style="font-size:0.73rem;">Ranap: 0 · Rajal/IGD: 0</div>
-                    <a href="#section-monitoring-table" onclick="quickFilterRujukEksternal('YA', ''); return false;" class="fw-bold text-decoration-none" style="font-size:0.72rem; color:#15803d;">
+                    <a href="#section-monitoring-table" onclick="quickFilterRujukEksternal('YA', ''); return false;" class="fw-bold text-decoration-none" style="font-size:0.72rem; color:#256f7b;">
                       Lihat Semua Rujukan <i class="fa-solid fa-arrow-right ms-1"></i>
                     </a>
                   </div>
@@ -6308,7 +6281,7 @@
               <button type="button" class="btn-donezo-soft fw-bold mutasi-only-control" style="background:#fef2f2; border-color:#fecaca; color:#b91c1c; padding:0.38rem 0.85rem;" onclick="bukaModalUploadBanyakPdf()" title="Pilih dan unggah banyak berkas PDF revisi sekaligus berdasarkan No. SEP pada nama file">
                 <i class="fa-solid fa-file-arrow-up text-danger"></i> Upload Banyak PDF
               </button>
-              <button type="button" class="btn-donezo-soft fw-bold" style="background:#f0fdf4; border-color:#86efac; color:#15803d; padding:0.38rem 0.85rem;" onclick="exportFilteredExcel('FILTERED')" title="Download data tabel sesuai filter aktif ke file Microsoft Excel (.xlsx)">
+              <button type="button" class="btn-donezo-soft fw-bold" style="background:#eef8fa; border-color:#7cc0cb; color:#256f7b; padding:0.38rem 0.85rem;" onclick="exportFilteredExcel('FILTERED')" title="Download data tabel sesuai filter aktif ke file Microsoft Excel (.xlsx)">
                 <i class="fa-solid fa-file-excel text-success"></i> Export Excel
               </button>
               <button type="button" class="btn-donezo-soft" style="padding:0.38rem 0.75rem;" onclick="exportFilteredCSV()" title="Download data tabel sesuai filter aktif ke file CSV">
@@ -6323,21 +6296,21 @@
           </div>
 
           <!-- ADMIN BERKAS & SUPER ADMIN BULK SELECTION ACTION BAR -->
-          <div id="bulk-selection-action-bar" class="d-none mb-2 px-3 py-2 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background:#ecfdf5; border:1px solid #6ee7b7;">
+          <div id="bulk-selection-action-bar" class="d-none mb-2 px-3 py-2 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background:#eef8fa; border:1px solid #7cc0cb;">
             <div class="d-flex flex-wrap align-items-center gap-2 small">
-              <span class="badge rounded-pill px-2.5 py-1.5 fw-bold mono-num" style="background:#0b4127; color:#ffffff; font-size:0.76rem;">
+              <span class="badge rounded-pill px-2.5 py-1.5 fw-bold mono-num" style="background:#256f7b; color:#ffffff; font-size:0.76rem;">
                 <i class="fa-solid fa-check-double me-1"></i><span id="bulk-selected-count">0</span> baris dipilih
               </span>
-              <span id="bulk-eligible-verify-badge" class="badge rounded-pill px-2.5 py-1.5 fw-bold mono-num" style="background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; font-size:0.73rem;">
+              <span id="bulk-eligible-verify-badge" class="badge rounded-pill px-2.5 py-1.5 fw-bold mono-num" style="background:#dff3f6; color:#256f7b; border:1px solid #7cc0cb; font-size:0.73rem;">
                 <i class="fa-solid fa-file-circle-check me-1"></i>Siap Validasi Berkas: <span id="bulk-eligible-verify-count">0</span>
               </span>
-              <button type="button" id="btn-select-all-filtered" class="btn btn-sm fw-bold py-0.5 px-2.5 d-none" style="background:#ffffff; border:1px solid #10b981; color:#065f46; font-size:0.74rem;" onclick="selectAllFilteredBulk()">
+              <button type="button" id="btn-select-all-filtered" class="btn btn-sm fw-bold py-0.5 px-2.5 d-none" style="background:#ffffff; border:1px solid #429eab; color:#256f7b; font-size:0.74rem;" onclick="selectAllFilteredBulk()">
                 Pilih semua baris hasil filter
               </button>
-              <span id="lbl-all-filtered-selected" class="fw-bold d-none" style="color:#065f46; font-size:0.74rem;"></span>
+              <span id="lbl-all-filtered-selected" class="fw-bold d-none" style="color:#256f7b; font-size:0.74rem;"></span>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-              <button type="button" id="btn-bulk-verify-selected" class="btn btn-sm fw-bold px-3 py-1" style="background:#059669; color:#ffffff; border:1px solid #047857; font-size:0.75rem;" onclick="validasiMassalBarisTerpilih()" title="Tandai Sudah Verifikasi Berkas untuk semua baris terpilih yang sudah ada PDF &amp; Siap Klaim">
+              <button type="button" id="btn-bulk-verify-selected" class="btn btn-sm fw-bold px-3 py-1" style="background:#429eab; color:#ffffff; border:1px solid #256f7b; font-size:0.75rem;" onclick="validasiMassalBarisTerpilih()" title="Tandai Sudah Verifikasi Berkas untuk semua baris terpilih yang sudah ada PDF &amp; Siap Klaim">
                 <i class="fa-solid fa-circle-check me-1"></i>Validasi Berkas Terpilih (<span id="bulk-verify-btn-count">0</span>)
               </button>
               <button type="button" class="btn btn-sm btn-light border fw-bold px-2.5 py-1" style="font-size:0.75rem;" onclick="clearSelectionBulk()">
@@ -9595,8 +9568,8 @@
     });
 
     if (typeof filteredByPeriod !== 'undefined' && filteredByPeriod.length > 0 && activeMainPage === 'DASHBOARD') {
-      renderChartICD('icd_10', 'chartICD10', isDark ? '#34d399' : '#14532d', true);
-      renderChartICD('icd_9', 'chartICD9', isDark ? '#10b981' : '#10b981', false);
+      renderChartICD('icd_10', 'chartICD10', isDark ? '#7cc0cb' : '#429eab', true);
+      renderChartICD('icd_9', 'chartICD9', isDark ? '#79adfe' : '#79adfe', false);
     }
   }
 
