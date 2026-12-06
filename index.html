@@ -538,27 +538,336 @@
       letter-spacing: -0.02em;
     }
 
-    /* LOGIN SCREEN — MEDBOARD SOFT TEAL & PASTEL BLUE PALETTE (#7cc0cb -> #429eab -> #256f7b) */
+    /* LOGIN SCREEN — MEDBOARD 2-COLUMN SPLIT CARD (WELCOME LANDSCAPE LEFT + MINIMALIST UNDERLINE FORM RIGHT) */
     #login-screen {
       min-height: 100vh;
       min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 25% 20%, #8ed1dc 0%, #4da6b3 48%, #256f7b 100%);
-      padding: 1.25rem;
+      background: linear-gradient(145deg, #d7e9ee 0%, #e4f1f5 52%, #d2e4ec 100%);
+      padding: 1.5rem;
+    }
+
+    [data-theme="dark"] #login-screen {
+      background: radial-gradient(circle at 25% 20%, #152838 0%, #0f1e2b 55%, #09131c 100%);
     }
 
     .login-card {
       position: relative;
       width: 100%;
-      max-width: 430px;
+      max-width: 890px;
+      min-height: 550px;
       background: var(--surface-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: 26px;
-      padding: 2.4rem;
-      box-shadow: 0 24px 54px rgba(24, 83, 94, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      border-radius: 22px;
+      padding: 0;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1.02fr 1fr;
+      box-shadow: 0 32px 64px -12px rgba(28, 79, 92, 0.28), 0 12px 28px rgba(26, 43, 73, 0.08);
       transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    [data-theme="dark"] .login-card {
+      border-color: var(--border-subtle);
+      box-shadow: 0 32px 68px rgba(0, 0, 0, 0.55);
+    }
+
+    @media (max-width: 767.98px) {
+      .login-card {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+        min-height: auto;
+      }
+    }
+
+    .login-split-art {
+      position: relative;
+      background: linear-gradient(175deg, #10323c 0%, #1b4f5c 42%, #256f7b 78%, #348694 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1.85rem 1.75rem;
+      color: #ffffff;
+      min-height: 250px;
+      user-select: none;
+    }
+
+    .login-art-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .login-art-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .login-art-hospital-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 0.34rem 0.85rem 0.34rem 0.38rem;
+      box-shadow: 0 8px 20px rgba(9, 30, 38, 0.22);
+    }
+
+    .login-art-hospital-pill .donezo-logo-circle {
+      width: 34px !important;
+      height: 34px !important;
+      border-radius: 50% !important;
+      padding: 3px !important;
+      margin: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .login-art-hospital-name {
+      font-size: 0.73rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      line-height: 1.15;
+    }
+
+    .login-art-hospital-sub {
+      font-size: 0.63rem;
+      font-weight: 600;
+      color: rgba(223, 243, 246, 0.88);
+    }
+
+    .login-art-welcome-wrap {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      margin: auto 0;
+      padding: 1rem 0 2.6rem 0;
+    }
+
+    .login-art-welcome-title {
+      font-size: 1.95rem;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      text-indent: 0.28em;
+      color: #ffffff !important;
+      text-transform: uppercase;
+      text-shadow: 0 4px 18px rgba(8, 28, 36, 0.45);
+      margin-bottom: 0.45rem;
+    }
+
+    .login-art-welcome-sub {
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: rgba(235, 248, 250, 0.9);
+      text-shadow: 0 2px 10px rgba(8, 28, 36, 0.45);
+    }
+
+    .login-art-bottom {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    .login-split-form {
+      position: relative;
+      background: var(--surface-card);
+      padding: 1.65rem 2.75rem 2rem 2.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    @media (max-width: 575.98px) {
+      .login-split-form {
+        padding: 1.5rem 1.65rem 1.75rem 1.65rem;
+      }
+    }
+
+    .login-form-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    .login-form-center {
+      width: 100%;
+      max-width: 310px;
+      margin: auto;
+      padding: 1rem 0;
+    }
+
+    .login-minimal-heading {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      text-align: center;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.3rem;
+    }
+
+    .login-minimal-sub {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+      margin-bottom: 2.1rem;
+    }
+
+    .login-underline-group {
+      position: relative;
+      margin-bottom: 1.65rem;
+    }
+
+    .login-underline-input {
+      width: 100%;
+      border: none !important;
+      border-bottom: 1.5px solid #94a3b8 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      padding: 0.55rem 0.15rem !important;
+      font-size: 0.92rem !important;
+      font-weight: 600 !important;
+      color: var(--text-primary) !important;
+      box-shadow: none !important;
+      outline: none !important;
+      transition: border-color 0.2s ease;
+    }
+
+    .login-underline-input::placeholder {
+      color: #8798b0;
+      font-weight: 500;
+    }
+
+    .login-underline-input:focus {
+      border-bottom-color: #256f7b !important;
+    }
+
+    [data-theme="dark"] .login-underline-input {
+      border-bottom-color: #3b5a72 !important;
+    }
+    [data-theme="dark"] .login-underline-input:focus {
+      border-bottom-color: #7cc0cb !important;
+    }
+
+    .login-password-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .login-password-row .login-underline-input {
+      padding-right: 7.4rem !important;
+    }
+
+    .login-password-actions {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      z-index: 4;
+    }
+
+    .login-password-actions .password-toggle-btn {
+      position: static;
+      transform: none;
+      width: 26px;
+      height: 26px;
+    }
+
+    .login-forgot-inline-btn {
+      border: none;
+      background: transparent;
+      color: #256f7b;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 0;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.16s ease;
+    }
+
+    .login-forgot-inline-btn:hover {
+      color: #429eab;
+      text-decoration: underline;
+    }
+
+    [data-theme="dark"] .login-forgot-inline-btn {
+      color: #7cc0cb;
+    }
+
+    .btn-medboard-login-submit {
+      width: 100%;
+      border: none;
+      border-radius: 13px;
+      padding: 0.78rem 1.25rem;
+      background: linear-gradient(135deg, #1b525c 0%, #256f7b 55%, #378b98 100%);
+      color: #ffffff;
+      font-size: 0.94rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      box-shadow: 0 10px 22px rgba(27, 82, 92, 0.28);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-medboard-login-submit:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 26px rgba(27, 82, 92, 0.36);
+      filter: brightness(1.05);
+    }
+
+    .login-form-footer {
+      text-align: center;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding-top: 0.5rem;
+    }
+
+    .login-form-footer button {
+      border: none;
+      background: transparent;
+      color: #256f7b;
+      font-weight: 800;
+      padding: 0 0 0 4px;
+      cursor: pointer;
+    }
+
+    .login-form-footer button:hover {
+      color: #429eab;
+      text-decoration: underline;
+    }
+
+    [data-theme="dark"] .login-form-footer button {
+      color: #7cc0cb;
     }
 
     /* APP SHELL (SIDEBAR + MAIN CONTENT) */
@@ -1852,10 +2161,6 @@
        MEDBOARD MEDICAL DASHBOARD PALETTE & LAYOUT (SESUAI GAMBAR REFERENSI)
        Soft Teal (#7cc0cb / #429eab), Pastel Blue (#79adfe), Warm Yellow (#f6be4f), Clean White (#ffffff)
        ============================================================================ */
-    #login-screen {
-      background: radial-gradient(circle at 25% 20%, #7cc0cb 0%, #429eab 52%, #256f7b 100%);
-    }
-
     /* SHELL CONTAINER: ROUNDED 3-COLUMN MEDBOARD FRAME ON DESKTOP */
     @media (min-width: 992px) {
       .donezo-shell {
@@ -4233,52 +4538,189 @@
   })();
 </script>
 
-<!-- LAYAR LOGIN -->
+<!-- LAYAR LOGIN (SPLIT-CARD 2 KOLOM: WELCOME MEDBOARD LANDSCAPE KIRI + MINIMALIST LOGIN FORM KANAN) -->
 <div id="login-screen">
   <div class="login-card">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-      <div class="palette-swatch-bar" title="MedBoard Palette: #7cc0cb · #429eab · #79adfe · #f6be4f · #ffffff">
-        <span class="palette-dot" style="background:#7cc0cb;"></span>
-        <span class="palette-dot" style="background:#429eab;"></span>
-        <span class="palette-dot" style="background:#79adfe;"></span>
-        <span class="palette-dot" style="background:#f6be4f;"></span>
-        <span class="palette-dot" style="background:#ffffff;"></span>
-      </div>
-      <button type="button" class="theme-toggle-pill" onclick="toggleTheme()" title="Ganti Dark Mode / Light Mode">
-        <i id="loginThemeIcon" class="fa-solid fa-moon"></i>
-        <span id="loginThemeText">Dark Mode</span>
-      </button>
-    </div>
-    <div class="text-center mb-4">
-      <div class="donezo-logo-circle mx-auto mb-3" style="width: 64px; height: 64px; border-radius: 18px; padding: 4px; background: #ffffff; border: 2px solid #dff3f6; box-shadow: 0 10px 24px rgba(37, 111, 123, 0.22);">
-        <img id="loginHospitalBrandLogo" class="casemix-hospital-brand-logo d-none" alt="Logo RSUD Rengasdengklok" />
-        <i id="loginHospitalBrandFallbackIcon" class="fa-solid fa-hospital" style="font-size: 1.5rem; color: #256f7b;"></i>
-      </div>
-      <h4 class="fw-bold text-dark mb-1">Casemix Klaim BPJS</h4>
-      <div class="text-muted small">Sistem Analisa Klaim INA-CBGs & Kendali Mutu Berkas</div>
-    </div>
-    <form onsubmit="prosesLogin(event)">
-      <div class="mb-3">
-        <label class="form-label-xs">Username</label>
-        <input type="text" id="login_user" class="form-control" style="border-radius: 12px;" autocomplete="username" autocapitalize="none" required placeholder="Masukkan username">
-      </div>
-      <div class="mb-3">
-        <label class="form-label-xs">Password</label>
-        <div class="password-toggle-wrap">
-          <input type="password" id="login_pass" class="form-control" style="border-radius: 12px;" autocomplete="current-password" required placeholder="Masukkan password">
-          <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('login_pass', this)" title="Lihat Password" aria-label="Lihat Password">
-            <i class="fa-solid fa-eye"></i>
-          </button>
+    <!-- KOLOM KIRI: ILUSTRASI LANSKAP ARTISTIK MEDBOARD & TEKS W E L C O M E -->
+    <div class="login-split-art">
+      <svg class="login-art-svg" viewBox="0 0 460 560" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="mbSkyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0d2c36"/>
+            <stop offset="52%" stop-color="#194a57"/>
+            <stop offset="100%" stop-color="#256f7b"/>
+          </linearGradient>
+          <linearGradient id="mbRidgeDeep" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#133b47"/>
+            <stop offset="100%" stop-color="#1e5765"/>
+          </linearGradient>
+          <linearGradient id="mbRidgeMid" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#266d7a"/>
+            <stop offset="100%" stop-color="#429eab"/>
+          </linearGradient>
+          <linearGradient id="mbSlopeTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#4da5b2"/>
+            <stop offset="55%" stop-color="#358693"/>
+            <stop offset="100%" stop-color="#1c5460"/>
+          </linearGradient>
+          <linearGradient id="mbSlopeBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#79adfe" stop-opacity="0.82"/>
+            <stop offset="100%" stop-color="#2c6f80" stop-opacity="0.92"/>
+          </linearGradient>
+          <pattern id="mbFoliageDots" width="18" height="18" patternUnits="userSpaceOnUse">
+            <circle cx="3" cy="4" r="1.1" fill="#dff3f6" fill-opacity="0.24"/>
+            <circle cx="12" cy="10" r="1.4" fill="#7cc0cb" fill-opacity="0.32"/>
+            <circle cx="7" cy="15" r="0.9" fill="#f6be4f" fill-opacity="0.28"/>
+          </pattern>
+        </defs>
+
+        <!-- Latar Langit & Awan Putih Sudut Atas/Bawah (Sesuai Komposisi Gambar Referensi) -->
+        <rect width="460" height="560" fill="url(#mbSkyGrad)"/>
+        <path d="M0,0 L42,0 C55,28 78,42 68,68 C58,92 22,102 0,112 Z" fill="#eef6f9" fill-opacity="0.92"/>
+        <path d="M325,0 L460,0 L460,72 C412,86 376,68 355,44 C338,24 334,12 325,0 Z" fill="#eef6f9" fill-opacity="0.9"/>
+
+        <!-- Siluet Pegunungan Berlapis Gelap di Belakang -->
+        <path d="M40,95 C95,42 152,26 210,12 C258,0 292,38 338,54 C386,70 422,28 460,22 L460,270 L0,240 L0,115 C16,110 28,104 40,95 Z" fill="url(#mbRidgeDeep)"/>
+        <path d="M0,135 C65,112 128,125 190,164 C252,202 332,190 460,152 L460,340 L0,310 Z" fill="url(#mbRidgeMid)" fill-opacity="0.85"/>
+
+        <!-- Lereng Bukit Diagonal dengan Tekstur Pepohonan Teal & Pastel Blue -->
+        <path d="M0,105 C78,132 146,184 228,236 C308,286 385,302 460,335 L460,560 L0,560 Z" fill="url(#mbSlopeBlue)"/>
+        <path d="M0,138 C68,168 134,232 214,292 C292,350 368,384 460,418 L460,560 L0,560 Z" fill="url(#mbSlopeTeal)"/>
+        <rect width="460" height="560" fill="url(#mbFoliageDots)"/>
+
+        <!-- Rumpun Kanopi Pepohonan Bulat Berlapis (Teal, Sage, Pastel Blue, & Warm Amber) -->
+        <g opacity="0.95">
+          <circle cx="38" cy="145" r="28" fill="#56a7b4"/>
+          <circle cx="68" cy="168" r="24" fill="#7cc0cb"/>
+          <circle cx="24" cy="195" r="32" fill="#2e7c89"/>
+          <circle cx="74" cy="222" r="34" fill="#3b76b0"/>
+          <circle cx="122" cy="246" r="28" fill="#479ca9"/>
+          <circle cx="52" cy="278" r="38" fill="#23616d"/>
+          <circle cx="114" cy="305" r="36" fill="#639ef0" fill-opacity="0.65"/>
+          <circle cx="176" cy="316" r="30" fill="#56a7b4"/>
+          <circle cx="235" cy="348" r="34" fill="#3a8c99"/>
+          <circle cx="145" cy="368" r="42" fill="#286c78"/>
+          <circle cx="215" cy="405" r="38" fill="#5b9df5" fill-opacity="0.6"/>
+          <circle cx="288" cy="395" r="32" fill="#4ca3b0"/>
+          <circle cx="348" cy="435" r="36" fill="#2c7582"/>
+          <circle cx="268" cy="462" r="44" fill="#1e5864"/>
+          <circle cx="82" cy="415" r="46" fill="#184752"/>
+          <circle cx="152" cy="465" r="44" fill="#296e7a"/>
+        </g>
+
+        <!-- Paviliun / Rumah Sakit Kecil Beratap Kuning Hangat (Warm Amber #f6be4f) di Lereng Bukit -->
+        <g transform="translate(88, 196)">
+          <!-- Badan Bangunan Putih -->
+          <polygon points="16,32 58,22 86,34 86,56 44,68 16,54" fill="#f8fcfd" stroke="#256f7b" stroke-width="1.2"/>
+          <line x1="44" y1="44" x2="44" y2="68" stroke="#7cc0cb" stroke-width="1.2"/>
+          <line x1="26" y1="39" x2="26" y2="58" stroke="#7cc0cb" stroke-width="1"/>
+          <line x1="60" y1="38" x2="60" y2="62" stroke="#7cc0cb" stroke-width="1"/>
+          <line x1="74" y1="35" x2="74" y2="58" stroke="#7cc0cb" stroke-width="1"/>
+          <!-- Atap Paviliun Kuning Hangat (#f6be4f) -->
+          <polygon points="6,32 48,10 96,30 50,46" fill="#f6be4f" stroke="#d99b26" stroke-width="1.2"/>
+          <polygon points="48,10 96,30 50,46" fill="#eab03e" fill-opacity="0.65"/>
+        </g>
+
+        <!-- Jalan Setapak Melengkung & Aksen Bunga/Kanopi Kuning Hangat (#f6be4f & #fde68a) -->
+        <path d="M168,382 C175,412 198,434 226,442 C210,448 184,438 166,412 C156,398 158,386 168,382 Z" fill="#fef3c7" fill-opacity="0.88"/>
+        <g fill="#f6be4f">
+          <circle cx="128" cy="306" r="14" fill-opacity="0.92"/>
+          <circle cx="144" cy="312" r="11" fill="#fde047" fill-opacity="0.88"/>
+          <circle cx="108" cy="318" r="9" fill-opacity="0.9"/>
+          <circle cx="195" cy="366" r="13" fill-opacity="0.92"/>
+          <circle cx="210" cy="372" r="9" fill="#fde68a" fill-opacity="0.9"/>
+          <circle cx="94" cy="252" r="4.5"/>
+          <circle cx="106" cy="260" r="3.5" fill="#fde68a"/>
+          <circle cx="118" cy="272" r="4"/>
+          <circle cx="152" cy="285" r="5" fill="#fde047"/>
+          <circle cx="164" cy="294" r="3.8"/>
+          <circle cx="242" cy="396" r="4.5" fill="#fde68a"/>
+          <circle cx="256" cy="408" r="3.5"/>
+        </g>
+
+        <!-- Awan / Kabut Putih Lembut di Tepi Kanan Tengah & Kiri Bawah -->
+        <path d="M460,310 C425,314 398,334 398,358 C398,382 426,396 460,404 Z" fill="#eef6f9" fill-opacity="0.9"/>
+        <path d="M0,455 C45,468 72,505 84,560 L0,560 Z" fill="#eef6f9" fill-opacity="0.92"/>
+      </svg>
+
+      <!-- Header Kiri Atas: Badge Logo Resmi RSUD Rengasdengklok -->
+      <div class="login-art-top">
+        <div class="login-art-hospital-pill">
+          <div class="donezo-logo-circle">
+            <img id="loginHospitalBrandLogo" class="casemix-hospital-brand-logo d-none" alt="Logo RSUD Rengasdengklok" />
+            <i id="loginHospitalBrandFallbackIcon" class="fa-solid fa-hospital" style="font-size: 0.95rem; color: #256f7b;"></i>
+          </div>
+          <div>
+            <div class="login-art-hospital-name">RSUD RENGASDENGKLOK</div>
+            <div class="login-art-hospital-sub">Instalasi Casemix &amp; JKN</div>
+          </div>
         </div>
       </div>
-      <div id="login_error" class="alert alert-danger py-2 small d-none"></div>
-      <button type="submit" id="btnLogin" class="btn-donezo-primary w-100 justify-content-center py-2.5 mb-2">
-        <i class="fa-solid fa-right-to-bracket"></i> Masuk Dashboard
-      </button>
-      <button type="button" class="btn-donezo-soft w-100 justify-content-center py-2" onclick="openModalAccount()">
-        <i class="fa-solid fa-key"></i> Ubah Username / Password
-      </button>
-    </form>
+
+      <!-- Judul Tengah: W E L C O M E -->
+      <div class="login-art-welcome-wrap">
+        <h2 class="login-art-welcome-title">WELCOME</h2>
+        <div class="login-art-welcome-sub">Casemix Command Center BPJS Kesehatan</div>
+      </div>
+
+      <!-- Keterangan Bawah Kiri -->
+      <div class="login-art-bottom">
+        <span><i class="fa-solid fa-shield-heart me-1"></i>Kendali Mutu INA-CBGs &amp; Obat Kronis</span>
+      </div>
+    </div>
+
+    <!-- KOLOM KANAN: FORM LOGIN MINIMALIS PUTIH BERSIH -->
+    <div class="login-split-form">
+      <div class="login-form-topbar">
+        <div class="palette-swatch-bar" title="MedBoard Palette: #7cc0cb · #429eab · #79adfe · #f6be4f · #ffffff">
+          <span class="palette-dot" style="background:#7cc0cb;"></span>
+          <span class="palette-dot" style="background:#429eab;"></span>
+          <span class="palette-dot" style="background:#79adfe;"></span>
+          <span class="palette-dot" style="background:#f6be4f;"></span>
+          <span class="palette-dot" style="background:#ffffff;"></span>
+        </div>
+        <button type="button" class="theme-toggle-pill" onclick="toggleTheme()" title="Ganti Dark Mode / Light Mode">
+          <i id="loginThemeIcon" class="fa-solid fa-moon"></i>
+          <span id="loginThemeText">Dark Mode</span>
+        </button>
+      </div>
+
+      <div class="login-form-center">
+        <h3 class="login-minimal-heading">Login</h3>
+        <div class="login-minimal-sub">Masuk ke Dashboard Analitik &amp; Monitoring Klaim</div>
+
+        <form onsubmit="prosesLogin(event)">
+          <div class="login-underline-group">
+            <input type="text" id="login_user" class="form-control login-underline-input" autocomplete="username" autocapitalize="none" required placeholder="Username">
+          </div>
+
+          <div class="login-underline-group">
+            <div class="login-password-row">
+              <input type="password" id="login_pass" class="form-control login-underline-input" autocomplete="current-password" required placeholder="Password">
+              <div class="login-password-actions">
+                <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('login_pass', this)" title="Lihat Password" aria-label="Lihat Password">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+                <button type="button" class="login-forgot-inline-btn" onclick="openModalAccount()" title="Ubah Username atau Password">
+                  Ubah password?
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="login_error" class="alert alert-danger py-2 small d-none mb-3" style="border-radius: 12px;"></div>
+
+          <button type="submit" id="btnLogin" class="btn-medboard-login-submit mt-2">
+            <span>Login</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="login-form-footer">
+        Ingin memperbarui akun atau kredensial?
+        <button type="button" onclick="openModalAccount()">Kelola Akun</button>
+      </div>
+    </div>
   </div>
 </div>
 
