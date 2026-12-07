@@ -4025,6 +4025,25 @@
         }
         if (!namaRuanganVal) namaRuanganVal = '-';
 
+        const linkVal = String(r.link_gdrive || '').trim();
+        const hasValidLink = Boolean(linkVal && linkVal !== '-' && /^https?:\/\//i.test(linkVal));
+        const tarifVal = Number(r.tarif_inacbg || 0) || 0;
+        const rawKetVal = String(r.ket_tidak_lengkap || ((!isPendingSheet && !isPending && sheetTarget === 'Rawat_Inap') ? (r.alasan_pending || '') : '') || '').trim();
+        const hasManualDeficiencyNote = Boolean(
+          rawKetVal &&
+          rawKetVal !== '-' &&
+          !/^belum\s+(?:input|upload|ada|memenuhi|lengkap)/i.test(rawKetVal) &&
+          !/^\[pdf\s+terverifikasi\]$/i.test(rawKetVal)
+        );
+        let effectiveStatusAkhir = String(r.status_akhir || 'BELUM LENGKAP').trim().toUpperCase() || 'BELUM LENGKAP';
+        if (isPending) {
+          effectiveStatusAkhir = 'PENDING';
+        } else if (isBayi && isCoded && !hasManualDeficiencyNote) {
+          effectiveStatusAkhir = 'LENGKAP';
+        } else if (hasValidLink && isCoded && tarifVal > 0 && !hasManualDeficiencyNote) {
+          effectiveStatusAkhir = 'LENGKAP';
+        }
+
         const tuple = [
           Number(sheetRowNum || 0),
           internStr(sheetTarget),
@@ -4046,14 +4065,14 @@
           internStr(r.nama_dpjp || r.dpjp || '-'),
           internStr(r.icd_10 || '-'),
           internStr(r.icd_9 || '-'),
-          Number(r.tarif_inacbg || 0),
+          tarifVal,
           internStr((isPendingSheet || isPending) ? (r.alasan_pending || '') : ''),
           internStr(r.rs_rujukan || ''),
           internStr((r.tindak_lanjut && !/^\d+$/.test(String(r.tindak_lanjut).trim()) && !/^[0-9]{4}[A-Z0-9]{6,18}$/i.test(String(r.tindak_lanjut).trim().replace(/\s+/g, ''))) ? r.tindak_lanjut : (isRujuk ? 'Rujuk Eksternal' : 'Pulang')),
-          String(r.link_gdrive || ''),
-          internStr(r.status_akhir || 'BELUM LENGKAP'),
+          linkVal,
+          internStr(effectiveStatusAkhir),
           '',
-          String(r.ket_tidak_lengkap || ((!isPendingSheet && !isPending && sheetTarget === 'Rawat_Inap') ? (r.alasan_pending || '') : '') || ''),
+          (effectiveStatusAkhir === 'LENGKAP' && !hasManualDeficiencyNote) ? '' : rawKetVal,
           0,
           0,
           0,
@@ -4231,19 +4250,203 @@
       loginUser: function(args) { return sbLoginUser(args[0], args[1]); },
       getClaimDataCompact: async function(args) {
         const forceSyncFromSheets = Boolean(args && args[0]);
-        if (forceSyncFromSheets) {
+        const activeGasUrl = (typeof window.getCasemixGasApiUrl === 'function')
+          ? window.getCasemixGasApiUrl()
+          : GAS_API_URL;
+
+        const fetchMasterSheetCompact_ = async function(timeoutMs) {
+          const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(function() { ctrl.abort(); }, timeoutMs) : null;
           try {
-            await fetch(GAS_API_URL, {
+            const res = await fetch(activeGasUrl, {
               method: 'POST',
               redirect: 'follow',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ fn: 'migrasiSemuaKeSupabase', args: [] })
+              body: JSON.stringify({ fn: 'getClaimDataCompact', args: [false] }),
+              signal: ctrl ? ctrl.signal : undefined
             });
-          } catch (eSync) {
-            console.warn('Spreadsheet to Supabase background sync warning:', eSync);
+            if (!res.ok) return null;
+            const json = await res.json();
+            if (json && json.ok && json.result && Array.isArray(json.result.rows) && Array.isArray(json.result.dict)) {
+              return json.result;
+            }
+          } catch (eGasCompact) {
+            console.warn('Master Sheet compact fetch warning:', eGasCompact);
+          } finally {
+            if (timer) clearTimeout(timer);
           }
+          return null;
+        };
+
+        if (forceSyncFromSheets) {
+          fetch(activeGasUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ fn: 'migrasiSemuaKeSupabase', args: [] })
+          }).catch(function() {});
         }
-        return sbGetClaimDataCompact();
+
+        const [sbPayload, gasPayload] = await Promise.all([
+          sbGetClaimDataCompact().catch(function(eSb) {
+            console.warn('sbGetClaimDataCompact warning:', eSb);
+            return null;
+          }),
+          fetchMasterSheetCompact_(forceSyncFromSheets ? 45000 : 12000)
+        ]);
+
+        if (!sbPayload && gasPayload) return gasPayload;
+        if (!gasPayload) return sbPayload;
+
+        // Rekonsiliasi Dual-Source: pastikan tautan PDF (link_gdrive), tarif, koding, dan status_akhir yang sudah ada di Data Master
+        // langsung diterapkan ke payload dashboard dan disinkronkan otomatis ke Supabase bila baris Supabase tertinggal.
+        try {
+          const sbDict = sbPayload.dict || [''];
+          const sbDictMap = {};
+          for (let dIdx = 0; dIdx < sbDict.length; dIdx++) {
+            sbDictMap[sbDict[dIdx]] = dIdx;
+          }
+          const internSbStr = function(val) {
+            const s = (val === undefined || val === null) ? '' : String(val);
+            if (!s) return 0;
+            if (sbDictMap[s] !== undefined) return sbDictMap[s];
+            const nIdx = sbDict.length;
+            sbDict.push(s);
+            sbDictMap[s] = nIdx;
+            return nIdx;
+          };
+          const getGasStr = function(idx) {
+            if (typeof idx === 'number') return String((gasPayload.dict && gasPayload.dict[idx]) || '');
+            return (idx !== undefined && idx !== null) ? String(idx) : '';
+          };
+          const getSbStr = function(idx) {
+            if (typeof idx === 'number') return String(sbDict[idx] || '');
+            return (idx !== undefined && idx !== null) ? String(idx) : '';
+          };
+
+          const gasBySheetAndSep = {};
+          const gasBySheetAndRmDate = {};
+          for (let g = 0; g < gasPayload.rows.length; g++) {
+            const gt = gasPayload.rows[g];
+            if (!gt) continue;
+            const gSheet = getGasStr(gt[1]);
+            const gSep = String(gt[2] || '').trim().toUpperCase();
+            const gRm = String(gt[5] || '').trim();
+            const gDate = String(gt[16] || gt[15] || gt[14] || '').trim();
+            const gLink = String(gt[24] || '').trim();
+            if (gSheet && gSep && gSep !== '-') {
+              const kSep = gSheet + '|SEP|' + gSep;
+              if (!gasBySheetAndSep[kSep] || (!gasBySheetAndSep[kSep][24] && gLink)) {
+                gasBySheetAndSep[kSep] = gt;
+              }
+            }
+            if (gSheet && gRm && gRm !== '-' && gDate) {
+              const kRm = gSheet + '|RM|' + gRm + '|' + gDate;
+              if (!gasBySheetAndRmDate[kRm] || (!gasBySheetAndRmDate[kRm][24] && gLink)) {
+                gasBySheetAndRmDate[kRm] = gt;
+              }
+            }
+          }
+
+          const staleSbPatches = [];
+          for (let s = 0; s < sbPayload.rows.length; s++) {
+            const st = sbPayload.rows[s];
+            if (!st) continue;
+            const sSheet = getSbStr(st[1]);
+            const sSep = String(st[2] || '').trim().toUpperCase();
+            const sRm = String(st[5] || '').trim();
+            const sDate = String(st[16] || st[15] || st[14] || '').trim();
+            const gt = (sSheet && sSep && sSep !== '-' && gasBySheetAndSep[sSheet + '|SEP|' + sSep]) ||
+                       (sSheet && sRm && sRm !== '-' && sDate && gasBySheetAndRmDate[sSheet + '|RM|' + sRm + '|' + sDate]) ||
+                       null;
+            if (!gt) continue;
+
+            const sbLink = String(st[24] || '').trim();
+            const gasLink = String(gt[24] || '').trim();
+            const sbStatus = getSbStr(st[25]).trim().toUpperCase();
+            const gasStatus = getGasStr(gt[25]).trim().toUpperCase();
+            const sbTarif = Number(st[20] || 0) || 0;
+            const gasTarif = Number(gt[20] || 0) || 0;
+            const sbIcd10 = getSbStr(st[18]).trim();
+            const gasIcd10 = getGasStr(gt[18]).trim();
+            const sbIcd9 = getSbStr(st[19]).trim();
+            const gasIcd9 = getGasStr(gt[19]).trim();
+
+            const patchForSb = {};
+            if (gasLink && gasLink !== '-' && sbLink !== gasLink) {
+              st[24] = gasLink;
+              patchForSb.link_gdrive = gasLink;
+            }
+            if (gasTarif > 0 && sbTarif <= 0) {
+              st[20] = gasTarif;
+              patchForSb.tarif_inacbg = gasTarif;
+            }
+            if (gasIcd10 && gasIcd10 !== '-' && (!sbIcd10 || sbIcd10 === '-')) {
+              st[18] = internSbStr(gasIcd10);
+              st[3] = Number(st[3] || 0) | 8;
+              patchForSb.icd_10 = gasIcd10;
+              if (sSheet === 'Rawat_Jalan') patchForSb.status_koding = 'Sudah';
+              else patchForSb.status_awal = 'Sudah';
+            }
+            if (gasIcd9 && gasIcd9 !== '-' && (!sbIcd9 || sbIcd9 === '-')) {
+              st[19] = internSbStr(gasIcd9);
+              patchForSb.icd_9 = gasIcd9;
+            }
+            if (gasStatus && sbStatus !== gasStatus && (gasStatus === 'LENGKAP' || Boolean(patchForSb.link_gdrive))) {
+              st[25] = internSbStr(gasStatus);
+              if (gasStatus === 'LENGKAP') st[27] = '';
+              patchForSb.status_akhir = gasStatus;
+            }
+            if (Object.keys(patchForSb).length > 0) {
+              staleSbPatches.push({
+                sheetTarget: sSheet,
+                sbId: Number(st[34] || 0) || 0,
+                noSep: sSep,
+                noRm: sRm,
+                patch: patchForSb
+              });
+            }
+          }
+
+          if (Array.isArray(gasPayload.roomDb) && gasPayload.roomDb.length > 0) {
+            sbPayload.roomDb = gasPayload.roomDb;
+          }
+
+          // Jika jumlah baris di Master Sheet lebih baru/berbeda saat klik Tarik Data Spreadsheet, gunakan baris Master Sheet langsung
+          if (forceSyncFromSheets && gasPayload.rows.length > 0 && gasPayload.rows.length !== sbPayload.rows.length) {
+            if (!Array.isArray(gasPayload.timelineTasks) || gasPayload.timelineTasks.length === 0) {
+              gasPayload.timelineTasks = sbPayload.timelineTasks || [];
+            }
+            return gasPayload;
+          }
+
+          if (staleSbPatches.length > 0 && window.db) {
+            (async function() {
+              const tableMap = {
+                'Rawat_Inap': 'rawat_inap',
+                'Rawat_Jalan': 'rawat_jalan',
+                'Klaim_Pending': 'klaim_pending'
+              };
+              const maxPatch = Math.min(staleSbPatches.length, 150);
+              for (let p = 0; p < maxPatch; p++) {
+                const item = staleSbPatches[p];
+                const tbl = tableMap[item.sheetTarget];
+                if (!tbl) continue;
+                try {
+                  if (item.sbId > 0) {
+                    await window.db.from(tbl).update(item.patch).eq('id', item.sbId);
+                  } else if (item.noSep && item.noSep !== '-') {
+                    await window.db.from(tbl).update(item.patch).eq('no_sep', item.noSep);
+                  }
+                } catch (ePatchRow) {}
+              }
+            })();
+          }
+        } catch (eReconcile) {
+          console.warn('Reconcile Master Sheet with Supabase warning:', eReconcile);
+        }
+
+        return sbPayload;
       },
       getTimelineKerjaData: function(args) { return sbGetTimelineKerja(Boolean(args && args[0])); },
       deleteMultipleClaimData: async function(args) {
@@ -15110,9 +15313,18 @@
           }
         }
       } else if (r.status_pending !== 'Ya') {
+        const isBayiRegUI = Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien, r.tindak_lanjut);
+        const isKonsulRegUI = !isBayiRegUI && isKonsulRow(r.no_sep, r.nama_pasien, r.jenis_rawat);
+        const hasPdfRegUI = Boolean(r.link && String(r.link).trim() !== '' && String(r.link).trim() !== '-');
+        const hasCodingRegUI = (r.koding === 'Sudah') || (r.icd_10 && r.icd_10 !== '-') || ((isKonsulRegUI || isBayiRegUI) && r.icd_9 && r.icd_9 !== '-');
+        if (hasCodingRegUI) r.koding = 'Sudah';
+        const hasTarifRegUI = Number(r.tarif || 0) > 0;
         const rawManualKetUI = stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(r.ket_tidak_lengkap || ''));
-        if (rawManualKetUI && !isSystemPlaceholderDeficiencyUI(rawManualKetUI)) {
+        const hasRealManualDeficiency = Boolean(rawManualKetUI && !isSystemPlaceholderDeficiencyUI(rawManualKetUI));
+        if (hasRealManualDeficiency) {
           r.status_akhir = 'BELUM LENGKAP';
+        } else if ((isBayiRegUI || isKonsulRegUI) ? hasCodingRegUI : (hasPdfRegUI && hasCodingRegUI && hasTarifRegUI)) {
+          r.status_akhir = 'LENGKAP';
         }
       }
       r.ket_tidak_lengkap = buildDynamicVerificationNoteUI(r);
@@ -15182,6 +15394,18 @@
         if (!existing.rs_rujukan && r.rs_rujukan) {
           existing.rs_rujukan = r.rs_rujukan;
           existing.rujuk_eksternal = 'Ya';
+        }
+        if (existing.status_pending !== 'Ya') {
+          const exIsBayi = Boolean(existing.is_bayi_sehat) || isBayiSehatBySepAndNameUI(existing.no_sep, existing.nama_pasien, existing.tindak_lanjut);
+          const exIsKonsul = !exIsBayi && isKonsulRow(existing.no_sep, existing.nama_pasien, existing.jenis_rawat);
+          const exHasPdf = Boolean(existing.link && String(existing.link).trim() !== '' && String(existing.link).trim() !== '-');
+          const exHasCoding = (existing.koding === 'Sudah') || (existing.icd_10 && existing.icd_10 !== '-') || ((exIsKonsul || exIsBayi) && existing.icd_9 && existing.icd_9 !== '-');
+          const exHasTarif = Number(existing.tarif || 0) > 0;
+          const exManualKet = stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(existing.ket_tidak_lengkap || ''));
+          const exHasManualDef = Boolean(exManualKet && !isSystemPlaceholderDeficiencyUI(exManualKet));
+          if (!exHasManualDef && ((exIsBayi || exIsKonsul) ? exHasCoding : (exHasPdf && exHasCoding && exHasTarif))) {
+            existing.status_akhir = 'LENGKAP';
+          }
         }
         existing.ket_tidak_lengkap = buildDynamicVerificationNoteUI(existing);
         continue;
@@ -15776,7 +16000,7 @@
             "\n• Jaminan Keamanan: Link PDF yang sudah benar di Sheet tidak dimigrasikan ulang untuk menghemat waktu." +
             (extraNote ? "\n" + extraNote : "");
           showInfoDialog(baseMsg + migrationMsg, "Sinkronisasi & Migrasi Efisien Google Drive");
-          loadData(true);
+          loadData(true, null, null, true);
         }
 
         const remainingCount = (syncRes && typeof syncRes.remainingToRelocateCount === 'number')

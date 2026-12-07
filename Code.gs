@@ -9654,6 +9654,9 @@ function saveOrUpdateClaim(form) {
 
     if (foundPendingRow !== -1) {
       sheetPending.getRange(foundPendingRow, 1, 1, pendingRowValues.length).setValues([pendingRowValues]);
+      if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+        syncSheetsToSupabaseAfterMutation_(ss, [SHEET_PENDING]);
+      }
       return {
         status: 'updated_pending_sheet',
         savedRecord: buildSavedRecordPayload_(foundPendingRow, SHEET_PENDING, alasanUntukSheetPending),
@@ -9662,6 +9665,9 @@ function saveOrUpdateClaim(form) {
     } else {
       sheetPending.appendRow(pendingRowValues);
       const newPendRowNum = sheetPending.getLastRow();
+      if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+        syncSheetsToSupabaseAfterMutation_(ss, [SHEET_PENDING]);
+      }
       return {
         status: 'inserted_pending_sheet',
         savedRecord: buildSavedRecordPayload_(newPendRowNum, SHEET_PENDING, alasanUntukSheetPending),
@@ -9720,6 +9726,9 @@ function saveOrUpdateClaim(form) {
 
   if (foundRegularRow !== -1) {
     regularSheet.getRange(foundRegularRow, 1, 1, rowValues.length).setValues([rowValues]);
+    if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+      syncSheetsToSupabaseAfterMutation_(ss, [regularSheetName]);
+    }
     return {
       status: 'updated',
       savedRecord: buildSavedRecordPayload_(foundRegularRow, regularSheetName, finalAlasanPending),
@@ -9728,6 +9737,9 @@ function saveOrUpdateClaim(form) {
   } else {
     regularSheet.appendRow(rowValues);
     const newRegRowNum = regularSheet.getLastRow();
+    if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+      syncSheetsToSupabaseAfterMutation_(ss, [regularSheetName]);
+    }
     return {
       status: 'inserted',
       savedRecord: buildSavedRecordPayload_(newRegRowNum, regularSheetName, finalAlasanPending),
@@ -9965,6 +9977,9 @@ function uploadSingleBulkPdfForClaim(payload) {
         rsRujuk, tindakLanjut, jk, dob, usia
       ];
       sheetPending.appendRow(pendingRowValues);
+      if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+        syncSheetsToSupabaseAfterMutation_(ss, [SHEET_PENDING]);
+      }
 
       return {
         success: true,
@@ -11809,6 +11824,12 @@ function syncDriveFilesToSheet(actorRole) {
   } catch (errCons) {}
 
   SpreadsheetApp.flush();
+
+  if ((updatedCount > 0 || statusRefreshedCount > 0 || repairedCellsCount > 0 || movedFilesCount > 0) && typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+    try {
+      syncSheetsToSupabaseAfterMutation_(ss, [SHEET_INAP, SHEET_JALAN, SHEET_PENDING]);
+    } catch (eSbDriveSync) {}
+  }
 
   const totalDriveFiles = Object.keys(fileMap).length;
   const elapsedSec = ((Date.now() - startTimeMs) / 1000).toFixed(1);
@@ -14265,6 +14286,29 @@ function kirimSheetKeSupabase_(ss, sheetName, tableName, cols, ignoreDuplicates,
         obj[colName] = typeof parseTarifNum === 'function' ? parseTarifNum(val) : (Number(String(val).replace(/[^0-9]/g, '')) || 0);
       } else {
         obj[colName] = typeof fastCellToStr_ === 'function' ? fastCellToStr_(val) : String(val || '').trim();
+      }
+      if (colName === 'link_gdrive' && (!obj[colName] || !/^https?:\/\/(drive|docs)\.google\.com/i.test(obj[colName])) && typeof findDriveLinkInRow_ === 'function') {
+        const recoveredLink = findDriveLinkInRow_(row, c);
+        if (recoveredLink) obj[colName] = recoveredLink;
+      }
+    }
+    if (tableName === 'rawat_inap' || tableName === 'rawat_jalan' || tableName === 'klaim_pending') {
+      const isPendingRow = String(obj.status_pending || '').trim().toLowerCase() === 'ya';
+      const hasCodingRow =
+        String(obj.status_awal || obj.status_koding || '').trim().toLowerCase() === 'sudah' ||
+        (obj.icd_10 && obj.icd_10 !== '-');
+      const hasTarifRow = Number(obj.tarif_inacbg || 0) > 0;
+      const hasPdfRow = Boolean(obj.link_gdrive && /^https?:\/\//i.test(String(obj.link_gdrive).trim()));
+      const rawKetRow = String(obj.ket_tidak_lengkap || (!isPendingRow && tableName === 'rawat_inap' ? (obj.alasan_pending || '') : '') || '').trim();
+      const hasManualKet = Boolean(rawKetRow && (typeof isSystemPlaceholderDeficiency_ === 'function' ? !isSystemPlaceholderDeficiency_(rawKetRow) : false));
+      if (hasCodingRow) {
+        if (obj.status_awal !== undefined) obj.status_awal = 'Sudah';
+        if (obj.status_koding !== undefined) obj.status_koding = 'Sudah';
+      }
+      if (isPendingRow) {
+        obj.status_akhir = 'PENDING';
+      } else if (hasPdfRow && hasCodingRow && hasTarifRow && !hasManualKet) {
+        obj.status_akhir = 'LENGKAP';
       }
     }
     records.push(obj);
