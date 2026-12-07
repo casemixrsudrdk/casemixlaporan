@@ -15416,9 +15416,141 @@
       deduped.push(r);
     }
 
+    // 1. Pindahkan otomatis kode ICD-10, ICD-9, dan Tarif INA-CBG dari baris KONSUL ke SEP Utama apabila SEP Utama belum memiliki tarif/koding
+    const mainRajalBySepUI = {};
+    const inapEpisodesByRmUI = {};
+    const parseIsoDayMsUI = function(dateStr) {
+      const s = String(dateStr || '').trim();
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return NaN;
+      return Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+    };
+    const getEpisodeDiffDaysUI = function(jDateStr, iRegStr, iPlgStr) {
+      const jMs = parseIsoDayMsUI(jDateStr);
+      const rMs = parseIsoDayMsUI(iRegStr || iPlgStr);
+      const pMs = parseIsoDayMsUI(iPlgStr || iRegStr);
+      if (isNaN(jMs) || isNaN(rMs)) return 999;
+      const minMs = Math.min(rMs, isNaN(pMs) ? rMs : pMs);
+      const maxMs = Math.max(rMs, isNaN(pMs) ? rMs : pMs);
+      if (jMs >= minMs && jMs <= maxMs) return 0;
+      const distMs = jMs < minMs ? (minMs - jMs) : (jMs - maxMs);
+      return Math.round(distMs / 86400000);
+    };
+
+    for (let mIdx = 0; mIdx < deduped.length; mIdx++) {
+      const item = deduped[mIdx];
+      if (!item) continue;
+      if (item.jenis_rawat === 'Rawat Inap') {
+        const rmK = normalizeRmKeyUI(item.no_rm);
+        if (rmK) {
+          if (!inapEpisodesByRmUI[rmK]) inapEpisodesByRmUI[rmK] = [];
+          inapEpisodesByRmUI[rmK].push({
+            reg: String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || '').trim(),
+            plg: String(item.tgl_pulang || item.tgl_acuan || item.tgl_registrasi || '').trim()
+          });
+        }
+      }
+      const itemSepRaw = String(item.no_sep || '').trim().toUpperCase();
+      const itemCanonSep = extractCanonicalBpjsSepUI(itemSepRaw);
+      const itemIsKonsul = (item.jenis_rawat === 'Rawat Jalan') && isKonsulRow(itemSepRaw, item.nama_pasien, item.jenis_rawat);
+      if (itemCanonSep && !itemIsKonsul && !item.is_bayi_sehat) {
+        const prevMain = mainRajalBySepUI[itemCanonSep];
+        if (!prevMain || (prevMain.jenis_rawat !== 'Rawat Inap' && item.jenis_rawat === 'Rawat Inap') || ((Number(prevMain.tarif) || 0) <= 0 && (Number(item.tarif) || 0) > 0)) {
+          mainRajalBySepUI[itemCanonSep] = item;
+        }
+      }
+    }
+
+    for (let kIdx = 0; kIdx < deduped.length; kIdx++) {
+      const kRow = deduped[kIdx];
+      if (!kRow) continue;
+      const kSepRaw = String(kRow.no_sep || '').trim().toUpperCase();
+      const kIsKonsul = (kRow.jenis_rawat === 'Rawat Jalan') && !kRow.is_bayi_sehat && isKonsulRow(kSepRaw, kRow.nama_pasien, kRow.jenis_rawat);
+      if (!kIsKonsul) continue;
+      const parentCanonSep = extractCanonicalBpjsSepUI(kSepRaw) || extractCanonicalBpjsSepUI(kRow.parent_sep);
+      const parentRow = parentCanonSep ? mainRajalBySepUI[parentCanonSep] : null;
+      if (parentRow && parentRow !== kRow) {
+        let parentChanged = false;
+        if ((Number(parentRow.tarif) || 0) <= 0 && (Number(kRow.tarif) || 0) > 0) {
+          parentRow.tarif = Number(kRow.tarif);
+          parentChanged = true;
+        }
+        if ((!parentRow.icd_10 || parentRow.icd_10 === '-') && kRow.icd_10 && kRow.icd_10 !== '-') {
+          parentRow.icd_10 = kRow.icd_10;
+          parentRow.koding = 'Sudah';
+          parentChanged = true;
+        }
+        if ((!parentRow.icd_9 || parentRow.icd_9 === '-') && kRow.icd_9 && kRow.icd_9 !== '-') {
+          parentRow.icd_9 = kRow.icd_9;
+          parentChanged = true;
+        }
+        if (!kRow.link && parentRow.link) {
+          kRow.link = parentRow.link;
+        }
+        if (parentChanged) {
+          if (parentRow.status_pending !== 'Ya') {
+            const pHasPdf = Boolean(parentRow.link && String(parentRow.link).trim() !== '' && String(parentRow.link).trim() !== '-');
+            const pHasCoding = (parentRow.koding === 'Sudah') || (parentRow.icd_10 && parentRow.icd_10 !== '-');
+            const pHasTarif = Number(parentRow.tarif || 0) > 0;
+            const pManualKet = stripPdfVerifiedTagUI(stripSystemDeficiencySuffixUI(parentRow.ket_tidak_lengkap || ''));
+            const pHasManualDef = Boolean(pManualKet && !isSystemPlaceholderDeficiencyUI(pManualKet));
+            if (!pHasManualDef && pHasPdf && pHasCoding && pHasTarif) {
+              parentRow.status_akhir = 'LENGKAP';
+            }
+          }
+          parentRow.ket_tidak_lengkap = buildDynamicVerificationNoteUI(parentRow);
+        }
+      }
+      if ((Number(kRow.tarif) || 0) > 0) {
+        kRow.tarif = 0;
+        kRow.ket_tidak_lengkap = buildDynamicVerificationNoteUI(kRow);
+      }
+    }
+
+    // 2. Hapus otomatis baris Histori Kunjungan Rawat Jalan/IGD tanpa koding, tarif, dan PDF apabila pasien yang sama masuk Rawat Inap dalam episode <= 3 hari
+    const prunedRajalSepsUI = {};
+    const filteredDeduped = deduped.filter(function(item) {
+      if (!item) return false;
+      if (item.jenis_rawat === 'Rawat Inap' || item.is_pending_sheet || item.sheetTarget === 'Klaim_Pending' || item.is_bayi_sehat) {
+        return true;
+      }
+      const hasIcd10 = Boolean(item.icd_10 && String(item.icd_10).trim() !== '' && String(item.icd_10).trim() !== '-');
+      const hasIcd9 = Boolean(item.icd_9 && String(item.icd_9).trim() !== '' && String(item.icd_9).trim() !== '-');
+      const isKRow = isKonsulRow(item.no_sep, item.nama_pasien, item.jenis_rawat);
+      const hasCoding = (String(item.koding || '').trim().toLowerCase() === 'sudah') || hasIcd10 || (isKRow && hasIcd9);
+      const hasTarif = (Number(item.tarif) || 0) > 0;
+      const hasPdf = Boolean(item.link && String(item.link).trim() !== '' && String(item.link).trim() !== '-');
+      if (hasCoding || hasTarif || hasPdf) {
+        return true;
+      }
+      const rmNorm = normalizeRmKeyUI(item.no_rm);
+      const inapList = rmNorm ? inapEpisodesByRmUI[rmNorm] : null;
+      if (!inapList || inapList.length === 0) {
+        return true;
+      }
+      const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || '').trim();
+      if (!jDate) return true;
+      for (let eIdx = 0; eIdx < inapList.length; eIdx++) {
+        const ep = inapList[eIdx];
+        if (getEpisodeDiffDaysUI(jDate, ep.reg, ep.plg) <= 3) {
+          const canonS = extractCanonicalBpjsSepUI(item.no_sep);
+          if (canonS) prunedRajalSepsUI[canonS] = true;
+          return false;
+        }
+      }
+      return true;
+    }).filter(function(item) {
+      if (!item || !isKonsulRow(item.no_sep, item.nama_pasien, item.jenis_rawat)) return true;
+      const hasIcd10 = Boolean(item.icd_10 && String(item.icd_10).trim() !== '' && String(item.icd_10).trim() !== '-');
+      const hasIcd9 = Boolean(item.icd_9 && String(item.icd_9).trim() !== '' && String(item.icd_9).trim() !== '-');
+      if (hasIcd10 || hasIcd9) return true;
+      const canonS = extractCanonicalBpjsSepUI(item.no_sep) || extractCanonicalBpjsSepUI(item.parent_sep);
+      return !(canonS && prunedRajalSepsUI[canonS]);
+    });
+
     rows.length = 0;
-    for (let k = 0; k < deduped.length; k++) {
-      rows.push(deduped[k]);
+    for (let k = 0; k < filteredDeduped.length; k++) {
+      rows.push(filteredDeduped[k]);
     }
     return rows;
   }
@@ -16412,13 +16544,16 @@
     }
 
     let readyCount = 0;
+    let uploadingCount = 0;
     let doneCount = 0;
     let unmatchedCount = 0;
     let errCount = 0;
 
     tbody.innerHTML = _bulkPdfQueue.map(function(item) {
-      if (item.status === 'READY' || item.status === 'UPLOADING') readyCount++;
-      else if (item.status === 'DONE') doneCount++;
+      if (item.status === 'READY' || item.status === 'UPLOADING') {
+        readyCount++;
+        if (item.status === 'UPLOADING') uploadingCount++;
+      } else if (item.status === 'DONE') doneCount++;
       else if (item.status === 'UNMATCHED') unmatchedCount++;
       else errCount++;
 
@@ -16460,8 +16595,9 @@
     if (btnStop) btnStop.classList.toggle('d-none', !_bulkPdfUploading);
     if (btnClear) btnClear.disabled = _bulkPdfUploading;
     if (progLabel) {
+      const totalEligible = readyCount + doneCount + errCount;
       progLabel.innerText = _bulkPdfUploading
-        ? ('Mengunggah berurutan... (' + doneCount + ' selesai)')
+        ? ('Mengunggah paralel ' + Math.max(1, uploadingCount) + ' berkas... (' + doneCount + ' / ' + totalEligible + ' selesai)')
         : (readyCount > 0 ? (readyCount + ' file siap diunggah') : ('Selesai: ' + doneCount + ' berhasil'));
     }
   }
@@ -16539,12 +16675,15 @@
     _bulkPdfAbortFlag = false;
     renderBulkPdfQueueUI();
 
-    let successCount = 0;
-    for (let i = 0; i < _bulkPdfQueue.length; i++) {
-      if (_bulkPdfAbortFlag) break;
-      const item = _bulkPdfQueue[i];
-      if (!item.eligible || item.status !== 'READY') continue;
+    const eligibleItems = _bulkPdfQueue.filter(function(item) {
+      return item && item.eligible && item.status === 'READY';
+    });
 
+    let successCount = 0;
+    let nextQueueIdx = 0;
+    const CONCURRENCY = Math.min(3, Math.max(1, eligibleItems.length));
+
+    async function processOneQueueItem_(item) {
       item.status = 'UPLOADING';
       item.message = 'Membaca & mengirim berkas ke Drive...';
       renderBulkPdfQueueUI();
@@ -16561,7 +16700,9 @@
               mimeType: item.file.type || 'application/pdf',
               fileData: base64Data,
               noSep: item.matchedRow ? item.matchedRow.no_sep : item.detectedSep,
-              targetMode: targetMode
+              targetMode: targetMode,
+              matchedRowNumber: item.matchedRow ? (Number(item.matchedRow.rowNumber) || 0) : 0,
+              matchedSheetTarget: item.matchedRow ? String(item.matchedRow.sheetTarget || '') : ''
             });
         });
         if (res && res.success) {
@@ -16569,6 +16710,11 @@
           item.driveUrl = res.driveUrl;
           item.folderPreview = res.folderPathPreview || item.folderPreview;
           item.message = 'Tersimpan di ' + res.targetSheet + ' (Status: ' + res.statusPending + ')';
+          if (item.matchedRow) {
+            item.matchedRow.link = res.driveUrl;
+            if (res.statusAkhir) item.matchedRow.status_akhir = res.statusAkhir;
+            if (res.statusPending) item.matchedRow.pending = res.statusPending;
+          }
           successCount++;
         } else {
           item.status = 'ERROR';
@@ -16580,6 +16726,22 @@
       }
       renderBulkPdfQueueUI();
     }
+
+    async function workerLoop_() {
+      while (!_bulkPdfAbortFlag) {
+        const curIdx = nextQueueIdx++;
+        if (curIdx >= eligibleItems.length) break;
+        const targetItem = eligibleItems[curIdx];
+        if (!targetItem || targetItem.status !== 'READY') continue;
+        await processOneQueueItem_(targetItem);
+      }
+    }
+
+    const workers = [];
+    for (let w = 0; w < CONCURRENCY; w++) {
+      workers.push(workerLoop_());
+    }
+    await Promise.all(workers);
 
     _bulkPdfUploading = false;
     _bulkPdfAbortFlag = false;
