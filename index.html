@@ -6908,9 +6908,6 @@
               <select id="filterTindakLanjut" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
                 <option value="ALL">Semua Tindak Lanjut</option>
               </select>
-              <button type="button" id="btn-cleanup-observasi-ranap" class="btn-donezo-soft fw-bold mutasi-only-control d-none" style="background:#fffbeb; border-color:#fcd34d; color:#b45309; padding:0.32rem 0.85rem; font-size:0.74rem;" onclick="bersihkanObservasiNaikRanapOtomatis()" title="Bersihkan otomatis baris IGD Observasi (< 3 hari) & Rawat Jalan (> 1 hari) yang terdeteksi masuk Rawat Inap">
-                <i class="fa-solid fa-broom text-warning me-1"></i> Bersihkan Observasi / Rajal Naik Ranap (<span id="count-cleanup-observasi-ranap">0</span>)
-              </button>
             </div>
 
             <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -19858,20 +19855,15 @@
       if (!selTl) return;
       const prevVal = selTl.value || 'ALL';
       const tlMap = {};
-      const existingRanapLookup = getExistingRanapLookupIndexUI_();
-      let observasiNaikRanapCount = 0;
       const sourceArr = (filteredByPeriod && filteredByPeriod.length > 0) ? filteredByPeriod : allData;
       sourceArr.forEach(d => {
-        if (isObservasiNaikRanapRowUI(d, existingRanapLookup)) {
-          observasiNaikRanapCount++;
-        }
         const rawTl = String(d.tindak_lanjut || '').trim();
         if (!rawTl || rawTl === '-') return;
         const key = rawTl.toLowerCase();
         if (!tlMap[key]) tlMap[key] = { key: key, label: rawTl, count: 0 };
         tlMap[key].count += 1;
       });
-      if (prevVal !== 'ALL' && prevVal !== OBSERVASI_NAIK_RANAP_FILTER_KEY && !tlMap[prevVal]) {
+      if (prevVal !== 'ALL' && !tlMap[prevVal]) {
         allData.forEach(d => {
           const rawTl = String(d.tindak_lanjut || '').trim();
           if (!rawTl || rawTl === '-') return;
@@ -19883,130 +19875,20 @@
       }
       const sortedTl = Object.values(tlMap).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
       selTl.innerHTML = '<option value="ALL">Semua Tindak Lanjut</option>';
-      if (observasiNaikRanapCount > 0 || prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
-        const specialOpt = document.createElement('option');
-        specialOpt.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
-        specialOpt.textContent = '⚠️ Observasi / Rajal Naik Ranap (' + observasiNaikRanapCount + ')';
-        selTl.appendChild(specialOpt);
-      }
       sortedTl.forEach(item => {
         const opt = document.createElement('option');
         opt.value = item.key;
         opt.textContent = 'Tindak Lanjut: ' + item.label + ' (' + item.count + ')';
         selTl.appendChild(opt);
       });
-      if (prevVal === OBSERVASI_NAIK_RANAP_FILTER_KEY) {
-        selTl.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
-      } else if (prevVal !== 'ALL' && tlMap[prevVal]) {
+      if (prevVal !== 'ALL' && tlMap[prevVal]) {
         selTl.value = prevVal;
       } else {
         selTl.value = 'ALL';
       }
-
-      const btnCleanupObs = document.getElementById('btn-cleanup-observasi-ranap');
-      const cntCleanupObs = document.getElementById('count-cleanup-observasi-ranap');
-      if (cntCleanupObs) cntCleanupObs.innerText = observasiNaikRanapCount;
-      if (btnCleanupObs) {
-        if (observasiNaikRanapCount > 0 && !isViewerUser_()) {
-          btnCleanupObs.classList.remove('d-none');
-        } else {
-          btnCleanupObs.classList.add('d-none');
-        }
-      }
     } catch (eSyncTl) {
       console.warn('syncTindakLanjutFilterControlsUI warning:', eSyncTl);
     }
-  }
-
-  function bersihkanObservasiNaikRanapOtomatis() {
-    if (isViewerUser_()) {
-      showInfoDialog('Mode Viewer (Read-Only) tidak diizinkan menghapus atau membersihkan data.', 'Akses Dibatasi');
-      return;
-    }
-    const existingRanapLookup = getExistingRanapLookupIndexUI_();
-    const pool = (filteredByPeriod && filteredByPeriod.length > 0) ? filteredByPeriod : allData;
-    const matchedPairs = [];
-    const seenRowKeys = {};
-    pool.forEach(function(d) {
-      if (!d || !d.rowNumber || !d.sheetTarget) return;
-      const matchInfo = findMatchingRanapForExistingObservasiRowUI(d, existingRanapLookup);
-      if (!matchInfo) return;
-      const rk = String(d.sheetTarget) + ':' + String(d.rowNumber);
-      if (seenRowKeys[rk]) return;
-      seenRowKeys[rk] = true;
-      matchedPairs.push({ obsRow: d, ranapRow: matchInfo.ranapRow, diffDays: matchInfo.diffDays });
-    });
-
-    if (matchedPairs.length === 0) {
-      showInfoDialog('Tidak ditemukan baris IGD Observasi (< 3 hari) maupun Rawat Jalan (> 1 hari / Masuk Ranap) pada periode ini.', 'Data Sudah Bersih');
-      return;
-    }
-
-    const selTl = document.getElementById('filterTindakLanjut');
-    if (selTl && selTl.value !== OBSERVASI_NAIK_RANAP_FILTER_KEY) {
-      syncTindakLanjutFilterControlsUI();
-      selTl.value = OBSERVASI_NAIK_RANAP_FILTER_KEY;
-      currentPage = 1;
-      renderTable();
-    }
-
-    const sampleLines = matchedPairs.slice(0, 5).map(function(p, idx) {
-      const o = p.obsRow;
-      const r = p.ranapRow || {};
-      const oTgl = o.tgl_registrasi || o.tgl_acuan || '-';
-      const rTgl = r.tgl_pulang || r.tgl_registrasi || r.tgl_acuan || '-';
-      const jLabel = String(o.jenis_rawat || 'IGD/Rajal');
-      return (idx + 1) + '. ' + (o.nama_pasien || '-') + ' (RM: ' + (o.no_rm || '-') + ') — ' + jLabel + ' ' + oTgl + ' → Ranap ' + rTgl + ' (SEP: ' + (r.no_sep || o.no_sep || '-') + ')';
-    }).join('\n');
-    const moreTxt = matchedPairs.length > 5 ? ('\n...dan ' + (matchedPairs.length - 5) + ' baris lainnya.') : '';
-
-    const itemsPayload = matchedPairs.map(function(p) {
-      const o = p.obsRow;
-      return {
-        rowNumber: Number(o.rowNumber || 0),
-        sbId: Number(o.sbId || 0),
-        sheetTarget: String(o.sheetTarget || 'Rawat_Jalan'),
-        noSep: String(o.no_sep || ''),
-        noRm: String(o.no_rm || ''),
-        namaPasien: String(o.nama_pasien || ''),
-        tglRegistrasi: String(o.tgl_registrasi || o.tgl_acuan || ''),
-        tindakLanjut: String(o.tindak_lanjut || '')
-      };
-    });
-
-    showConfirmDialog(
-      'Ditemukan ' + itemsPayload.length + ' baris kunjungan IGD Observasi (< 3 hari) & Rawat Jalan (> 1 hari / Masuk Ranap) yang pasiennya tercatat masuk Rawat Inap:\n\n' +
-      sampleLines + moreTxt +
-      '\n\nBersihkan (hapus permanen) ' + itemsPayload.length + ' baris IGD/Rajal duplikat ini dari Spreadsheet & cache Supabase agar tidak dihitung ganda dengan klaim Rawat Inap-nya?',
-      function() {
-        google.script.run
-          .withSuccessHandler(function(res) {
-            if (res && res.success) {
-              if (typeof window.sbDeleteClaimsFromSupabase === 'function') {
-                window.sbDeleteClaimsFromSupabase(itemsPayload);
-              }
-              const removedRowSet = new Set(matchedPairs.map(function(p) { return p.obsRow; }));
-              if (Array.isArray(allData)) {
-                allData = allData.filter(function(r) { return !removedRowSet.has(r); });
-              }
-              if (selTl) selTl.value = 'ALL';
-              selectedBulkRowKeys = {};
-              updateDashboard();
-              showInfoDialog(
-                'Berhasil membersihkan permanen ' + (res.deletedCount || itemsPayload.length) + ' baris IGD/Rajal yang naik Rawat Inap dari database Spreadsheet & cache Supabase.',
-                'Pembersihan Otomatis Berhasil'
-              );
-              loadData();
-            } else {
-              showInfoDialog((res && res.message) ? res.message : 'Gagal membersihkan data.', 'Informasi');
-            }
-          })
-          .withFailureHandler(function(err) {
-            showInfoDialog('Gagal membersihkan baris Naik Ranap: ' + (err && err.message ? err.message : err), 'Kesalahan');
-          })
-          .deleteMultipleClaimData(itemsPayload, currentUser ? currentUser.role : '', true);
-      }
-    );
   }
 
   function renderRekapAlasanPending() {
@@ -20465,9 +20347,7 @@
       const rowTlKey = String(d.tindak_lanjut || "").trim().toLowerCase();
       const matchTindakLanjut =
         (tindakLanjutFilter === "ALL") ||
-        (tindakLanjutFilter === OBSERVASI_NAIK_RANAP_FILTER_KEY
-          ? isObservasiNaikRanapRowUI(d)
-          : (rowTlKey === tindakLanjutFilter));
+        (rowTlKey === tindakLanjutFilter);
       return matchTipe && matchRujuk && matchSearch && matchStatus && matchVerifPdf && matchKoding && matchAlasanPending && matchTindakLanjut;
     });
 
