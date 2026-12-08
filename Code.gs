@@ -7453,13 +7453,18 @@ function importRegularParsedSheets(parsedSheets, options) {
             if (normIncomingNamaJalan) addJalanCandList(jalanNamaIndexMap[normIncomingNamaJalan]);
 
             const incomingHasOwnDistinctSep = Boolean(rawSep && rawSep !== '-' && !isKonsulInternalRow(rawSep, cleanNamaPasien) && !hasSamePatientOtherDpjp);
+            const incomingCanonSepJalan = extractCanonicalBpjsSep(rawSep).toLowerCase();
             for (let cIdx = 0; cIdx < candidateJalanIndices.length; cIdx++) {
               const j = candidateJalanIndices[cIdx];
               const sheetSepRaw = String(jalanData[j][0] || '').trim();
               const sheetSep = sheetSepRaw.toLowerCase();
+              const sheetCanonSep = extractCanonicalBpjsSep(sheetSepRaw).toLowerCase();
               const sheetNama = String(jalanData[j][1] || '').trim();
               const sheetIsBayi = isBayiName_(sheetNama);
               if (sheetIsBayi !== isBayiRowJalan) continue;
+              // Jangan pernah mewarisi link PDF atau menggabungkan 2 baris yang masing-masing sudah memiliki No. SEP 19-digit berbeda
+              if (incomingCanonSepJalan && sheetCanonSep && incomingCanonSepJalan !== sheetCanonSep) continue;
+
               const sheetIsKonsulJalan = !sheetIsBayi && isKonsulInternalRow(jalanData[j][0], sheetNama);
               const sheetPoli = String(jalanData[j][3] || '').trim();
               const sheetIsIgdJalan = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(sheetPoli);
@@ -7477,7 +7482,9 @@ function importRegularParsedSheets(parsedSheets, options) {
 
               // Jangan pernah menggabungkan baris Konsul Internal ke baris SEP Utama (atau sebaliknya)
               if (isIncomingKonsulJalan !== sheetIsKonsulJalan) {
-                if (sheetLink && !parentPdfLink) parentPdfLink = sheetLink;
+                if ((!incomingCanonSepJalan || !sheetCanonSep || incomingCanonSepJalan === sheetCanonSep) && sheetLink && !parentPdfLink) {
+                  parentPdfLink = sheetLink;
+                }
                 if (!sheetIsKonsulJalan && extractCanonicalBpjsSep(sheetSepRaw) && !matchedKonsulParentSepJalan) {
                   matchedKonsulParentSepJalan = extractCanonicalBpjsSep(sheetSepRaw);
                 }
@@ -9047,6 +9054,13 @@ function moveDriveFileToTargetFolder_(fileIdOrUrl, routingInfo, rootFolder, fold
       return { moved: false, url: String(fileIdOrUrl || '') };
     }
 
+    // Proteksi keras: JANGAN PERNAH memindahkan file PDF jika 19-digit SEP pada nama file berbeda dengan SEP target routingInfo
+    const actualFileCanonSep = extractCanonicalBpjsSep(String(file.getName() || '')).toLowerCase();
+    const targetRouteCanonSep = extractCanonicalBpjsSep(String(routingInfo.finalFileName || '')).toLowerCase();
+    if (actualFileCanonSep && targetRouteCanonSep && actualFileCanonSep !== targetRouteCanonSep) {
+      return { moved: false, protectedCrossSep: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+    }
+
     // Proteksi keras pada CBGS: JANGAN PERNAH memindahkan file Reguler/Susulan ke Pending atau sebaliknya
     const curLoc = inspectDriveFileLocationByUrlOrId_(file);
     if (!routingInfo.isKronisDomain) {
@@ -9436,7 +9450,8 @@ function saveOrUpdateClaim(form) {
     if (finalTarif <= 0 && parseTarifNum(oldRegularRowData[idxTarif]) > 0 && (form.userRole === 'Admin Berkas' || form.tarif === '' || form.tarif === undefined)) {
       finalTarif = parseTarifNum(oldRegularRowData[idxTarif]);
     }
-    if (!isTargetPendingSheet && !finalLink && oldRegularRowData[idxLink]) finalLink = String(oldRegularRowData[idxLink]).trim();
+    if (!isTargetPendingSheet && !finalLink && !form.clear_link && oldRegularRowData[idxLink]) finalLink = String(oldRegularRowData[idxLink]).trim();
+    if (form.clear_link) finalLink = '';
   }
 
   // Untuk target Klaim_Pending: pertahankan hanya link yang benar-benar berasal dari Pending (bukan link Reguler)
@@ -11060,6 +11075,15 @@ function fastMoveDriveFilesBatch_(moveItems, primaryRootFolder, fastIndex, fastF
       const item = moveItems[idx++];
       const fileId = item.fileId;
       const meta = (fastIndex && fastIndex.fileMetaByIdMap) ? fastIndex.fileMetaByIdMap[fileId] : null;
+      if (meta && meta.rawFileName && item.routingInfo && item.routingInfo.finalFileName) {
+        const fileCanonSep = extractCanonicalBpjsSep(String(meta.rawFileName || '')).toLowerCase();
+        const targetCanonSep = extractCanonicalBpjsSep(String(item.routingInfo.finalFileName || '')).toLowerCase();
+        if (fileCanonSep && targetCanonSep && fileCanonSep !== targetCanonSep) {
+          alreadyValidCount++;
+          results.push({ item: item, moved: false, alreadyValid: true, protectedCrossSep: true, error: false });
+          continue;
+        }
+      }
       if (meta && meta.trailUpper && !item.routingInfo.isKronisDomain) {
         const trailCls = classifyDriveTrailCategory_(meta.trailUpper);
         if (((trailCls.inReguler || trailCls.inSusulan) && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder)) {
@@ -11495,6 +11519,16 @@ function syncDriveFilesToSheet(actorRole) {
     const fileId = extractDriveFileIdFromUrl_(fileUrl);
     if (!fileId) return fileUrl;
 
+    const meta = fileMetaByIdMap[fileId];
+    if (meta && meta.rawFileName) {
+      const fileCanonSep = extractCanonicalBpjsSep(String(meta.rawFileName || '')).toLowerCase();
+      const rowCanonSep = extractCanonicalBpjsSep(String(sepDisplay || '')).toLowerCase();
+      // Proteksi keras: jangan pernah memindahkan file ke folder SEP lain jika SEP pada nama file berbeda dengan SEP baris
+      if (fileCanonSep && rowCanonSep && fileCanonSep !== rowCanonSep) {
+        return fileUrl;
+      }
+    }
+
     const routingInfo = resolveDriveRouting(
       sepDisplay,
       layananStr,
@@ -11508,7 +11542,6 @@ function syncDriveFilesToSheet(actorRole) {
       ""
     );
 
-    const meta = fileMetaByIdMap[fileId];
     if (meta && meta.trailUpper) {
       const metaCat = classifyDriveTrailCategory_(meta.trailUpper);
       // Proteksi anti cross-move: jangan memindahkan file Reguler/Susulan ke Pending atau Pending ke Reguler/Susulan
@@ -11743,12 +11776,25 @@ function syncDriveFilesToSheet(actorRole) {
         alreadyExactCount++;
         skippedValidSheetLinkCount++;
       } else {
+        const curFileIdCheck = extractDriveFileIdFromUrl_(currentLink);
+        const curMetaCheck = curFileIdCheck ? fileMetaByIdMap[curFileIdCheck] : null;
+        const curFileCanonSep = (curMetaCheck && curMetaCheck.rawFileName)
+          ? extractCanonicalBpjsSep(String(curMetaCheck.rawFileName || '')).toLowerCase()
+          : '';
+        const isCrossSepMismatchedLink = Boolean(curFileCanonSep && canonicalRowSep && curFileCanonSep !== canonicalRowSep);
+
         if (matchedRegUrl) {
           effectiveLink = matchedRegUrl;
           row[idxLink] = matchedRegUrl;
           linkChanged = true;
           sheetModified = true;
           updatedCount++;
+        } else if (isCrossSepMismatchedLink) {
+          // Lepaskan tautan PDF yang namanya milik No. SEP lain agar tidak tertempel silang atau memindahkan folder SEP lain
+          effectiveLink = "";
+          row[idxLink] = "";
+          linkChanged = true;
+          sheetModified = true;
         }
 
         // Hanya migrasikan PDF yang baru ditautkan (sebelumnya tidak ada) atau yang baru diperbaiki (tidak sesuai)
