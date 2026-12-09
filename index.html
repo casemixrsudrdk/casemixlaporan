@@ -4275,7 +4275,9 @@
         const icd9Str = String(rec.icd_9 || '-').trim() || '-';
         const hasCoding = String(rec.koding || '').trim().toLowerCase() === 'sudah' || (icd10Str && icd10Str !== '-');
         const kodingVal = hasCoding ? 'Sudah' : (String(rec.koding || 'Belum').trim() || 'Belum');
-        const linkVal = String(rec.link_gdrive || '').trim();
+        const rawCandidateLink = String(rec.link_gdrive || rec.link || '').trim();
+        const isTempOptimisticLink = /^(?:blob:|#)/i.test(rawCandidateLink);
+        const linkVal = isTempOptimisticLink ? '' : rawCandidateLink;
         const statusAkhirVal = isPendingRow ? 'PENDING' : String(rec.status_akhir || 'BELUM LENGKAP').trim();
 
         let rowObj = {};
@@ -4393,6 +4395,9 @@
         }
 
         if (existingId) {
+          if (isTempOptimisticLink) {
+            delete rowObj.link_gdrive;
+          }
           await db.from(tbl).update(rowObj).eq('id', existingId);
           rec.sbId = existingId;
           return true;
@@ -4409,6 +4414,39 @@
       }
     }
     window.sbUpsertSingleClaimFromClient_ = sbUpsertSingleClaimFromClient_;
+
+    async function sbFetchSingleClaimDriveLink_(rec) {
+      try {
+        if (!db || !rec || typeof rec !== 'object') return '';
+        const tableMap = {
+          'Rawat_Inap': 'rawat_inap',
+          'Rawat_Jalan': 'rawat_jalan',
+          'Klaim_Pending': 'klaim_pending'
+        };
+        const targetSheet = String(rec.sheetTarget || (rec.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan')).trim();
+        const tbl = tableMap[targetSheet];
+        if (!tbl) return '';
+        const sbId = Number(rec.sbId) || 0;
+        const sep = String(rec.no_sep || '').trim();
+        let rows = null;
+        if (sbId > 0) {
+          const res = await db.from(tbl).select('id,link_gdrive,status_akhir').eq('id', sbId).limit(1);
+          rows = res ? res.data : null;
+        }
+        if ((!Array.isArray(rows) || rows.length === 0 || !rows[0].link_gdrive) && sep && sep !== '-') {
+          const res2 = await db.from(tbl).select('id,link_gdrive,status_akhir').eq('no_sep', sep).limit(1);
+          rows = res2 ? res2.data : null;
+        }
+        if (Array.isArray(rows) && rows.length > 0) {
+          if (rows[0].id) rec.sbId = rows[0].id;
+          return String(rows[0].link_gdrive || '').trim();
+        }
+        return '';
+      } catch (eFetchLink) {
+        return '';
+      }
+    }
+    window.sbFetchSingleClaimDriveLink_ = sbFetchSingleClaimDriveLink_;
 
     // Pemetaan fungsi yang ditangani langsung oleh Supabase (sisanya otomatis ke Apps Script)
     const SUPABASE_HANDLERS = {
@@ -21560,9 +21598,12 @@
       let optimisticTargetObj = null;
       let prevSnapshot = null;
       let wasUnshiftedNew = false;
+      const localBlobUrl = (file && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function')
+        ? URL.createObjectURL(file)
+        : '';
 
-      // JALUR INSTAN (OPTIMISTIC UI < 0.1 DETIK) SAAT TIDAK MENGUNGGAH FILE PDF BARU
-      if (!base64Data && Array.isArray(allData)) {
+      // JALUR INSTAN (OPTIMISTIC UI < 0.1 DETIK) UNTUK SIMPAN BIASA MAUPUN SIMPAN + UPLOAD PDF DI LATAR BELAKANG
+      if (Array.isArray(allData)) {
         const isRanapOpt = payload.jenis_rawat === 'Rawat Inap';
         const targetSheetOpt = isPendingTargetSave ? 'Klaim_Pending' : (isRanapOpt ? 'Rawat_Inap' : 'Rawat_Jalan');
         let noSepOpt = (payload.no_sep || '').trim() || '-';
@@ -21575,8 +21616,10 @@
         const isCodedOpt = ((icd10Opt !== '' && icd10Opt !== '-') || ((isKonsulForm || isBayiForm) && icd9Opt !== '' && icd9Opt !== '-'))
           ? 'Sudah'
           : (payload.koding || 'Belum');
-        const linkOpt = safeExistingLinkForPayload || '';
-        const hasPdfOpt = Boolean(linkOpt && linkOpt !== '-');
+        const linkOpt = base64Data
+          ? (localBlobUrl || safeExistingLinkForPayload || '#uploading-pdf')
+          : (safeExistingLinkForPayload || '');
+        const hasPdfOpt = Boolean((linkOpt && linkOpt !== '-') || base64Data);
 
         let finalPendingOpt = 'Tidak';
         if (isPendingTargetSave) {
@@ -21645,7 +21688,8 @@
           rujuk_eksternal: payload.rujuk_eksternal || 'Tidak',
           koding: isCodedOpt,
           ket_tidak_lengkap: ketOpt,
-          link_gdrive: linkOpt,
+          link: linkOpt,
+          link_gdrive: (!/^(?:blob:|#)/i.test(linkOpt)) ? linkOpt : (safeExistingLinkForPayload || ''),
           status_akhir: statusAkhirOpt,
           tindak_lanjut: payload.tindak_lanjut || 'Pulang',
           rs_rujukan: payload.rs_rujukan || ''
@@ -21680,12 +21724,17 @@
         populateDpjpFilter();
         updateDashboard();
 
-        // Tutup modal seketika (< 0.1 detik) agar pengguna bisa langsung lanjut bekerja
+        // Tutup modal seketika (< 0.1 detik) agar pengguna bisa langsung lanjut bekerja sementara PDF diunggah di latar belakang
         btn.disabled = false;
         btn.innerText = 'Simpan Perubahan';
         fileInput.value = '';
         modalSEP.hide();
-        showQuickSaveToast_('Tersimpan! Menyinkronkan ke server di latar belakang...', 'syncing');
+        showQuickSaveToast_(
+          base64Data
+            ? ('Data disimpan! Mengunggah PDF (' + (fileName || 'berkas.pdf') + ') ke Drive di latar belakang...')
+            : 'Tersimpan! Menyinkronkan ke server di latar belakang...',
+          'syncing'
+        );
 
         if (typeof window.sbUpsertSingleClaimFromClient_ === 'function') {
           window.sbUpsertSingleClaimFromClient_(optimisticTargetObj, prevSnapshot);
@@ -21694,15 +21743,8 @@
 
       google.script.run
         .withSuccessHandler(function(res) {
-          if (base64Data) {
-            btn.disabled = false;
-            btn.innerText = 'Simpan Perubahan';
-            fileInput.value = '';
-            modalSEP.hide();
-          }
-
           if (res && res.status === 'error') {
-            if (!base64Data && Array.isArray(allData)) {
+            if (Array.isArray(allData)) {
               if (wasUnshiftedNew && optimisticTargetObj) {
                 const idxNew = allData.indexOf(optimisticTargetObj);
                 if (idxNew !== -1) allData.splice(idxNew, 1);
@@ -21726,6 +21768,13 @@
 
             if (srvRec) {
               const keepSbId = targetObj ? targetObj.sbId : undefined;
+              const resolvedDriveLink = String(srvRec.link || srvRec.link_gdrive || (res && res.driveUrl) || '').trim();
+              if (resolvedDriveLink) {
+                srvRec.link = resolvedDriveLink;
+                srvRec.link_gdrive = resolvedDriveLink;
+              } else if (targetObj && targetObj.link) {
+                srvRec.link = targetObj.link;
+              }
               if (targetObj) {
                 Object.assign(targetObj, srvRec);
                 if (keepSbId) targetObj.sbId = keepSbId;
@@ -21745,26 +21794,44 @@
               if (typeof window.sbUpsertSingleClaimFromClient_ === 'function') {
                 window.sbUpsertSingleClaimFromClient_(targetObj, prevSnapshot);
               }
-            } else if (base64Data) {
-              loadData(true);
+            } else if (base64Data && targetObj && typeof window.sbFetchSingleClaimDriveLink_ === 'function') {
+              window.sbFetchSingleClaimDriveLink_(targetObj).then(function(sbLink) {
+                if (sbLink && sbLink !== '-') {
+                  targetObj.link = sbLink;
+                  targetObj.link_gdrive = sbLink;
+                  targetObj.ket_tidak_lengkap = (targetObj.status_pending === 'Ya')
+                    ? (targetObj.ket_tidak_lengkap || '')
+                    : buildDynamicVerificationNoteUI(targetObj);
+                  _lastSyncedAt = new Date().toISOString();
+                  idbSetClaimsSnapshot_(allData, _lastSyncedAt);
+                  updateDashboard();
+                }
+                if (typeof window.sbUpsertSingleClaimFromClient_ === 'function') {
+                  window.sbUpsertSingleClaimFromClient_(targetObj, prevSnapshot);
+                }
+              });
             }
-          } else if (base64Data) {
-            loadData(true);
           }
 
-          if (base64Data) {
-            showInfoDialog(res && res.message ? res.message : 'Data & Berkas PDF berhasil disimpan.');
-          } else {
-            showQuickSaveToast_('Data klaim tersimpan & tersinkron!', 'done');
-          }
+          showQuickSaveToast_(
+            base64Data
+              ? 'Berkas PDF & data klaim berhasil tersimpan di Google Drive!'
+              : 'Data klaim tersimpan & tersinkron!',
+            'done'
+          );
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
           btn.innerText = 'Simpan Perubahan';
-          if (!base64Data) {
-            showQuickSaveToast_('Tersimpan di Supabase (sinkron Spreadsheet tertunda)', 'warn');
+          showQuickSaveToast_(
+            base64Data
+              ? ('Gagal unggah PDF ke Drive: ' + (err && err.message ? err.message : 'Error'))
+              : 'Tersimpan di Supabase (sinkron Spreadsheet tertunda)',
+            'warn'
+          );
+          if (base64Data) {
+            showInfoDialog('Terjadi kesalahan saat mengunggah PDF ke Google Drive: ' + (err && err.message ? err.message : err));
           }
-          showInfoDialog('Terjadi kesalahan saat menyimpan: ' + err.message);
         })
         .saveOrUpdateClaim(payload);
     };

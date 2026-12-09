@@ -9727,6 +9727,7 @@ function saveOrUpdateClaim(form) {
       rujuk_eksternal: rujukFinal,
       koding: isCoded,
       ket_tidak_lengkap: finalKetTidakLengkap,
+      link: finalLink,
       link_gdrive: finalLink,
       status_akhir: statusAkhir,
       tindak_lanjut: tindakLanjutFinal,
