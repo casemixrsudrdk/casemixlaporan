@@ -3993,7 +3993,7 @@ function getClaimData(forceRepair) {
 
         const shift = actualDpjpIdx - jIdxDpjp;
         const jenisLayananRaw = (row[jIdxJenis] || "").trim();
-        const isIgdRawJalan = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(jenisLayananRaw);
+        const isIgdRawJalan = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(jenisLayananRaw);
         const jenisLayanan = isIgdRawJalan ? "IGD" : "Rawat Jalan";
         let tglAcuan = explicitTglAcuanJalan || tglReg;
         if (!tglAcuan && noSep) {
@@ -4143,6 +4143,9 @@ function getClaimData(forceRepair) {
         const usiaJalan = computePatientAgeLabel_(tglLahirJalan, tglReg || tglAcuan) || (rawUsiaJalan && rawUsiaJalan !== "-" ? rawUsiaJalan : "");
 
         const resolvedPoliJalan = resolveRuanganOrPoli_(jenisLayanan, (!isGenericRuangOrInstalasi_(jenisLayananRaw) && !isInvalidRoomOrPoliValue_(jenisLayananRaw, cleanNamaJalan)) ? jenisLayananRaw : "-", dpjp, "-", cleanNamaJalan, roomDbRules);
+        const effectiveJenisRawatJalan = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(resolvedPoliJalan)
+          ? "IGD"
+          : jenisLayanan;
         if (shift === 0 && jenisLayananRaw && isInvalidRoomOrPoliValue_(jenisLayananRaw, cleanNamaJalan)) {
           dirtyJalanJenisCells.push({ r: i + 1, c: jIdxJenis + 1, v: resolvedPoliJalan || "IGD / Umum" });
         }
@@ -4157,7 +4160,7 @@ function getClaimData(forceRepair) {
           jenis_kelamin: jkJalan,
           tgl_lahir: tglLahirJalan,
           usia_pasien: usiaJalan,
-          jenis_rawat: jenisLayanan,
+          jenis_rawat: effectiveJenisRawatJalan,
           hak_kelas: "-",
           kelas_rawat: "-",
           nama_ruangan: resolvedPoliJalan,
@@ -4232,9 +4235,9 @@ function getClaimData(forceRepair) {
         }
 
         const jenisLayananRaw = row[3] || "Rawat Jalan";
-        const jenisLayanan = (jenisLayananRaw === "Rawat Inap" || jenisLayananRaw === "IGD" || jenisLayananRaw === "Rawat Jalan")
+        let jenisLayanan = (jenisLayananRaw === "Rawat Inap" || jenisLayananRaw === "IGD" || jenisLayananRaw === "Rawat Jalan")
           ? jenisLayananRaw
-          : "Rawat Jalan";
+          : (/^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(jenisLayananRaw) ? "IGD" : "Rawat Jalan");
         const isRanapRow = (jenisLayanan === "Rawat Inap");
 
         const hakKelas = isRanapRow ? (row[4] || row[7] || "-") : "-";
@@ -4264,6 +4267,9 @@ function getClaimData(forceRepair) {
         }
         const origPendingRoom = row[5] || "-";
         const resolvedPendingRoom = resolveRuanganOrPoli_(jenisLayanan, namaRuangan, dpjp, nomorKamar, namaPasien, roomDbRules);
+        if (!isRanapRow && /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(resolvedPendingRoom)) {
+          jenisLayanan = "IGD";
+        }
         if (
           (origPendingRoom && origPendingRoom !== "-" && isInvalidRoomOrPoliValue_(origPendingRoom, namaPasien)) ||
           (isRanapRow && (!origPendingRoom || origPendingRoom === "-" || isGenericRuangOrInstalasi_(origPendingRoom) || isOutpatientSpecialtyLabel_(origPendingRoom)) && resolvedPendingRoom !== "-")
@@ -4743,7 +4749,7 @@ function getClaimData(forceRepair) {
     const isRanapItem = (item.jenis_rawat === "Rawat Inap");
     const isIgdItem = (
       item.jenis_rawat === "IGD" ||
-      /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || "").trim())
+      /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || "").trim())
     );
     const isExcludedFromKonsul = isIgdItem || isRanapItem;
     const isExistingKonsulFlag = !isExcludedFromKonsul && isKonsulInternalRow(item.no_sep, item.nama_pasien);
@@ -5453,7 +5459,7 @@ function consolidateDuplicateSepRowsInSheets(ss) {
     }
     const sep = extractCanonicalBpjsSep(rawSepCell) || rawSepCell;
     const isKonsul = !isBayi && isKonsulInternalRow(rawSepCell, namaCell);
-    const isIgdJalan = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(jalanRows[j][3] || '').trim());
+    const isIgdJalan = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(jalanRows[j][3] || '').trim());
     const hasValidSep = Boolean(sep && sep !== '-' && !isKonsul && !isBayiSehatBySepAndName_(sep, namaCell));
     const rmKey = normalizeRmKey_(jalanRows[j][2]);
     const tReg = formatDateStr(jalanRows[j][4]) || String(jalanRows[j][4] || '').trim();
@@ -5518,7 +5524,7 @@ function consolidateDuplicateSepRowsInSheets(ss) {
       const prevIdx = jalanByComposite[compKey];
       const prevRawSep = String(jalanRows[prevIdx][0] || '').trim().toUpperCase();
       const prevIsKonsul = !isBayiName_(jalanRows[prevIdx][1]) && isKonsulInternalRow(prevRawSep, jalanRows[prevIdx][1]);
-      const prevIsIgd = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(jalanRows[prevIdx][3] || '').trim());
+      const prevIsIgd = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(jalanRows[prevIdx][3] || '').trim());
       const prevCanonSep = extractCanonicalBpjsSep(prevRawSep);
       const currCanonSep = extractCanonicalBpjsSep(rawSepCell);
       if (prevIsKonsul === isKonsul && prevIsIgd === isIgdJalan && (!prevCanonSep || !currCanonSep || prevCanonSep === currCanonSep)) {
@@ -7347,9 +7353,9 @@ function importRegularParsedSheets(parsedSheets, options) {
             /rawat[\s_]*jalan|^rajal$|^rjtl$|^rj$|^poli/i.test(cellJenisLayanan)
           );
           const isIgdContextJalan = (
-            /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellJenisLayanan) ||
-            /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellPoli) ||
-            /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellRuangan) ||
+            /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellJenisLayanan) ||
+            /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellPoli) ||
+            /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellRuangan) ||
             (!hasExplicitOutpatientPoliJalan && sheetName.includes('IGD')) ||
             /observasi/i.test(tindakLanjut)
           );
@@ -7467,7 +7473,7 @@ function importRegularParsedSheets(parsedSheets, options) {
 
               const sheetIsKonsulJalan = !sheetIsBayi && isKonsulInternalRow(jalanData[j][0], sheetNama);
               const sheetPoli = String(jalanData[j][3] || '').trim();
-              const sheetIsIgdJalan = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(sheetPoli);
+              const sheetIsIgdJalan = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(sheetPoli);
               const sheetIsRujukIntJalan = !sheetIsBayi && !sheetIsIgdJalan && isRujukInternalTindakLanjut_(jalanData[j][17]);
               const sheetTglReg = formatDateStr(jalanData[j][4], sheetSep, dominantMonth) || String(jalanData[j][4] || '').trim();
               if (!sheetTglReg || !tglReg) continue;

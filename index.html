@@ -3999,7 +3999,7 @@
           (isRevised ? 32 : 0);
 
         const rawJenisLayanan = String(r.jenis_layanan || '').trim();
-        const isIgdService = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawJenisLayanan);
+        const isIgdService = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawJenisLayanan);
         let jenisRawat = 'Rawat Jalan';
         if (sheetTarget === 'Rawat_Inap') {
           jenisRawat = 'Rawat Inap';
@@ -4018,10 +4018,13 @@
         let namaRuanganVal = String(r.nama_ruangan || '').trim();
         if ((!namaRuanganVal || namaRuanganVal === '-') && sheetTarget !== 'Rawat_Inap') {
           if (isIgdService) {
-            namaRuanganVal = 'IGD';
+            namaRuanganVal = /^igd\s*\/\s*umum$/i.test(rawJenisLayanan) ? 'IGD / Umum' : 'IGD';
           } else if (rawJenisLayanan && !/^(?:rawat\s*jalan|rawat\s*inap|-)$/i.test(rawJenisLayanan)) {
             namaRuanganVal = rawJenisLayanan;
           }
+        }
+        if (jenisRawat !== 'Rawat Inap' && /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(namaRuanganVal)) {
+          jenisRawat = 'IGD';
         }
         if (!namaRuanganVal) namaRuanganVal = '-';
 
@@ -12463,9 +12466,9 @@
           /rawat[\s_]*jalan|^rajal$|^rjtl$|^rj$|^poli/i.test(cellJenis)
         );
         const isIgdContext = (
-          /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellJenis) ||
-          /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawPoliCell) ||
-          /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawNamaRuangan) ||
+          /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cellJenis) ||
+          /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawPoliCell) ||
+          /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawNamaRuangan) ||
           (!hasExplicitOutpatientPoli && /(?:^|[^a-z0-9])(?:igd|ugd)(?:[^a-z0-9]|$)|gawat[\s_-]*darurat/i.test(sheetName || '')) ||
           (ptdVal !== '1' && isEmdC2)
         );
@@ -12619,7 +12622,7 @@
           isSameDayNonKelasOrNoRoom: isSameDayNonKelasOrNoRoom,
           jenisLayanan: resolvedJenisLayanan,
           isRanap: isRanap,
-          isIgd: Boolean(!isRanap && isIgdContext),
+          isIgd: Boolean(!isRanap && (isIgdContext || /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(resolvedJenisLayanan))),
           tglReg: tglReg || tglPlg || '',
           tglPulang: tglPlg || tglReg || '',
           tglAcuan: effectiveTglPrimary,
@@ -12957,7 +12960,7 @@
     const j = String(rec.jenisLayanan || '').trim();
     const r = String(rec.namaRuangan || '').trim();
     const s = String(rec.sheetName || '').trim();
-    const rxIgdExact = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i;
+    const rxIgdExact = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i;
     if (rxIgdExact.test(j) || rxIgdExact.test(r)) return true;
     const hasExplicitNonIgdOutpatient = Boolean(
       (j && !/^igd\s*\/\s*umum$/i.test(j) && !isGenericRuangOrInstalasiUI(j) && !rxIgdExact.test(j)) ||
@@ -13150,9 +13153,9 @@
     } else {
       const cand1 = secondaryRec ? (secondaryRec.jenisLayanan || '') : '';
       const cand2 = primaryRec.jenisLayanan || '';
-      const isIgdMerged = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cand1) ||
-        /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cand2) ||
-        /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawRuangan);
+      const isIgdMerged = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cand1) ||
+        /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(cand2) ||
+        /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawRuangan);
       if (isIgdMerged) jenisLayananVal = 'IGD';
       else if (cand1 && !isGenericRuangOrInstalasiUI(cand1)) jenisLayananVal = (typeof normalizeOutpatientPoliNameUI === 'function' ? normalizeOutpatientPoliNameUI(cand1) : '') || cand1;
       else if (cand2 && !isGenericRuangOrInstalasiUI(cand2)) jenisLayananVal = (typeof normalizeOutpatientPoliNameUI === 'function' ? normalizeOutpatientPoliNameUI(cand2) : '') || cand2;
@@ -13640,7 +13643,7 @@
           const rawSep = String(r.no_sep || '-').trim().toUpperCase();
           const jenisRawatExisting = String(r.jenis_rawat || '').trim();
           const isRnp = jenisRawatExisting === 'Rawat Inap';
-          const isIgdExisting = !isRnp && (jenisRawatExisting === 'IGD' || /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(r.nama_ruangan || '').trim()));
+          const isIgdExisting = !isRnp && (jenisRawatExisting === 'IGD' || /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(r.nama_ruangan || '').trim()));
           const isK = !isRnp && !isIgdExisting && isKonsulRow(rawSep, r.nama_pasien, jenisRawatExisting);
           const isB = !isK && (Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(rawSep, r.nama_pasien));
           const tReg = String(r.tgl_registrasi || '').trim();
@@ -14335,8 +14338,8 @@
         ]);
       } else {
         const isGenericJenis = !r.jenisLayanan || isGenericRuangOrInstalasiUI(r.jenisLayanan);
-        const isIgdFallback = /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(r.jenisLayanan || '') ||
-          /^(?:igd|ugd|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(r.namaRuangan || '');
+        const isIgdFallback = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(r.jenisLayanan || '') ||
+          /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(r.namaRuangan || '');
         const resolvedRajalRuang = (typeof resolveRuanganOrPoliUI === 'function')
           ? resolveRuanganOrPoliUI(isIgdFallback ? 'IGD' : 'Rawat Jalan', r.namaRuangan, r.dpjp, r.nomorBed, r.namaPasien)
           : resolvedRuang;
@@ -15392,6 +15395,17 @@
       if (isRujukPrbOrInternalUI(r.tindak_lanjut) && !hasValidRsRujukanUI(r.rs_rujukan, r.nama_pasien)) {
         r.rujuk_eksternal = 'Tidak';
       }
+      if (r.jenis_rawat === 'Rawat Inap') {
+        r.nama_ruangan = resolveRuanganOrPoliUI('Rawat Inap', r.nama_ruangan, r.dpjp, r.nomor_kamar, r.nama_pasien);
+      } else {
+        r.nama_ruangan = resolveRuanganOrPoliUI(r.jenis_rawat || 'Rawat Jalan', r.nama_ruangan, r.dpjp, r.nomor_kamar, r.nama_pasien);
+        if (
+          /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(r.nama_ruangan || '').trim()) ||
+          /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(r.jenis_rawat || '').trim())
+        ) {
+          r.jenis_rawat = 'IGD';
+        }
+      }
       const rawSepCheck = String(r.no_sep || '').trim().toUpperCase();
       // Khusus Rawat Inap dan IGD: tidak pernah boleh berstatus Konsul Internal (bersihkan awalan KONSUL_/RB_ jika bukan Bayi Sehat)
       if ((r.jenis_rawat === 'Rawat Inap' || r.jenis_rawat === 'IGD') && !Boolean(r.is_bayi_sehat) && !isBayiNameUI(r.nama_pasien)) {
@@ -15429,11 +15443,6 @@
         } else if (isSystemPlaceholderDeficiencyUI(r.ket_tidak_lengkap) || /konsul|belum ada no\.?\s*sep|upload berkas pdf|gabung klaim ibu/i.test(String(r.ket_tidak_lengkap || ''))) {
           r.ket_tidak_lengkap = 'Belum Input Koding';
         }
-      }
-      if (r.jenis_rawat === 'Rawat Inap') {
-        r.nama_ruangan = resolveRuanganOrPoliUI('Rawat Inap', r.nama_ruangan, r.dpjp, r.nomor_kamar, r.nama_pasien);
-      } else {
-        r.nama_ruangan = resolveRuanganOrPoliUI(r.jenis_rawat || 'Rawat Jalan', r.nama_ruangan, r.dpjp, r.nomor_kamar, r.nama_pasien);
       }
       if (isPdfContentVerifiedUI(r.ket_tidak_lengkap) || isPdfContentVerifiedUI(r.alasan_pending)) {
         r.pdf_verified_berkas = true;
