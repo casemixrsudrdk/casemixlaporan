@@ -4951,6 +4951,10 @@ function getClaimData(forceRepair) {
     if (item.jenis_rawat === "Rawat Inap" || item.is_pending_sheet || item.sheetTarget === SHEET_PENDING || item.is_bayi_sehat) {
       return true;
     }
+    const rawTlItem = String(item.tindak_lanjut || "").trim();
+    if (/(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(rawTlItem)) {
+      return true;
+    }
     const hasIcd10 = Boolean(item.icd_10 && String(item.icd_10).trim() !== "" && String(item.icd_10).trim() !== "-");
     const hasIcd9 = Boolean(item.icd_9 && String(item.icd_9).trim() !== "" && String(item.icd_9).trim() !== "-");
     const hasCoding = (String(item.koding || "").trim().toLowerCase() === "sudah") || hasIcd10 || (isKonsulInternalRow(item.no_sep, item.nama_pasien) && hasIcd9);
@@ -4966,10 +4970,14 @@ function getClaimData(forceRepair) {
     }
     const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || "").trim();
     if (!jDate) return true;
+    const isIgdOrObsItem = item.jenis_rawat === "IGD" ||
+      /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || "").trim()) ||
+      /observasi/i.test(rawTlItem);
+    const maxAllowedPruneDiff = isIgdOrObsItem ? 3 : 0;
     for (let k = 0; k < inapList.length; k++) {
       const ep = inapList[k];
       const diffD = getInpatientStayDiffDays_(jDate, jDate, ep.reg || ep.plg, ep.plg || ep.reg);
-      if (diffD <= 3) {
+      if (diffD <= maxAllowedPruneDiff) {
         const canonS = extractCanonicalBpjsSep(item.no_sep);
         if (canonS) prunedRajalSeps[canonS] = true;
         return false;
@@ -6697,9 +6705,13 @@ function importRegularParsedSheets(parsedSheets, options) {
           }
         }
         const tindakLanjut = tindakLanjutRaw || (hasValidRsRujukan(rsRujukanVal) ? 'Rujuk Eksternal' : 'Pulang');
-        const isTindakLanjutRanap = /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(tindakLanjut.trim()) ||
+        const isScheduledRanapTl = /(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(tindakLanjut.trim()) ||
+          /(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(ketCellVal);
+        const isTindakLanjutRanap = !isScheduledRanapTl && (
+          /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(tindakLanjut.trim()) ||
           /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(ketCellVal) ||
-          Boolean(extraMasukRanapCell);
+          Boolean(extraMasukRanapCell)
+        );
 
         // Cek apakah baris ini memiliki atribut spesifik Rawat Inap (Bed / Ruangan / Kelas / Tanggal Pulang)
         const cellBed = idxNomorBed !== -1 ? String(row[idxNomorBed] || '').trim() : '';
@@ -6853,10 +6865,36 @@ function importRegularParsedSheets(parsedSheets, options) {
           }
         };
 
-        // Kunjungan IGD/Rajal dengan Tindak Lanjut Rawat Inap / Dirawat atau durasi perawatan > 1 hari pada baris Rajal melebur ke klaim Rawat Inap sehingga tidak dihitung tersendiri (dan menghapus baris lama di Rawat_Jalan jika sudah terlanjur terinput)
+        // Kunjungan IGD dengan Tindak Lanjut Rawat Inap / Dirawat, durasi perawatan > 1 hari pada baris Rajal, atau kunjungan Poliklinik yang terbukti masuk Rawat Inap di hari yang sama (diffDays === 0) melebur ke klaim Rawat Inap
         if (!isFromHybridReconciled && !isRanapRow && (isTindakLanjutRanap || hasMultiDayStayRow)) {
-          markExistingStaleJalanForRemoval_();
-          continue;
+          let shouldExcludeToRanap = Boolean(hasMultiDayStayRow || isIgdContextRow);
+          if (!shouldExcludeToRanap && isTindakLanjutRanap) {
+            const poliDateCheck = parsedTglRegRowCheck || parsedTglPlgRowCheck;
+            const normRmPoliCheck = hasValidNoRm ? normalizeRmKey_(noRm) : '';
+            const normNamaPoliCheck = (!normRmPoliCheck && hasValidIncomingName) ? normalizePatientCoreNameKey_(cleanNamaPasien) : '';
+            const candInapIndicesPoli = normRmPoliCheck
+              ? (inapRmIndexMap[normRmPoliCheck] || [])
+              : (normNamaPoliCheck ? (inapNamaIndexMap[normNamaPoliCheck] || []) : []);
+            if (poliDateCheck && candInapIndicesPoli.length > 0) {
+              for (let cPoli = 0; cPoli < candInapIndicesPoli.length; cPoli++) {
+                const idxInapPoli = candInapIndicesPoli[cPoli];
+                if (inapMigratedToJalanFlags[idxInapPoli]) continue;
+                const rInapPoli = inapData[idxInapPoli];
+                if (!rInapPoli) continue;
+                const inapRegPoli = formatDateStr(rInapPoli[7], rInapPoli[0], dominantMonth) || String(rInapPoli[7] || '').trim();
+                const inapPlgPoli = formatDateStr(rInapPoli[8], rInapPoli[0], dominantMonth) || String(rInapPoli[8] || '').trim() || inapRegPoli;
+                if (!inapRegPoli && !inapPlgPoli) continue;
+                if (getInpatientStayDiffDays_(poliDateCheck, parsedTglPlgRowCheck || poliDateCheck, inapRegPoli || inapPlgPoli, inapPlgPoli || inapRegPoli) === 0) {
+                  shouldExcludeToRanap = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (shouldExcludeToRanap) {
+            markExistingStaleJalanForRemoval_();
+            continue;
+          }
         }
         // Khusus kunjungan IGD/Rajal dengan Tindak Lanjut Observasi (lanjut_observasi) yang pasiennya sudah terdaftar masuk Rawat Inap dengan selisih tanggal < 3 hari, saring otomatis (dan hapus baris lama di Rawat_Jalan jika sudah terlanjur terinput)
         if (!isFromHybridReconciled && !isRanapRow && /observasi/i.test(tindakLanjut)) {

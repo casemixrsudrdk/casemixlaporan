@@ -7618,6 +7618,7 @@
                   <option value="Rawat Bersama (2 DPJP)">
                   <option value="Kontrol Poliklinik">
                   <option value="Rujuk Eksternal">
+                  <option value="Rawat Inap Terjadwal">
                   <option value="Dirawat / Rawat Inap">
                   <option value="Atas Permintaan Sendiri (APS)">
                   <option value="Meninggal">
@@ -12919,9 +12920,16 @@
     return /rujuk\s*internal|konsul\s*internal|\bkonsul\b|rawat\s*bersama/i.test(s);
   }
 
+  function isScheduledRanapTindakLanjutUI(tl) {
+    const s = String(tl || '').trim();
+    if (!s || s === '-') return false;
+    return /(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(s);
+  }
+
   function isTindakLanjutRanapUI(tl) {
     const s = String(tl || '').trim();
     if (!s || s === '-') return false;
+    if (isScheduledRanapTindakLanjutUI(s)) return false;
     return /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(s);
   }
 
@@ -13056,6 +13064,43 @@
     rec._autoMovedObservasiToRanap = true;
     rec.includeInImport = false;
     return true;
+  }
+
+  function hasSameDayRanapAdmissionInLookupUI_(rec, ranapLookup) {
+    if (!rec || rec.isRanap || !ranapLookup) return false;
+    const normRm = rec.normRm || normalizeRmClientKey(rec.noRm || rec.no_rm);
+    const coreNama = rec.coreNama || normalizeCoreNameClientKey(rec.namaPasien || rec.nama_pasien);
+    const candidates = (normRm && ranapLookup.byRm && ranapLookup.byRm[normRm])
+      ? ranapLookup.byRm[normRm]
+      : ((!normRm && coreNama && ranapLookup.byCoreNama && ranapLookup.byCoreNama[coreNama]) ? ranapLookup.byCoreNama[coreNama] : []);
+    if (!candidates || candidates.length === 0) return false;
+    const recDates = [rec.tglReg, rec.tglPulang, rec.tglAcuan, rec.tglPrimary, rec.tgl_registrasi, rec.tgl_pulang, rec.tgl_acuan];
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      if (!c) continue;
+      const cDates = c.dates || [c.tgl_registrasi, c.tgl_pulang, c.tgl_acuan];
+      if (getObservasiToRanapDiffDaysUI_(recDates, cDates) === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function shouldExcludeNonRanapToRanapUI_(rec, ranapLookup) {
+    if (!rec || rec.isRanap) return false;
+    const tl = rec.tindakLanjut !== undefined ? rec.tindakLanjut : rec.tindak_lanjut;
+    if (isScheduledRanapTindakLanjutUI(tl)) return false;
+    const isMultiDayRajal = hasMultiDaySpanClientUI_(rec.tglReg || rec.tgl_registrasi, rec.tglPulang || rec.tgl_pulang);
+    if (rec._autoMovedObservasiToRanap || isMultiDayRajal) return true;
+    if (!isTindakLanjutRanapUI(tl)) return false;
+    // Kunjungan IGD dengan tindak lanjut Masuk Ranap / Dirawat melebur ke episode Rawat Inap
+    if (isIgdRecordUI(rec)) return true;
+    // Kunjungan Poliklinik (Rawat Jalan non-IGD) dengan tindak lanjut Rawat Inap hanya dieksklusikan jika pasien masuk Rawat Inap di tanggal yang sama (diffDays === 0).
+    // Jika masuk Rawat Inap di tanggal berbeda (Terjadwal / Beda Tanggal), tetap masuk Klaim Utama Rawat Jalan!
+    if (ranapLookup) {
+      return hasSameDayRanapAdmissionInLookupUI_(rec, ranapLookup);
+    }
+    return false;
   }
 
   function isIgdRecordUI(rec) {
@@ -13592,7 +13637,7 @@
       _hybridValidasiRecords.forEach(function(v) {
         const isBayiV = isBayiSehatBySepAndNameUI(v.noSep, v.namaPasien);
         tagObservasiNaikRanapIfMatchedUI_(v, hybridRanapLookup);
-        const isTlRanapV = !v.isRanap && isTindakLanjutRanapUI(v.tindakLanjut);
+        const isTlRanapV = !v.isRanap && shouldExcludeNonRanapToRanapUI_(v, hybridRanapLookup);
         // Saring hanya baris non-Ranap/IGD yang lanjut Rawat Inap (termasuk lanjut_observasi yang naik Ranap < 3 hari) ke Daftar Selisih (tidak masuk Klaim Utama)
         if (isTlRanapV) {
           let diffRecV = v;
@@ -13709,7 +13754,7 @@
         _hybridEklaimRecords.forEach(function(ek) {
           if (!usedEk[ek._mapIdx]) {
             tagObservasiNaikRanapIfMatchedUI_(ek, hybridRanapLookup);
-            const isTlRanapEk = !ek.isRanap && isTindakLanjutRanapUI(ek.tindakLanjut);
+            const isTlRanapEk = !ek.isRanap && shouldExcludeNonRanapToRanapUI_(ek, hybridRanapLookup);
             ek.includeInImport = isTlRanapEk ? false : (mode === 'INCLUDE_ALL_TAGGED');
             _hybridDiffList.push(ek);
           }
@@ -13718,7 +13763,7 @@
     } else if (_hybridEklaimRecords.length > 0) {
       _hybridEklaimRecords.forEach(function(ek) {
         const isIgdEk = isIgdRecordUI(ek);
-        const isTlRanapEk = !ek.isRanap && isTindakLanjutRanapUI(ek.tindakLanjut);
+        const isTlRanapEk = !ek.isRanap && shouldExcludeNonRanapToRanapUI_(ek, hybridRanapLookup);
         if (isTlRanapEk || (isIgdEk && !ek.isValidSep)) {
           ek.includeInImport = isTlRanapEk ? false : (mode === 'INCLUDE_ALL_TAGGED');
           _hybridDiffList.push(ek);
@@ -13815,7 +13860,7 @@
       // Saring baris IGD/non-Ranap yang Tindak Lanjut = Rawat Inap dari lookup utama agar tidak menulari baris Validasi Casemix
       const mainHistoriRecordsForLookup = effectiveHistoriRecords.filter(function(h) {
         if (isFallbackFromExistingDb && h.isExistingKonsul) return false;
-        if (!h.isRanap && isTindakLanjutRanapUI(h.tindakLanjut)) return false;
+        if (!h.isRanap && shouldExcludeNonRanapToRanapUI_(h, hybridRanapLookup)) return false;
         return true;
       });
       const histMaps = buildIndexMapsForRecords_(mainHistoriRecordsForLookup);
@@ -13846,7 +13891,7 @@
           enrichedFromHistoriCount++;
           finalRec = mergeTwoClaimRecordsClient_(claimRec, matchedH);
           // Lindungi baris Validasi Casemix agar Tindak Lanjut-nya tidak berubah menjadi Rawat Inap akibat penggabungan non-Ranap
-          if (claimRec._fromValidasiBase && !claimRec.isRanap && !isTindakLanjutRanapUI(claimRec.tindakLanjut) && !finalRec.isRanap && isTindakLanjutRanapUI(finalRec.tindakLanjut)) {
+          if (claimRec._fromValidasiBase && !claimRec.isRanap && !shouldExcludeNonRanapToRanapUI_(claimRec, hybridRanapLookup) && !finalRec.isRanap && isTindakLanjutRanapUI(finalRec.tindakLanjut)) {
             finalRec.tindakLanjut = claimRec.tindakLanjut || 'Pulang';
           }
         } else {
@@ -13858,7 +13903,7 @@
           finalRec.noSep = isClientBpjsSep(finalRec.noSep) ? finalRec.noSep : '-';
         }
         tagObservasiNaikRanapIfMatchedUI_(finalRec, hybridRanapLookup);
-        if ((!claimRec._fromValidasiBase || finalRec._autoMovedObservasiToRanap) && !finalRec.isRanap && isTindakLanjutRanapUI(finalRec.tindakLanjut)) {
+        if ((!claimRec._fromValidasiBase || finalRec._autoMovedObservasiToRanap) && !finalRec.isRanap && shouldExcludeNonRanapToRanapUI_(finalRec, hybridRanapLookup)) {
           finalRec.includeInImport = false;
           _hybridDiffList.push(finalRec);
           return;
@@ -13872,7 +13917,7 @@
         const histPrimaryBySepExtra = {};
         effectiveHistoriRecords.forEach(function(hRec) {
           if ((hRec.idx !== undefined && usedHistByOriginalIdx[hRec.idx]) || (hRec._mapIdx !== undefined && usedHistMapIdx[hRec._mapIdx])) return;
-          const isTlRanapH = !hRec.isRanap && isTindakLanjutRanapUI(hRec.tindakLanjut);
+          const isTlRanapH = !hRec.isRanap && shouldExcludeNonRanapToRanapUI_(hRec, hybridRanapLookup);
           if (isTlRanapH) return;
           if (hRec.isValidSep && !claimedBySep[hRec.noSep] && !isBayiSehatBySepAndNameUI(hRec.noSep, hRec.namaPasien)) {
             if (!histPrimaryBySepExtra[hRec.noSep]) {
@@ -13922,7 +13967,7 @@
           usedHistMapIdx[matchedH._mapIdx] = true;
           if (matchedH.idx !== undefined) usedHistByOriginalIdx[matchedH.idx] = true;
         }
-        if (!vCand.isRanap && isTindakLanjutRanapUI(vCand.tindakLanjut)) {
+        if (!vCand.isRanap && shouldExcludeNonRanapToRanapUI_(vCand, hybridRanapLookup)) {
           mergedVCand.includeInImport = false;
           _hybridDiffList.push(mergedVCand);
           return;
@@ -14016,7 +14061,7 @@
           return;
         }
         const isIgdH = isIgdRecordUI(h);
-        const isTlRanapH = !h.isRanap && isTindakLanjutRanapUI(h.tindakLanjut);
+        const isTlRanapH = !h.isRanap && shouldExcludeNonRanapToRanapUI_(h, hybridRanapLookup);
         if (isTlRanapH) {
           h.includeInImport = false;
           _hybridDiffList.push(h);
@@ -14067,7 +14112,7 @@
       const validasiBySep = {};
       const validasiByRm = {};
       claimedBaseRecords.forEach(function(cRec) {
-        if (!cRec._fromValidasiBase && !cRec.isRanap && isTindakLanjutRanapUI(cRec.tindakLanjut)) {
+        if (!cRec._fromValidasiBase && !cRec.isRanap && shouldExcludeNonRanapToRanapUI_(cRec, hybridRanapLookup)) {
           cRec.includeInImport = false;
           _hybridDiffList.push(cRec);
           return;
@@ -14083,7 +14128,7 @@
       });
       unsepedValidasiKonsulCandidates.forEach(function(vCand) {
         const mergedVCand = mergeTwoClaimRecordsClient_(vCand, null);
-        if (!vCand.isRanap && isTindakLanjutRanapUI(vCand.tindakLanjut)) {
+        if (!vCand.isRanap && shouldExcludeNonRanapToRanapUI_(vCand, hybridRanapLookup)) {
           mergedVCand.includeInImport = false;
           _hybridDiffList.push(mergedVCand);
           return;
@@ -14122,7 +14167,7 @@
       const histByCoreNama = {};
       const primaryHistIndices = {};
       _hybridHistoriRecords.forEach(function(h) {
-        const isTlRanapH = !h.isRanap && isTindakLanjutRanapUI(h.tindakLanjut);
+        const isTlRanapH = !h.isRanap && shouldExcludeNonRanapToRanapUI_(h, hybridRanapLookup);
         if (isTlRanapH) return;
         if (h.isValidSep && !isBayiSehatBySepAndNameUI(h.noSep, h.namaPasien)) {
           if (!histBySep[h.noSep]) {
@@ -14159,7 +14204,7 @@
       const readyByIdx = {};
       _hybridHistoriRecords.forEach(function(h) {
         const isIgdH = isIgdRecordUI(h);
-        const isTlRanapH = !h.isRanap && isTindakLanjutRanapUI(h.tindakLanjut);
+        const isTlRanapH = !h.isRanap && shouldExcludeNonRanapToRanapUI_(h, hybridRanapLookup);
         if (isTlRanapH) {
           h.includeInImport = false;
           _hybridDiffList.push(h);
@@ -14233,11 +14278,11 @@
       });
     }
 
-    // Safety Pass Akhir: Pastikan tidak ada baris non-Ranap dengan tindak lanjut lanjut_observasi yang punya pasangan Rawat Inap (< 3 hari) tersisa di Klaim Utama
+    // Safety Pass Akhir: Pastikan tidak ada baris non-Ranap dengan tindak lanjut lanjut_observasi yang punya pasangan Rawat Inap (< 3 hari) atau naik Rawat Inap di hari yang sama tersisa di Klaim Utama
     if (_hybridMergedReadyList.length > 0) {
       const keptReadyList = [];
       _hybridMergedReadyList.forEach(function(rec) {
-        if (rec && !rec.isRanap && (tagObservasiNaikRanapIfMatchedUI_(rec, hybridRanapLookup) || isTindakLanjutRanapUI(rec.tindakLanjut))) {
+        if (rec && !rec.isRanap && (tagObservasiNaikRanapIfMatchedUI_(rec, hybridRanapLookup) || shouldExcludeNonRanapToRanapUI_(rec, hybridRanapLookup))) {
           rec.includeInImport = false;
           _hybridDiffList.push(rec);
         } else {
@@ -14326,7 +14371,7 @@
     // 1. Cek baris di Daftar Selisih (Masuk Ranap / > 1 hari) yang sudah terlanjur terinput di sheet Rawat_Jalan sebelumnya
     (diffList || []).forEach(function(d) {
       if (!d || d.isRanap) return;
-      const isRanapDiff = isTindakLanjutRanapUI(d.tindakLanjut) || Boolean(d._autoMovedObservasiToRanap) || hasMultiDaySpanClientUI_(d.tglReg, d.tglPulang);
+      const isRanapDiff = shouldExcludeNonRanapToRanapUI_(d, hybridRanapLookup) || Boolean(d._autoMovedObservasiToRanap) || hasMultiDaySpanClientUI_(d.tglReg, d.tglPulang);
       if (!isRanapDiff) return;
       d._existsInDbRajal = false;
       const sep = String(d.noSep || '').trim().toUpperCase();
@@ -15853,11 +15898,14 @@
       }
     }
 
-    // 2. Hapus otomatis baris Histori Kunjungan Rawat Jalan/IGD tanpa koding, tarif, dan PDF apabila pasien yang sama masuk Rawat Inap dalam episode <= 3 hari
+    // 2. Hapus otomatis baris Histori Kunjungan IGD/Observasi tanpa koding, tarif, dan PDF apabila pasien yang sama masuk Rawat Inap dalam episode <= 3 hari, atau Poliklinik jika masuk Rawat Inap di hari yang sama (diff === 0) dan bukan Rawat Inap Terjadwal
     const prunedRajalSepsUI = {};
     const filteredDeduped = deduped.filter(function(item) {
       if (!item) return false;
       if (item.jenis_rawat === 'Rawat Inap' || item.is_pending_sheet || item.sheetTarget === 'Klaim_Pending' || item.is_bayi_sehat) {
+        return true;
+      }
+      if (isScheduledRanapTindakLanjutUI(item.tindak_lanjut)) {
         return true;
       }
       const hasIcd10 = Boolean(item.icd_10 && String(item.icd_10).trim() !== '' && String(item.icd_10).trim() !== '-');
@@ -15876,9 +15924,13 @@
       }
       const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || '').trim();
       if (!jDate) return true;
+      const isIgdOrObsItem = item.jenis_rawat === 'IGD' ||
+        /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || '').trim()) ||
+        isObservasiTindakLanjutUI(item.tindak_lanjut);
+      const maxAllowedPruneDiff = isIgdOrObsItem ? 3 : 0;
       for (let eIdx = 0; eIdx < inapList.length; eIdx++) {
         const ep = inapList[eIdx];
-        if (getEpisodeDiffDaysUI(jDate, ep.reg, ep.plg) <= 3) {
+        if (getEpisodeDiffDaysUI(jDate, ep.reg, ep.plg) <= maxAllowedPruneDiff) {
           const canonS = extractCanonicalBpjsSepUI(item.no_sep);
           if (canonS) prunedRajalSepsUI[canonS] = true;
           return false;
@@ -20153,12 +20205,14 @@
     if (!d) return null;
     const jRawat = String(d.jenis_rawat || '').trim();
     if (jRawat === 'Rawat Inap') return null;
+    if (isScheduledRanapTindakLanjutUI(d.tindak_lanjut)) return null;
     const isKonsulFlag = Boolean(d.is_konsul_internal) || isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat) || isRujukInternalTindakLanjutUI(d.tindak_lanjut);
     if (isKonsulFlag) return null;
 
     const isObs = isObservasiTindakLanjutUI(d.tindak_lanjut);
     const isExplicitTlRanap = isTindakLanjutRanapUI(d.tindak_lanjut);
     const isMultiDayRajal = hasMultiDaySpanClientUI_(d.tgl_registrasi, d.tgl_pulang);
+    const isIgdRow = jRawat === 'IGD' || /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(d.nama_ruangan || '').trim());
 
     const lookup = optionalLookup || getExistingRanapLookupIndexUI_();
     const normRm = normalizeRmClientKey(d.no_rm);
@@ -20171,13 +20225,14 @@
       const obsDates = [d.tgl_registrasi, d.tgl_pulang, d.tgl_acuan];
       let bestMatch = null;
       let bestDiff = 9999;
+      const maxAllowedDiff = (isIgdRow || isObs || isMultiDayRajal) ? 2 : 0;
       for (let i = 0; i < candidates.length; i++) {
         const r = candidates[i];
         if (!r || r === d) continue;
         const ranapDates = [r.tgl_registrasi, r.tgl_pulang, r.tgl_acuan];
         const diff = getObservasiToRanapDiffDaysUI_(obsDates, ranapDates);
         if (isObs || isExplicitTlRanap || isMultiDayRajal) {
-          if (diff < 3 && diff < bestDiff) {
+          if (diff <= maxAllowedDiff && diff < bestDiff) {
             bestDiff = diff;
             bestMatch = r;
           }
