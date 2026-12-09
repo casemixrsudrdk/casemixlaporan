@@ -9255,8 +9255,7 @@ function saveOrUpdateClaim(form) {
     isExplicitRevisiPending ||
     rawFormPending === 'ya' ||
     isMarkedSelesaiRevisi ||
-    (oldRegularRowData && String(oldRegularRowData[idxOldPendingReg] || '').trim().toLowerCase() === 'ya') ||
-    foundRegularRow === -1
+    (oldRegularRowData && String(oldRegularRowData[idxOldPendingReg] || '').trim().toLowerCase() === 'ya')
   );
 
   let sheetPending = null;
@@ -9406,6 +9405,9 @@ function saveOrUpdateClaim(form) {
         (normFormRm && oldRmNorm === normFormRm)
       ) {
         oldSheet.deleteRow(oldNumRow);
+        if (typeof deleteSingleRowFromSupabase_ === 'function') {
+          deleteSingleRowFromSupabase_(form.originalSheetTarget, oldCheckRow[0], oldCheckRow[2]);
+        }
       }
     }
   }
@@ -9771,6 +9773,13 @@ function saveOrUpdateClaim(form) {
         regularSheet.getRange(foundRegularRow, regPendingCol).setValue('Tidak');
         regularSheet.getRange(foundRegularRow, regAlasanCol).setValue('');
         regularSheet.getRange(foundRegularRow, regStatusAkhirCol).setValue(regStatusNormal);
+        if (typeof syncSingleClaimPatchToSupabase_ === 'function') {
+          syncSingleClaimPatchToSupabase_(regularSheetName, oldRegularRowData[0], oldRegularRowData[2], {
+            status_pending: 'Tidak',
+            alasan_pending: '',
+            status_akhir: regStatusNormal
+          });
+        }
       }
     }
 
@@ -9805,8 +9814,8 @@ function saveOrUpdateClaim(form) {
 
     if (foundPendingRow !== -1) {
       sheetPending.getRange(foundPendingRow, 1, 1, pendingRowValues.length).setValues([pendingRowValues]);
-      if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
-        syncSheetsToSupabaseAfterMutation_(ss, [SHEET_PENDING]);
+      if (typeof syncSingleRowValuesToSupabase_ === 'function') {
+        syncSingleRowValuesToSupabase_(SHEET_PENDING, pendingRowValues, oldPendingRowData);
       }
       return {
         status: 'updated_pending_sheet',
@@ -9816,8 +9825,8 @@ function saveOrUpdateClaim(form) {
     } else {
       sheetPending.appendRow(pendingRowValues);
       const newPendRowNum = sheetPending.getLastRow();
-      if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
-        syncSheetsToSupabaseAfterMutation_(ss, [SHEET_PENDING]);
+      if (typeof syncSingleRowValuesToSupabase_ === 'function') {
+        syncSingleRowValuesToSupabase_(SHEET_PENDING, pendingRowValues, null);
       }
       return {
         status: 'inserted_pending_sheet',
@@ -9877,8 +9886,8 @@ function saveOrUpdateClaim(form) {
 
   if (foundRegularRow !== -1) {
     regularSheet.getRange(foundRegularRow, 1, 1, rowValues.length).setValues([rowValues]);
-    if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
-      syncSheetsToSupabaseAfterMutation_(ss, [regularSheetName]);
+    if (typeof syncSingleRowValuesToSupabase_ === 'function') {
+      syncSingleRowValuesToSupabase_(regularSheetName, rowValues, oldRegularRowData);
     }
     return {
       status: 'updated',
@@ -9888,8 +9897,8 @@ function saveOrUpdateClaim(form) {
   } else {
     regularSheet.appendRow(rowValues);
     const newRegRowNum = regularSheet.getLastRow();
-    if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
-      syncSheetsToSupabaseAfterMutation_(ss, [regularSheetName]);
+    if (typeof syncSingleRowValuesToSupabase_ === 'function') {
+      syncSingleRowValuesToSupabase_(regularSheetName, rowValues, null);
     }
     return {
       status: 'inserted',
@@ -14449,6 +14458,159 @@ const SUPABASE_SHEET_CONFIG_MAP_ = {
     ]
   }
 };
+
+function deleteSingleRowFromSupabase_(sheetName, rawSep, rawRm) {
+  try {
+    const cfg = SUPABASE_SHEET_CONFIG_MAP_[sheetName];
+    if (!cfg) return false;
+    const cleanSep = String(rawSep || '').trim();
+    const cleanRm = String(rawRm || '').trim();
+    let queryParam = '';
+    if (cleanSep && cleanSep !== '-') {
+      queryParam = 'no_sep=eq.' + encodeURIComponent(cleanSep);
+    } else if (cleanRm && cleanRm !== '-') {
+      queryParam = 'no_rm=eq.' + encodeURIComponent(cleanRm);
+    } else {
+      return false;
+    }
+    const res = UrlFetchApp.fetch(SUPABASE_URL_MIGRASI + '/rest/v1/' + cfg.tableName + '?' + queryParam, {
+      method: 'delete',
+      headers: {
+        'apikey': SUPABASE_KEY_MIGRASI,
+        'Authorization': 'Bearer ' + SUPABASE_KEY_MIGRASI
+      },
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    return code >= 200 && code < 300;
+  } catch (eDelRow) {
+    Logger.log('deleteSingleRowFromSupabase_ warning: ' + eDelRow);
+    return false;
+  }
+}
+
+function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
+  try {
+    const cfg = SUPABASE_SHEET_CONFIG_MAP_[sheetName];
+    if (!cfg || !Array.isArray(rowValues)) return false;
+    const tableName = cfg.tableName;
+    const cols = cfg.cols;
+    const obj = {};
+    for (let c = 0; c < cols.length; c++) {
+      const colName = cols[c];
+      const val = rowValues[c];
+      if (colName === 'tarif_inacbg') {
+        obj[colName] = typeof parseTarifNum === 'function' ? parseTarifNum(val) : (Number(String(val).replace(/[^0-9]/g, '')) || 0);
+      } else {
+        obj[colName] = typeof fastCellToStr_ === 'function' ? fastCellToStr_(val) : String(val || '').trim();
+      }
+      if (colName === 'link_gdrive' && (!obj[colName] || !/^https?:\/\/(drive|docs)\.google\.com/i.test(obj[colName])) && typeof findDriveLinkInRow_ === 'function') {
+        const recoveredLink = findDriveLinkInRow_(rowValues, c);
+        if (recoveredLink) obj[colName] = recoveredLink;
+      }
+    }
+    if (tableName === 'rawat_inap' || tableName === 'rawat_jalan' || tableName === 'klaim_pending') {
+      const isPendingRow = String(obj.status_pending || '').trim().toLowerCase() === 'ya';
+      const hasCodingRow =
+        String(obj.status_awal || obj.status_koding || '').trim().toLowerCase() === 'sudah' ||
+        (obj.icd_10 && obj.icd_10 !== '-');
+      const hasTarifRow = Number(obj.tarif_inacbg || 0) > 0;
+      const hasPdfRow = Boolean(obj.link_gdrive && /^https?:\/\//i.test(String(obj.link_gdrive).trim()));
+      const rawKetRow = String(obj.ket_tidak_lengkap || (!isPendingRow && tableName === 'rawat_inap' ? (obj.alasan_pending || '') : '') || '').trim();
+      const hasManualKet = Boolean(rawKetRow && (typeof isSystemPlaceholderDeficiency_ === 'function' ? !isSystemPlaceholderDeficiency_(rawKetRow) : false));
+      if (hasCodingRow) {
+        if (obj.status_awal !== undefined) obj.status_awal = 'Sudah';
+        if (obj.status_koding !== undefined) obj.status_koding = 'Sudah';
+      }
+      if (isPendingRow) {
+        obj.status_akhir = 'PENDING';
+      } else if (hasPdfRow && hasCodingRow && hasTarifRow && !hasManualKet) {
+        obj.status_akhir = 'LENGKAP';
+      }
+    }
+
+    const prevSep = oldRowData ? String(oldRowData[0] || '').trim() : '';
+    const prevRm = oldRowData ? String(oldRowData[2] || '').trim() : '';
+    const tglRegColIdx = sheetName === 'Rawat_Inap' ? 7 : (sheetName === 'Klaim_Pending' ? 8 : 4);
+    const prevTglReg = oldRowData ? (typeof formatDateStr === 'function' ? formatDateStr(oldRowData[tglRegColIdx]) : String(oldRowData[tglRegColIdx] || '').trim()) : '';
+
+    const candidateQueries = [];
+    if (prevSep && prevSep !== '-') {
+      candidateQueries.push('no_sep=eq.' + encodeURIComponent(prevSep));
+    }
+    if (obj.no_sep && obj.no_sep !== '-' && obj.no_sep !== prevSep) {
+      candidateQueries.push('no_sep=eq.' + encodeURIComponent(obj.no_sep));
+    }
+    const lookupRm = prevRm || obj.no_rm || '';
+    const lookupTglReg = prevTglReg || obj.tanggal_registrasi || '';
+    if ((!prevSep || prevSep === '-') && (!obj.no_sep || obj.no_sep === '-') && lookupRm && lookupRm !== '-') {
+      if (lookupTglReg) {
+        candidateQueries.push('no_rm=eq.' + encodeURIComponent(lookupRm) + '&tanggal_registrasi=eq.' + encodeURIComponent(lookupTglReg));
+      } else {
+        candidateQueries.push('no_rm=eq.' + encodeURIComponent(lookupRm));
+      }
+    }
+
+    let existingId = null;
+    for (let q = 0; q < candidateQueries.length; q++) {
+      const checkRes = UrlFetchApp.fetch(
+        SUPABASE_URL_MIGRASI + '/rest/v1/' + tableName + '?select=id&' + candidateQueries[q] + '&limit=1',
+        {
+          method: 'get',
+          headers: {
+            'apikey': SUPABASE_KEY_MIGRASI,
+            'Authorization': 'Bearer ' + SUPABASE_KEY_MIGRASI
+          },
+          muteHttpExceptions: true
+        }
+      );
+      if (checkRes.getResponseCode() >= 200 && checkRes.getResponseCode() < 300) {
+        const parsed = JSON.parse(checkRes.getContentText() || '[]');
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].id !== undefined) {
+          existingId = parsed[0].id;
+          break;
+        }
+      }
+    }
+
+    if (existingId !== null) {
+      const patchRes = UrlFetchApp.fetch(
+        SUPABASE_URL_MIGRASI + '/rest/v1/' + tableName + '?id=eq.' + encodeURIComponent(String(existingId)),
+        {
+          method: 'patch',
+          contentType: 'application/json',
+          headers: {
+            'apikey': SUPABASE_KEY_MIGRASI,
+            'Authorization': 'Bearer ' + SUPABASE_KEY_MIGRASI,
+            'Prefer': 'return=minimal'
+          },
+          payload: JSON.stringify(obj),
+          muteHttpExceptions: true
+        }
+      );
+      return patchRes.getResponseCode() >= 200 && patchRes.getResponseCode() < 300;
+    } else {
+      const postRes = UrlFetchApp.fetch(
+        SUPABASE_URL_MIGRASI + '/rest/v1/' + tableName,
+        {
+          method: 'post',
+          contentType: 'application/json',
+          headers: {
+            'apikey': SUPABASE_KEY_MIGRASI,
+            'Authorization': 'Bearer ' + SUPABASE_KEY_MIGRASI,
+            'Prefer': 'return=minimal'
+          },
+          payload: JSON.stringify([obj]),
+          muteHttpExceptions: true
+        }
+      );
+      return postRes.getResponseCode() >= 200 && postRes.getResponseCode() < 300;
+    }
+  } catch (eSingleSb) {
+    Logger.log('syncSingleRowValuesToSupabase_ warning: ' + eSingleSb);
+    return false;
+  }
+}
 
 function syncSheetsToSupabaseAfterMutation_(ss, sheetNames) {
   const lock = LockService.getScriptLock();

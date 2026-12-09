@@ -4242,6 +4242,164 @@
     }
     window.sbDeleteClaimsFromSupabase = sbDeleteClaimsFromSupabase;
 
+    async function sbUpsertSingleClaimFromClient_(rec, prevItem) {
+      try {
+        if (!db || !rec || typeof rec !== 'object') return false;
+        const tableMap = {
+          'Rawat_Inap': 'rawat_inap',
+          'Rawat_Jalan': 'rawat_jalan',
+          'Klaim_Pending': 'klaim_pending'
+        };
+        const targetSheet = String(rec.sheetTarget || (rec.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan')).trim();
+        const tbl = tableMap[targetSheet];
+        if (!tbl) return false;
+
+        // Jika berpindah jenis layanan antara Rawat_Inap <-> Rawat_Jalan, hapus baris lama dari tabel lama
+        if (prevItem && prevItem.sheetTarget && prevItem.sheetTarget !== targetSheet && prevItem.sheetTarget !== 'Klaim_Pending' && targetSheet !== 'Klaim_Pending') {
+          await sbDeleteClaimsFromSupabase([prevItem]);
+        }
+
+        const isPendingRow = String(rec.status_pending || '').trim().toLowerCase() === 'ya';
+        const tarifNum = Number(String(rec.tarif || 0).replace(/[^0-9]/g, '')) || 0;
+        const icd10Str = String(rec.icd_10 || '-').trim() || '-';
+        const icd9Str = String(rec.icd_9 || '-').trim() || '-';
+        const hasCoding = String(rec.koding || '').trim().toLowerCase() === 'sudah' || (icd10Str && icd10Str !== '-');
+        const kodingVal = hasCoding ? 'Sudah' : (String(rec.koding || 'Belum').trim() || 'Belum');
+        const linkVal = String(rec.link_gdrive || '').trim();
+        const statusAkhirVal = isPendingRow ? 'PENDING' : String(rec.status_akhir || 'BELUM LENGKAP').trim();
+
+        let rowObj = {};
+        if (targetSheet === 'Rawat_Inap') {
+          rowObj = {
+            no_sep: String(rec.no_sep || '-').trim(),
+            nama_pasien: String(rec.nama_pasien || '').trim(),
+            no_rm: String(rec.no_rm || '').trim(),
+            hak_kelas: String(rec.hak_kelas || '-').trim(),
+            nama_ruangan: String(rec.nama_ruangan || '-').trim(),
+            nomor_kamar: String(rec.nomor_kamar || '-').trim(),
+            kelas_rawat: String(rec.kelas_rawat || '-').trim(),
+            tanggal_registrasi: String(rec.tgl_registrasi || rec.tgl_pulang || '').trim(),
+            tanggal_pulang: String(rec.tgl_pulang || '').trim(),
+            tanggal_acuan_klaim: String(rec.tgl_acuan || '').trim(),
+            nama_dpjp: String(rec.dpjp || '-').trim(),
+            icd_10: icd10Str,
+            icd_9: icd9Str,
+            tarif_inacbg: tarifNum,
+            status_pending: isPendingRow ? 'Ya' : 'Tidak',
+            alasan_pending: String(rec.alasan_pending || '').trim(),
+            rujuk_eksternal: String(rec.rujuk_eksternal || 'Tidak').trim(),
+            status_awal: kodingVal,
+            link_gdrive: linkVal,
+            status_akhir: statusAkhirVal,
+            rs_rujukan: String(rec.rs_rujukan || '').trim(),
+            jenis_kelamin: String(rec.jenis_kelamin || '').trim(),
+            tanggal_lahir: String(rec.tgl_lahir || '').trim(),
+            usia_pasien: String(rec.usia_pasien || '').trim()
+          };
+        } else if (targetSheet === 'Klaim_Pending') {
+          rowObj = {
+            no_sep: String(rec.no_sep || '-').trim(),
+            nama_pasien: String(rec.nama_pasien || '').trim(),
+            no_rm: String(rec.no_rm || '').trim(),
+            jenis_layanan: String(rec.jenis_rawat || 'Rawat Jalan').trim(),
+            hak_kelas: String(rec.hak_kelas || '-').trim(),
+            nama_ruangan: String(rec.nama_ruangan || '-').trim(),
+            nomor_kamar: String(rec.nomor_kamar || '-').trim(),
+            kelas_rawat: String(rec.kelas_rawat || '-').trim(),
+            tanggal_registrasi: String(rec.tgl_registrasi || rec.tgl_pulang || '').trim(),
+            tanggal_pulang: String(rec.tgl_pulang || '').trim(),
+            tanggal_acuan_klaim: String(rec.tgl_acuan || '').trim(),
+            nama_dpjp: String(rec.dpjp || '-').trim(),
+            icd_10: icd10Str,
+            icd_9: icd9Str,
+            tarif_inacbg: tarifNum,
+            status_pending: isPendingRow ? 'Ya' : 'Tidak',
+            alasan_pending: String(rec.alasan_pending || '').trim(),
+            rujuk_eksternal: String(rec.rujuk_eksternal || 'Tidak').trim(),
+            status_awal: kodingVal,
+            link_gdrive: linkVal,
+            status_akhir: statusAkhirVal,
+            rs_rujukan: String(rec.rs_rujukan || '').trim(),
+            tindak_lanjut: String(rec.tindak_lanjut || 'Pulang').trim(),
+            jenis_kelamin: String(rec.jenis_kelamin || '').trim(),
+            tanggal_lahir: String(rec.tgl_lahir || '').trim(),
+            usia_pasien: String(rec.usia_pasien || '').trim()
+          };
+        } else {
+          rowObj = {
+            no_sep: String(rec.no_sep || '-').trim(),
+            nama_pasien: String(rec.nama_pasien || '').trim(),
+            no_rm: String(rec.no_rm || '').trim(),
+            jenis_layanan: String(rec.nama_ruangan || rec.jenis_rawat || 'Rawat Jalan').trim(),
+            tanggal_registrasi: String(rec.tgl_registrasi || '').trim(),
+            tanggal_acuan_klaim: String(rec.tgl_acuan || '').trim(),
+            dpjp: String(rec.dpjp || '-').trim(),
+            icd_10: icd10Str,
+            icd_9: icd9Str,
+            tarif_inacbg: tarifNum,
+            status_pending: isPendingRow ? 'Ya' : 'Tidak',
+            alasan_pending: String(rec.alasan_pending || '').trim(),
+            rujuk_eksternal: String(rec.rujuk_eksternal || 'Tidak').trim(),
+            status_koding: kodingVal,
+            ket_tidak_lengkap: String(rec.ket_tidak_lengkap || '').trim(),
+            link_gdrive: linkVal,
+            status_akhir: statusAkhirVal,
+            tindak_lanjut: String(rec.tindak_lanjut || 'Pulang').trim(),
+            rs_rujukan: String(rec.rs_rujukan || '').trim(),
+            jenis_kelamin: String(rec.jenis_kelamin || '').trim(),
+            tanggal_lahir: String(rec.tgl_lahir || '').trim(),
+            usia_pasien: String(rec.usia_pasien || '').trim()
+          };
+        }
+
+        let existingId = (prevItem && prevItem.sheetTarget === targetSheet && Number(prevItem.sbId) > 0)
+          ? Number(prevItem.sbId)
+          : (Number(rec.sbId) > 0 ? Number(rec.sbId) : null);
+
+        if (!existingId) {
+          const prevSep = prevItem ? String(prevItem.no_sep || '').trim() : '';
+          const curSep = String(rowObj.no_sep || '').trim();
+          const sepToFind = (prevSep && prevSep !== '-') ? prevSep : ((curSep && curSep !== '-') ? curSep : '');
+          if (sepToFind) {
+            const { data: foundBySep } = await db.from(tbl).select('id').eq('no_sep', sepToFind).limit(1);
+            if (Array.isArray(foundBySep) && foundBySep.length > 0) {
+              existingId = foundBySep[0].id;
+            }
+          }
+          if (!existingId && curSep && curSep !== '-' && curSep !== sepToFind) {
+            const { data: foundByCurSep } = await db.from(tbl).select('id').eq('no_sep', curSep).limit(1);
+            if (Array.isArray(foundByCurSep) && foundByCurSep.length > 0) {
+              existingId = foundByCurSep[0].id;
+            }
+          }
+          if (!existingId && (!sepToFind || sepToFind === '-') && rowObj.no_rm && rowObj.no_rm !== '-') {
+            let q = db.from(tbl).select('id').eq('no_rm', rowObj.no_rm);
+            if (rowObj.tanggal_registrasi) q = q.eq('tanggal_registrasi', rowObj.tanggal_registrasi);
+            const { data: foundByRm } = await q.limit(1);
+            if (Array.isArray(foundByRm) && foundByRm.length > 0) {
+              existingId = foundByRm[0].id;
+            }
+          }
+        }
+
+        if (existingId) {
+          await db.from(tbl).update(rowObj).eq('id', existingId);
+          rec.sbId = existingId;
+          return true;
+        } else {
+          const { data: inserted } = await db.from(tbl).insert([rowObj]).select('id').limit(1);
+          if (Array.isArray(inserted) && inserted.length > 0 && inserted[0].id) {
+            rec.sbId = inserted[0].id;
+          }
+          return true;
+        }
+      } catch (eUpsertSb) {
+        console.warn('Supabase single claim upsert warning:', eUpsertSb);
+        return false;
+      }
+    }
+    window.sbUpsertSingleClaimFromClient_ = sbUpsertSingleClaimFromClient_;
+
     // Pemetaan fungsi yang ditangani langsung oleh Supabase (sisanya otomatis ke Apps Script)
     const SUPABASE_HANDLERS = {
       pingServerHealth: async function() {
@@ -21092,6 +21250,45 @@
     );
   }
 
+  let _quickSaveToastTimer = null;
+  function showQuickSaveToast_(msg, mode) {
+    let el = document.getElementById('casemix-quick-save-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'casemix-quick-save-toast';
+      el.style.cssText = 'position:fixed;bottom:22px;right:22px;z-index:1095;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:12px;font-family:"Plus Jakarta Sans",sans-serif;font-size:13px;font-weight:700;color:#ffffff;box-shadow:0 10px 25px rgba(15,23,42,0.22);transition:opacity 0.22s ease,transform 0.22s ease;pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    if (_quickSaveToastTimer) {
+      clearTimeout(_quickSaveToastTimer);
+      _quickSaveToastTimer = null;
+    }
+    if (mode === 'syncing') {
+      el.style.background = 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)';
+      el.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i><span>' + msg + '</span>';
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+    } else if (mode === 'warn') {
+      el.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
+      el.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>' + msg + '</span>';
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      _quickSaveToastTimer = setTimeout(function() {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+      }, 3200);
+    } else {
+      el.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+      el.innerHTML = '<i class="fas fa-check-circle"></i><span>' + msg + '</span>';
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      _quickSaveToastTimer = setTimeout(function() {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+      }, 2400);
+    }
+  }
+
   function simpanData(e) {
     e.preventDefault();
     if (isViewerUser_()) {
@@ -21131,7 +21328,7 @@
 
     const btn = document.getElementById('btnSimpan');
     btn.disabled = true;
-    btn.innerText = 'Menyimpan & Mengupload...';
+    btn.innerText = file ? 'Mengupload PDF & Menyimpan...' : 'Menyimpan...';
 
     const combinedDpjp = document.getElementById('dpjp').value.trim();
     const rawRsRujukanInput = document.getElementById('rs_rujukan') ? document.getElementById('rs_rujukan').value.trim() : '';
@@ -21196,42 +21393,196 @@
         mimeType: mimeType
       };
 
+      const findTargetInAllData_ = function(lookupRowNum, lookupSheet, sepStr, rmStr) {
+        if (!Array.isArray(allData)) return null;
+        const sepUpper = String(sepStr || '').trim().toUpperCase();
+        const rmNorm = normalizeRmKeyUI(rmStr);
+        return allData.find(function(it) {
+          if (!it) return false;
+          if (lookupRowNum && String(it.rowNumber || '') === String(lookupRowNum) && (!lookupSheet || String(it.sheetTarget || '') === String(lookupSheet))) {
+            return true;
+          }
+          if (origRowVal && String(it.rowNumber || '') === String(origRowVal) && (!origSheetVal || String(it.sheetTarget || '') === String(origSheetVal))) {
+            return (!lookupSheet || !origSheetVal || String(lookupSheet) === String(origSheetVal));
+          }
+          const itSepUpper = String(it.no_sep || '').trim().toUpperCase();
+          const sameSheet = !lookupSheet || String(it.sheetTarget || '') === String(lookupSheet);
+          return Boolean(sameSheet && sepUpper && sepUpper !== '-' && itSepUpper === sepUpper && normalizeRmKeyUI(it.no_rm) === rmNorm);
+        }) || null;
+      };
+
+      let optimisticTargetObj = null;
+      let prevSnapshot = null;
+      let wasUnshiftedNew = false;
+
+      // JALUR INSTAN (OPTIMISTIC UI < 0.1 DETIK) SAAT TIDAK MENGUNGGAH FILE PDF BARU
+      if (!base64Data && Array.isArray(allData)) {
+        const isRanapOpt = payload.jenis_rawat === 'Rawat Inap';
+        const targetSheetOpt = isPendingTargetSave ? 'Klaim_Pending' : (isRanapOpt ? 'Rawat_Inap' : 'Rawat_Jalan');
+        let noSepOpt = (payload.no_sep || '').trim() || '-';
+        if (kategoriBarisVal === 'BAYI_SEHAT') {
+          noSepOpt = '-';
+        }
+        const icd10Opt = (payload.icd_10 || '').trim() || '-';
+        const icd9Opt = (payload.icd_9 || '').trim() || '-';
+        const tarifOpt = (isKonsulForm || isBayiForm) ? 0 : (Number(String(payload.tarif || '0').replace(/[^0-9]/g, '')) || 0);
+        const isCodedOpt = ((icd10Opt !== '' && icd10Opt !== '-') || ((isKonsulForm || isBayiForm) && icd9Opt !== '' && icd9Opt !== '-'))
+          ? 'Sudah'
+          : (payload.koding || 'Belum');
+        const linkOpt = safeExistingLinkForPayload || '';
+        const hasPdfOpt = Boolean(linkOpt && linkOpt !== '-');
+
+        let finalPendingOpt = 'Tidak';
+        if (isPendingTargetSave) {
+          const hasCodingAndTarifOpt = (isKonsulForm || isBayiForm)
+            ? (isCodedOpt === 'Sudah')
+            : (isCodedOpt === 'Sudah' && tarifOpt > 0);
+          const hasBothReqsOpt = (isKonsulForm || isBayiForm) ? hasCodingAndTarifOpt : (hasPdfOpt && hasCodingAndTarifOpt);
+          if (!hasBothReqsOpt || statusPendingVal === 'Ya') {
+            finalPendingOpt = 'Ya';
+          } else {
+            finalPendingOpt = 'Tidak';
+          }
+        }
+
+        const hadVerifiedTagOpt = isPdfContentVerifiedUI(payload.ket_tidak_lengkap);
+        let ketOpt = stripSystemDeficiencySuffixUI(payload.ket_tidak_lengkap || '');
+        if (payload.opsi_kelengkapan === 'LENGKAP' || ((isKonsulForm || isBayiForm) && isCodedOpt === 'Sudah' && isSystemPlaceholderDeficiencyUI(ketOpt))) {
+          ketOpt = hadVerifiedTagOpt ? '[SUDAH VERIFIKASI BERKAS]' : '';
+        }
+        const hasManualDefOpt = Boolean(ketOpt && !isSystemPlaceholderDeficiencyUI(ketOpt));
+
+        let statusAkhirOpt = 'BELUM LENGKAP';
+        if (finalPendingOpt === 'Ya') {
+          statusAkhirOpt = 'PENDING';
+        } else if (isKonsulForm || isBayiForm) {
+          statusAkhirOpt = (tglAcuanVal && isCodedOpt === 'Sudah' && !hasManualDefOpt) ? 'LENGKAP' : 'BELUM LENGKAP';
+        } else {
+          statusAkhirOpt = (tglAcuanVal && isCodedOpt === 'Sudah' && tarifOpt > 0 && hasPdfOpt && !hasManualDefOpt) ? 'LENGKAP' : 'BELUM LENGKAP';
+        }
+
+        let alasanPendingOpt = (payload.alasan_pending || '').trim();
+        if (targetSheetOpt === 'Klaim_Pending') {
+          if (finalPendingOpt === 'Ya') {
+            if (!alasanPendingOpt || alasanPendingOpt === '-') alasanPendingOpt = 'Pending Verifikasi BPJS';
+          } else if (!/^\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)/i.test(alasanPendingOpt)) {
+            alasanPendingOpt = '[SELESAI REVISI] ' + (alasanPendingOpt || 'Telah Dikoreksi & Siap Klaim');
+          }
+        } else {
+          alasanPendingOpt = (isRanapOpt && hasManualDefOpt) ? ketOpt : '';
+        }
+
+        const optimisticRec = {
+          rowNumber: (origRowVal && (!origSheetVal || origSheetVal === targetSheetOpt)) ? Number(origRowVal) : 0,
+          sheetTarget: targetSheetOpt,
+          is_pending_sheet: targetSheetOpt === 'Klaim_Pending',
+          no_sep: noSepOpt,
+          nama_pasien: (payload.nama_pasien || '').trim(),
+          no_rm: (payload.no_rm || '').trim(),
+          jenis_kelamin: payload.jenis_kelamin || '',
+          tgl_lahir: payload.tgl_lahir || '',
+          usia_pasien: payload.usia_pasien || '',
+          jenis_rawat: payload.jenis_rawat || 'Rawat Jalan',
+          hak_kelas: isRanapOpt ? (payload.hak_kelas || payload.kelas_rawat || '-') : '-',
+          nama_ruangan: payload.nama_ruangan || '-',
+          nomor_kamar: isRanapOpt ? (payload.nomor_kamar || '-') : '-',
+          kelas_rawat: isRanapOpt ? (payload.kelas_rawat || '-') : '-',
+          tgl_registrasi: payload.tgl_registrasi || payload.tgl_pulang || '',
+          tgl_pulang: isRanapOpt ? (payload.tgl_pulang || '') : (payload.tgl_registrasi || ''),
+          tgl_acuan: tglAcuanVal,
+          dpjp: payload.dpjp || '-',
+          icd_10: icd10Opt,
+          icd_9: icd9Opt,
+          tarif: tarifOpt,
+          status_pending: finalPendingOpt,
+          alasan_pending: alasanPendingOpt,
+          rujuk_eksternal: payload.rujuk_eksternal || 'Tidak',
+          koding: isCodedOpt,
+          ket_tidak_lengkap: ketOpt,
+          link_gdrive: linkOpt,
+          status_akhir: statusAkhirOpt,
+          tindak_lanjut: payload.tindak_lanjut || 'Pulang',
+          rs_rujukan: payload.rs_rujukan || ''
+        };
+
+        optimisticTargetObj = findTargetInAllData_(origRowVal, targetSheetOpt, noSepOpt, payload.no_rm);
+        if (!optimisticTargetObj && origRowVal && origSheetVal && origSheetVal !== 'Klaim_Pending' && targetSheetOpt !== 'Klaim_Pending') {
+          optimisticTargetObj = findTargetInAllData_(origRowVal, origSheetVal, noSepOpt, payload.no_rm);
+        }
+
+        if (optimisticTargetObj) {
+          prevSnapshot = Object.assign({}, optimisticTargetObj);
+          const preservedSbId = optimisticTargetObj.sbId;
+          const preservedRowNum = (optimisticTargetObj.sheetTarget === targetSheetOpt) ? optimisticTargetObj.rowNumber : optimisticRec.rowNumber;
+          Object.assign(optimisticTargetObj, optimisticRec);
+          if (preservedSbId && prevSnapshot.sheetTarget === targetSheetOpt) optimisticTargetObj.sbId = preservedSbId;
+          if (preservedRowNum) optimisticTargetObj.rowNumber = preservedRowNum;
+        } else {
+          optimisticTargetObj = Object.assign({}, optimisticRec);
+          allData.unshift(optimisticTargetObj);
+          wasUnshiftedNew = true;
+        }
+
+        optimisticTargetObj.ket_tidak_lengkap = (optimisticTargetObj.status_pending === 'Ya')
+          ? (optimisticTargetObj.ket_tidak_lengkap || '')
+          : buildDynamicVerificationNoteUI(optimisticTargetObj);
+
+        _lastSyncedAt = new Date().toISOString();
+        idbSetClaimsSnapshot_(allData, _lastSyncedAt);
+        populatePeriodFilters();
+        populatePoliFilter();
+        populateDpjpFilter();
+        updateDashboard();
+
+        // Tutup modal seketika (< 0.1 detik) agar pengguna bisa langsung lanjut bekerja
+        btn.disabled = false;
+        btn.innerText = 'Simpan Perubahan';
+        fileInput.value = '';
+        modalSEP.hide();
+        showQuickSaveToast_('Tersimpan! Menyinkronkan ke server di latar belakang...', 'syncing');
+
+        if (typeof window.sbUpsertSingleClaimFromClient_ === 'function') {
+          window.sbUpsertSingleClaimFromClient_(optimisticTargetObj, prevSnapshot);
+        }
+      }
+
       google.script.run
         .withSuccessHandler(function(res) {
-          btn.disabled = false;
-          btn.innerText = 'Simpan Perubahan';
-          fileInput.value = '';
-          modalSEP.hide();
+          if (base64Data) {
+            btn.disabled = false;
+            btn.innerText = 'Simpan Perubahan';
+            fileInput.value = '';
+            modalSEP.hide();
+          }
 
           if (res && res.status === 'error') {
+            if (!base64Data && Array.isArray(allData)) {
+              if (wasUnshiftedNew && optimisticTargetObj) {
+                const idxNew = allData.indexOf(optimisticTargetObj);
+                if (idxNew !== -1) allData.splice(idxNew, 1);
+              } else if (optimisticTargetObj && prevSnapshot) {
+                Object.assign(optimisticTargetObj, prevSnapshot);
+              }
+              idbSetClaimsSnapshot_(allData, new Date().toISOString());
+              updateDashboard();
+            }
+            showQuickSaveToast_('Gagal menyimpan: ' + (res.message || 'Error'), 'warn');
             showInfoDialog(res.message || 'Gagal menyimpan data.');
             return;
           }
 
-          // Pembaruan seketika pada baris di allData & cache lokal menggunakan res.savedRecord dari server
+          // Rekonsiliasi dengan res.savedRecord resmi dari server (misal deskripsi kamus ICD, nomor baris baru, atau tautan Drive)
           if (Array.isArray(allData)) {
             const srvRec = (res && res.savedRecord) ? res.savedRecord : null;
             const lookupRowNum = srvRec ? srvRec.rowNumber : origRowVal;
             const lookupSheet = srvRec ? srvRec.sheetTarget : origSheetVal;
-            const payloadSepUpper = String((srvRec && srvRec.no_sep) || payload.no_sep || '').trim().toUpperCase();
-            const payloadRmNorm = normalizeRmKeyUI((srvRec && srvRec.no_rm) || payload.no_rm);
-
-            let targetObj = allData.find(function(it) {
-              if (!it) return false;
-              if (lookupRowNum && String(it.rowNumber || '') === String(lookupRowNum) && (!lookupSheet || String(it.sheetTarget || '') === String(lookupSheet))) {
-                return true;
-              }
-              if (origRowVal && String(it.rowNumber || '') === String(origRowVal) && (!origSheetVal || String(it.sheetTarget || '') === String(origSheetVal))) {
-                return (!lookupSheet || !origSheetVal || String(lookupSheet) === String(origSheetVal));
-              }
-              const itSepUpper = String(it.no_sep || '').trim().toUpperCase();
-              const sameSheet = !lookupSheet || String(it.sheetTarget || '') === String(lookupSheet);
-              return Boolean(sameSheet && payloadSepUpper && payloadSepUpper !== '-' && itSepUpper === payloadSepUpper && normalizeRmKeyUI(it.no_rm) === payloadRmNorm);
-            });
+            let targetObj = optimisticTargetObj || findTargetInAllData_(lookupRowNum, lookupSheet, (srvRec && srvRec.no_sep) || payload.no_sep, (srvRec && srvRec.no_rm) || payload.no_rm);
 
             if (srvRec) {
+              const keepSbId = targetObj ? targetObj.sbId : undefined;
               if (targetObj) {
                 Object.assign(targetObj, srvRec);
+                if (keepSbId) targetObj.sbId = keepSbId;
               } else {
                 targetObj = Object.assign({}, srvRec);
                 allData.unshift(targetObj);
@@ -21245,18 +21596,28 @@
               populatePoliFilter();
               populateDpjpFilter();
               updateDashboard();
-            } else {
+              if (typeof window.sbUpsertSingleClaimFromClient_ === 'function') {
+                window.sbUpsertSingleClaimFromClient_(targetObj, prevSnapshot);
+              }
+            } else if (base64Data) {
               loadData(true);
             }
-          } else {
+          } else if (base64Data) {
             loadData(true);
           }
 
-          showInfoDialog(res && res.message ? res.message : 'Data berhasil disimpan.');
+          if (base64Data) {
+            showInfoDialog(res && res.message ? res.message : 'Data & Berkas PDF berhasil disimpan.');
+          } else {
+            showQuickSaveToast_('Data klaim tersimpan & tersinkron!', 'done');
+          }
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
           btn.innerText = 'Simpan Perubahan';
+          if (!base64Data) {
+            showQuickSaveToast_('Tersimpan di Supabase (sinkron Spreadsheet tertunda)', 'warn');
+          }
           showInfoDialog('Terjadi kesalahan saat menyimpan: ' + err.message);
         })
         .saveOrUpdateClaim(payload);
