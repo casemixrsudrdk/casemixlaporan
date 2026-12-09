@@ -10286,21 +10286,28 @@ function resolveTargetSheetRowsToDelete_(sheet, sheetName, itemsList) {
   const allVals = sheet.getRange(1, 1, lastRow, lastCol).getValues();
   const matchedRowsMap = {};
 
-  // Build lookup index by canonical No_SEP and by normalized No_RM + Tanggal_Registrasi
+  // Build lookup index by exact No_SEP, canonical No_SEP, and normalized No_RM + Tanggal_Registrasi
+  const exactSepToRows = {};
   const sepToRows = {};
   const rmDateToRows = {};
   const rmOnlyToRows = {};
   const tglRegCol = (sheetName === SHEET_JALAN) ? 4 : 8;
+  const dpjpCol = (sheetName === SHEET_JALAN) ? 6 : 10;
 
   for (let r1 = 2; r1 <= lastRow; r1++) {
     const rowArr = allVals[r1 - 1];
-    const cellSep = fastCellToStr_(rowArr[0]);
-    const canonSep = (typeof extractCanonicalBpjsSep === 'function' ? extractCanonicalBpjsSep(cellSep) : '') || cellSep.toUpperCase();
+    const cellSep = fastCellToStr_(rowArr[0]).trim();
+    const cellSepUpper = cellSep.toUpperCase();
+    const canonSep = (typeof extractCanonicalBpjsSep === 'function' ? extractCanonicalBpjsSep(cellSep) : '') || cellSepUpper;
     const cellRm = typeof normalizeRmKey_ === 'function'
       ? normalizeRmKey_(fastCellToStr_(rowArr[2]))
       : fastCellToStr_(rowArr[2]).replace(/^0+/, '').trim();
     const cellDate = fastCellToStr_(rowArr[tglRegCol]).substring(0, 10);
 
+    if (cellSepUpper && cellSepUpper !== '-') {
+      if (!exactSepToRows[cellSepUpper]) exactSepToRows[cellSepUpper] = [];
+      exactSepToRows[cellSepUpper].push(r1);
+    }
     if (canonSep && canonSep !== '-') {
       if (!sepToRows[canonSep]) sepToRows[canonSep] = [];
       sepToRows[canonSep].push(r1);
@@ -10316,63 +10323,89 @@ function resolveTargetSheetRowsToDelete_(sheet, sheetName, itemsList) {
     }
   }
 
+  const pickBestRowFromCandidates_ = function(candidates, targetDpjpUpper, requireNonKonsul) {
+    if (!Array.isArray(candidates) || candidates.length === 0) return 0;
+    if (targetDpjpUpper && targetDpjpUpper !== '-') {
+      for (let c = 0; c < candidates.length; c++) {
+        const candRowNum = candidates[c];
+        if (matchedRowsMap[candRowNum]) continue;
+        const candArr = allVals[candRowNum - 1] || [];
+        const candSepU = fastCellToStr_(candArr[0]).trim().toUpperCase();
+        if (requireNonKonsul && /^(?:KONSUL_|RB_)/i.test(candSepU)) continue;
+        const candDpjpU = fastCellToStr_(candArr[dpjpCol]).trim().toUpperCase();
+        if (candDpjpU === targetDpjpUpper) {
+          return candRowNum;
+        }
+      }
+    }
+    for (let c = 0; c < candidates.length; c++) {
+      const candRowNum = candidates[c];
+      if (matchedRowsMap[candRowNum]) continue;
+      const candArr = allVals[candRowNum - 1] || [];
+      const candSepU = fastCellToStr_(candArr[0]).trim().toUpperCase();
+      if (requireNonKonsul && /^(?:KONSUL_|RB_)/i.test(candSepU)) continue;
+      return candRowNum;
+    }
+    return 0;
+  };
+
   for (let i = 0; i < itemsList.length; i++) {
     const it = itemsList[i] || {};
     const rn = Number(it.rowNumber) || 0;
     const rawSep = String(it.noSep || it.no_sep || '').trim();
-    const targetSep = (typeof extractCanonicalBpjsSep === 'function' ? extractCanonicalBpjsSep(rawSep) : '') || rawSep.toUpperCase();
+    const rawSepUpper = rawSep.toUpperCase();
+    const isTargetKonsulSep = /^(?:KONSUL_|RB_)/i.test(rawSepUpper);
+    const targetSep = (typeof extractCanonicalBpjsSep === 'function' ? extractCanonicalBpjsSep(rawSep) : '') || rawSepUpper;
     const rawRm = String(it.noRm || it.no_rm || '').trim();
     const targetRm = typeof normalizeRmKey_ === 'function'
       ? normalizeRmKey_(rawRm)
       : rawRm.replace(/^0+/, '').trim();
     const targetDate = String(it.tglRegistrasi || it.tgl_registrasi || '').trim().substring(0, 10);
+    const targetDpjpUpper = String(it.dpjp || '').trim().toUpperCase();
 
     let resolvedRow = 0;
 
-    // 1. Check if rowNumber is within bounds AND matches the item identity (or no identity was supplied)
-    if (rn > 1 && rn <= lastRow) {
+    // 1. Check if rowNumber is within bounds AND matches the item identity (exact SEP match required for KONSUL_/RB_ rows)
+    if (rn > 1 && rn <= lastRow && !matchedRowsMap[rn]) {
       const candidateRow = allVals[rn - 1];
-      const candSep = fastCellToStr_(candidateRow[0]);
-      const candCanonSep = (typeof extractCanonicalBpjsSep === 'function' ? extractCanonicalBpjsSep(candSep) : '') || candSep.toUpperCase();
+      const candSep = fastCellToStr_(candidateRow[0]).trim();
+      const candSepUpper = candSep.toUpperCase();
+      const isCandKonsulSep = /^(?:KONSUL_|RB_)/i.test(candSepUpper);
+      const candCanonSep = (typeof extractCanonicalBpjsSep === 'function' ? extractCanonicalBpjsSep(candSep) : '') || candSepUpper;
       const candRm = typeof normalizeRmKey_ === 'function'
         ? normalizeRmKey_(fastCellToStr_(candidateRow[2]))
         : fastCellToStr_(candidateRow[2]).replace(/^0+/, '').trim();
 
-      const hasIdentity = Boolean((targetSep && targetSep !== '-') || targetRm);
+      const hasIdentity = Boolean((rawSepUpper && rawSepUpper !== '-') || targetRm);
       if (!hasIdentity) {
         resolvedRow = rn;
-      } else if (targetSep && targetSep !== '-' && candCanonSep === targetSep) {
+      } else if (rawSepUpper && rawSepUpper !== '-' && candSepUpper === rawSepUpper) {
         resolvedRow = rn;
-      } else if ((!targetSep || targetSep === '-') && targetRm && candRm === targetRm) {
+      } else if (targetSep && targetSep !== '-' && !isTargetKonsulSep && !isCandKonsulSep && candCanonSep === targetSep) {
+        resolvedRow = rn;
+      } else if ((!rawSepUpper || rawSepUpper === '-') && targetRm && candRm === targetRm) {
         resolvedRow = rn;
       }
     }
 
-    // 2. Fallback: Match by canonical No_SEP across the sheet
-    if (!resolvedRow && targetSep && targetSep !== '-' && sepToRows[targetSep]) {
-      const candidates = sepToRows[targetSep];
-      for (let c = 0; c < candidates.length; c++) {
-        if (!matchedRowsMap[candidates[c]]) {
-          resolvedRow = candidates[c];
-          break;
-        }
-      }
+    // 2A. Exact raw No_SEP match across the sheet (handles KONSUL_... and exact main SEP)
+    if (!resolvedRow && rawSepUpper && rawSepUpper !== '-' && exactSepToRows[rawSepUpper]) {
+      resolvedRow = pickBestRowFromCandidates_(exactSepToRows[rawSepUpper], targetDpjpUpper, false);
     }
 
-    // 3. Fallback: Match by No_RM + Tanggal_Registrasi
-    if (!resolvedRow && targetRm && targetDate) {
+    // 2B. Fallback: Match by canonical No_SEP across the sheet (only for non-Konsul rows)
+    if (!resolvedRow && !isTargetKonsulSep && targetSep && targetSep !== '-' && sepToRows[targetSep]) {
+      resolvedRow = pickBestRowFromCandidates_(sepToRows[targetSep], targetDpjpUpper, true);
+    }
+
+    // 3. Fallback: Match by No_RM + Tanggal_Registrasi (only when No_SEP is empty/'-')
+    if (!resolvedRow && (!rawSepUpper || rawSepUpper === '-') && targetRm && targetDate) {
       const rmDateKey = targetRm + '::' + targetDate;
-      const candidates = rmDateToRows[rmDateKey] || [];
-      for (let c = 0; c < candidates.length; c++) {
-        if (!matchedRowsMap[candidates[c]]) {
-          resolvedRow = candidates[c];
-          break;
-        }
-      }
+      resolvedRow = pickBestRowFromCandidates_(rmDateToRows[rmDateKey] || [], targetDpjpUpper, false);
     }
 
     // 4. Fallback: If No_SEP is empty/'-' and only 1 unconsumed row matches No_RM
-    if (!resolvedRow && (!targetSep || targetSep === '-') && targetRm && rmOnlyToRows[targetRm] && rmOnlyToRows[targetRm].length === 1) {
+    if (!resolvedRow && (!rawSepUpper || rawSepUpper === '-') && targetRm && rmOnlyToRows[targetRm] && rmOnlyToRows[targetRm].length === 1) {
       const cand = rmOnlyToRows[targetRm][0];
       if (!matchedRowsMap[cand]) {
         resolvedRow = cand;
@@ -10413,9 +10446,21 @@ function deleteClaimData(rowNumber, sheetTarget, actorRole, extraMeta) {
   });
   const resolved = resolveTargetSheetRowsToDelete_(sheet, sheetTarget, [itemObj]);
   if (resolved.rowNums.length > 0) {
-    sheet.deleteRow(resolved.rowNums[0]);
+    const targetRow = resolved.rowNums[0];
+    const deletedRowArr = (resolved.allVals && resolved.allVals[targetRow - 1]) ? resolved.allVals[targetRow - 1] : [];
+    const tglRegCol = (sheetTarget === SHEET_JALAN) ? 4 : 8;
+    const deletedHint = {
+      no_sep: fastCellToStr_(deletedRowArr[0]).trim() || String(itemObj.noSep || itemObj.no_sep || '').trim(),
+      no_rm: fastCellToStr_(deletedRowArr[2]).trim() || String(itemObj.noRm || itemObj.no_rm || '').trim(),
+      tgl_registrasi: fastCellToStr_(deletedRowArr[tglRegCol]).substring(0, 10) || String(itemObj.tglRegistrasi || itemObj.tgl_registrasi || '').substring(0, 10)
+    };
+    sheet.deleteRow(targetRow);
     SpreadsheetApp.flush();
-    if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') syncSheetsToSupabaseAfterMutation_(ss, [sheetTarget]);
+    if (typeof deleteSingleRowFromSupabase_ === 'function') {
+      deleteSingleRowFromSupabase_(sheetTarget, deletedHint);
+    } else if (typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+      syncSheetsToSupabaseAfterMutation_(ss, [sheetTarget]);
+    }
     return { success: true, message: 'Data klaim berhasil dihapus dari sistem!' };
   }
   return { success: false, message: 'Baris data tidak ditemukan atau sudah terhapus dari Spreadsheet.' };

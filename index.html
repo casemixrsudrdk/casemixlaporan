@@ -4191,7 +4191,7 @@
           'Klaim_Pending': 'klaim_pending'
         };
         const groupedIds = { rawat_inap: [], rawat_jalan: [], klaim_pending: [] };
-        const groupedSeps = { rawat_inap: [], rawat_jalan: [], klaim_pending: [] };
+        const fallbackSepRows = [];
         const fallbackRows = [];
 
         itemsList.forEach(function(it) {
@@ -4203,11 +4203,9 @@
           const hasSep = Boolean(sep && sep !== '-');
           if (sbId > 0) {
             groupedIds[tbl].push(sbId);
-          }
-          if (hasSep) {
-            groupedSeps[tbl].push(sep);
-          }
-          if (!(sbId > 0) && !hasSep) {
+          } else if (hasSep) {
+            fallbackSepRows.push({ table: tbl, sep: sep, item: it });
+          } else {
             fallbackRows.push({ table: tbl, item: it });
           }
         });
@@ -4220,9 +4218,18 @@
           for (let i = 0; i < ids.length; i += chunkSize) {
             await db.from(tblName).delete().in('id', ids.slice(i, i + chunkSize));
           }
-          const seps = groupedSeps[tblName];
-          for (let i = 0; i < seps.length; i += chunkSize) {
-            await db.from(tblName).delete().in('no_sep', seps.slice(i, i + chunkSize));
+        }
+
+        for (let s = 0; s < fallbackSepRows.length; s++) {
+          const fbSep = fallbackSepRows[s];
+          const dpjp = String(fbSep.item.dpjp || '').trim();
+          if (dpjp && dpjp !== '-') {
+            const delRes = await db.from(fbSep.table).delete().eq('no_sep', fbSep.sep).eq('dpjp', dpjp);
+            if (!delRes || delRes.error) {
+              await db.from(fbSep.table).delete().eq('no_sep', fbSep.sep);
+            }
+          } else {
+            await db.from(fbSep.table).delete().eq('no_sep', fbSep.sep);
           }
         }
 
@@ -4485,29 +4492,51 @@
             return (idx !== undefined && idx !== null) ? String(idx) : '';
           };
 
+          const gasBySheetSepDpjp = {};
           const gasBySheetAndSep = {};
+          const gasBySheetRmDateDpjp = {};
           const gasBySheetAndRmDate = {};
+          const gasRowNumIndex = {};
           for (let g = 0; g < gasPayload.rows.length; g++) {
             const gt = gasPayload.rows[g];
             if (!gt) continue;
+            const gRowNum = Number(gt[0] || 0) || 0;
             const gSheet = getGasStr(gt[1]);
             const gSep = String(gt[2] || '').trim().toUpperCase();
             const gRm = String(gt[5] || '').trim();
             const gDate = String(gt[16] || gt[15] || gt[14] || '').trim();
+            const gDpjp = getGasStr(gt[17]).trim().toUpperCase();
             const gLink = String(gt[24] || '').trim();
             if (gSheet && gSep && gSep !== '-') {
+              const kSepDpjp = gSheet + '|SEP|' + gSep + '|DPJP|' + gDpjp;
+              if (!gasBySheetSepDpjp[kSepDpjp] || (!gasBySheetSepDpjp[kSepDpjp][24] && gLink)) {
+                gasBySheetSepDpjp[kSepDpjp] = gt;
+              }
               const kSep = gSheet + '|SEP|' + gSep;
               if (!gasBySheetAndSep[kSep] || (!gasBySheetAndSep[kSep][24] && gLink)) {
                 gasBySheetAndSep[kSep] = gt;
               }
+              if (gRowNum > 1) {
+                gasRowNumIndex[kSepDpjp] = gRowNum;
+                if (!gasRowNumIndex[kSep]) gasRowNumIndex[kSep] = gRowNum;
+              }
             }
             if (gSheet && gRm && gRm !== '-' && gDate) {
+              const kRmDpjp = gSheet + '|RM|' + gRm + '|' + gDate + '|DPJP|' + gDpjp;
+              if (!gasBySheetRmDateDpjp[kRmDpjp] || (!gasBySheetRmDateDpjp[kRmDpjp][24] && gLink)) {
+                gasBySheetRmDateDpjp[kRmDpjp] = gt;
+              }
               const kRm = gSheet + '|RM|' + gRm + '|' + gDate;
               if (!gasBySheetAndRmDate[kRm] || (!gasBySheetAndRmDate[kRm][24] && gLink)) {
                 gasBySheetAndRmDate[kRm] = gt;
               }
+              if (gRowNum > 1) {
+                gasRowNumIndex[kRmDpjp] = gRowNum;
+                if (!gasRowNumIndex[kRm]) gasRowNumIndex[kRm] = gRowNum;
+              }
             }
           }
+          window.__LAST_GAS_ROW_NUM_INDEX__ = gasRowNumIndex;
 
           const staleSbPatches = [];
           for (let s = 0; s < sbPayload.rows.length; s++) {
@@ -4517,10 +4546,14 @@
             const sSep = String(st[2] || '').trim().toUpperCase();
             const sRm = String(st[5] || '').trim();
             const sDate = String(st[16] || st[15] || st[14] || '').trim();
-            const gt = (sSheet && sSep && sSep !== '-' && gasBySheetAndSep[sSheet + '|SEP|' + sSep]) ||
-                       (sSheet && sRm && sRm !== '-' && sDate && gasBySheetAndRmDate[sSheet + '|RM|' + sRm + '|' + sDate]) ||
-                       null;
+            const sDpjp = getSbStr(st[17]).trim().toUpperCase();
+            const gt = (sSheet && sSep && sSep !== '-')
+              ? (gasBySheetSepDpjp[sSheet + '|SEP|' + sSep + '|DPJP|' + sDpjp] || gasBySheetAndSep[sSheet + '|SEP|' + sSep] || null)
+              : ((sSheet && sRm && sRm !== '-' && sDate && (gasBySheetRmDateDpjp[sSheet + '|RM|' + sRm + '|' + sDate + '|DPJP|' + sDpjp] || gasBySheetAndRmDate[sSheet + '|RM|' + sRm + '|' + sDate])) || null);
             if (!gt) continue;
+            if (Number(gt[0]) > 1) {
+              st[0] = Number(gt[0]);
+            }
 
             const sbLink = String(st[24] || '').trim();
             const gasLink = String(gt[24] || '').trim();
@@ -4611,12 +4644,30 @@
       },
       getTimelineKerjaData: function(args) { return sbGetTimelineKerja(Boolean(args && args[0])); },
       deleteMultipleClaimData: async function(args) {
-        const itemsToDelete = Array.isArray(args && args[0]) ? args[0] : [];
+        const rawItemsToDelete = Array.isArray(args && args[0]) ? args[0] : [];
         const actorRole = String((args && args[1]) || '');
         const allowObservasiCleanup = Boolean(args && args[2]);
-        if (itemsToDelete.length === 0) {
+        if (rawItemsToDelete.length === 0) {
           return { success: false, message: 'Tidak ada baris yang dipilih untuk dihapus.' };
         }
+        const gasIdxMap = window.__LAST_GAS_ROW_NUM_INDEX__ || {};
+        const itemsToDelete = rawItemsToDelete.map(function(it) {
+          if (!it || typeof it !== 'object') return it;
+          const copy = Object.assign({}, it);
+          const st = String(copy.sheetTarget || 'Rawat_Jalan').trim();
+          const sep = String(copy.noSep || copy.no_sep || '').trim().toUpperCase();
+          const rm = String(copy.noRm || copy.no_rm || '').trim();
+          const tgl = String(copy.tglRegistrasi || copy.tgl_registrasi || '').trim();
+          const dpjp = String(copy.dpjp || '').trim().toUpperCase();
+          const mappedRow = (st && sep && sep !== '-' && (gasIdxMap[st + '|SEP|' + sep + '|DPJP|' + dpjp] || gasIdxMap[st + '|SEP|' + sep])) ||
+                            (st && (!sep || sep === '-') && rm && tgl && (gasIdxMap[st + '|RM|' + rm + '|' + tgl + '|DPJP|' + dpjp] || gasIdxMap[st + '|RM|' + rm + '|' + tgl])) ||
+                            0;
+          if (mappedRow > 1) {
+            copy.rowNumber = mappedRow;
+          }
+          return copy;
+        });
+
         await sbDeleteClaimsFromSupabase(itemsToDelete);
 
         const gasRoleToPass = (allowObservasiCleanup || /\bsuper\s*admin\b/i.test(actorRole)) ? 'Super Admin' : actorRole;
@@ -4641,6 +4692,8 @@
           console.warn('GAS deleteMultipleClaimData sync warning:', eGasDel);
         }
 
+        await sbDeleteClaimsFromSupabase(itemsToDelete);
+
         const deletedCnt = (gasResult && Number(gasResult.deletedCount) > 0)
           ? Number(gasResult.deletedCount)
           : itemsToDelete.length;
@@ -4651,10 +4704,22 @@
         };
       },
       deleteClaimData: async function(args) {
-        const rowNumber = Number((args && args[0]) || 0);
-        const sheetTarget = String((args && args[1]) || 'Rawat_Jalan');
+        let rowNumber = Number((args && args[0]) || 0);
+        const sheetTarget = String((args && args[1]) || 'Rawat_Jalan').trim();
         const actorRole = String((args && args[2]) || '');
-        const extraMeta = (args && args[3] && typeof args[3] === 'object') ? args[3] : {};
+        const extraMeta = Object.assign({}, (args && args[3] && typeof args[3] === 'object') ? args[3] : {});
+        const gasIdxMap = window.__LAST_GAS_ROW_NUM_INDEX__ || {};
+        const sep = String(extraMeta.noSep || extraMeta.no_sep || '').trim().toUpperCase();
+        const rm = String(extraMeta.noRm || extraMeta.no_rm || '').trim();
+        const tgl = String(extraMeta.tglRegistrasi || extraMeta.tgl_registrasi || '').trim();
+        const dpjp = String(extraMeta.dpjp || '').trim().toUpperCase();
+        const mappedRow = (sheetTarget && sep && sep !== '-' && (gasIdxMap[sheetTarget + '|SEP|' + sep + '|DPJP|' + dpjp] || gasIdxMap[sheetTarget + '|SEP|' + sep])) ||
+                          (sheetTarget && (!sep || sep === '-') && rm && tgl && (gasIdxMap[sheetTarget + '|RM|' + rm + '|' + tgl + '|DPJP|' + dpjp] || gasIdxMap[sheetTarget + '|RM|' + rm + '|' + tgl])) ||
+                          0;
+        if (mappedRow > 1) {
+          rowNumber = mappedRow;
+          extraMeta.rowNumber = mappedRow;
+        }
         const itemObj = Object.assign({ rowNumber: rowNumber, sheetTarget: sheetTarget }, extraMeta);
 
         await sbDeleteClaimsFromSupabase([itemObj]);
@@ -4679,6 +4744,8 @@
         } catch (eGasSingleDel) {
           console.warn('GAS deleteClaimData sync warning:', eGasSingleDel);
         }
+
+        await sbDeleteClaimsFromSupabase([itemObj]);
 
         return {
           success: true,
@@ -7477,7 +7544,7 @@
               </div>
               <div class="col-md-3 ranap-field">
                 <label class="form-label fw-bold text-primary">Nomor Bed (Kamar - Bed)</label>
-                <input type="text" class="form-control form-control-sm" id="nomor_kamar" list="list_nomor_bed" placeholder="Cth: 506 - Bed 3 / VIP 9 - Bed 1" oninput="autoDetectKelasFromBed()">
+                <input type="text" class="form-control form-control-sm" id="nomor_kamar" list="list_nomor_bed" autocomplete="off" placeholder="Cth: 506 - Bed 3 / VIP 9 - Bed 1" oninput="autoDetectKelasFromBed()">
                 <datalist id="list_nomor_bed">
                   <option value="506 - Bed 3">
                   <option value="300 - Bed 1">
@@ -7490,7 +7557,7 @@
               </div>
               <div class="col-md-3 ranap-field">
                 <label class="form-label fw-bold text-primary">Nama Ruangan</label>
-                <input type="text" class="form-control form-control-sm" id="nama_ruangan" list="list_ruangan" placeholder="Cth: Sutan Syahrir / Fatmawati / M. Hatta">
+                <input type="text" class="form-control form-control-sm" id="nama_ruangan" list="list_ruangan" autocomplete="off" placeholder="Cth: Sutan Syahrir / Fatmawati / M. Hatta">
                 <datalist id="list_ruangan">
                   <option value="Sutan Syahrir">
                   <option value="Fatmawati">
@@ -7503,7 +7570,7 @@
               </div>
               <div class="col-md-5">
                 <label class="form-label fw-bold">Tindak Lanjut Pasien</label>
-                <input type="text" class="form-control form-control-sm" id="tindak_lanjut" list="list_tindak_lanjut" placeholder="Cth: Pulang / Konsul Internal / Rujuk Eksternal" oninput="syncRujukFromTindakLanjut()">
+                <input type="text" class="form-control form-control-sm" id="tindak_lanjut" list="list_tindak_lanjut" autocomplete="off" placeholder="Cth: Pulang / Konsul Internal / Rujuk Eksternal" oninput="syncRujukFromTindakLanjut()">
                 <datalist id="list_tindak_lanjut">
                   <option value="Pulang">
                   <option value="Pulang Sehat / Sembuh">
@@ -7522,7 +7589,7 @@
                 <label class="form-label fw-bold text-danger">
                   <i class="fa-solid fa-truck-medical me-1"></i>RS Rujukan (Isi bila Dirujuk -&gt; Otomatis Rujuk Eksternal = Ya)
                 </label>
-                <input type="text" class="form-control form-control-sm border-danger" id="rs_rujukan" list="list_rs_rujukan" placeholder="Ketik / pilih RS tujuan rujukan (Kosongkan jika tidak dirujuk)" oninput="syncRujukFromRsRujukan()">
+                <input type="text" class="form-control form-control-sm border-danger" id="rs_rujukan" list="list_rs_rujukan" autocomplete="off" placeholder="Ketik / pilih RS tujuan rujukan (Kosongkan jika tidak dirujuk)" oninput="syncRujukFromRsRujukan()">
                 <datalist id="list_rs_rujukan">
                   <option value="RSUD Karawang - Kab. Karawang">
                   <option value="RS Bayukarta - Kab. Karawang">
@@ -20999,7 +21066,7 @@
     const item = currentTableFiltered[filteredIdx];
     if (!item) return;
     showConfirmDialog(
-      'Apakah Anda yakin ingin menghapus data klaim untuk pasien "' + item.nama_pasien + '" dari Sheet ' + (item.sheetTarget || 'Database') + '?',
+      'Apakah Anda yakin ingin menghapus data klaim untuk pasien "' + item.nama_pasien + '" (' + (item.no_sep || '-') + ') dari Sheet ' + (item.sheetTarget || 'Database') + '?',
       function() {
         const extraMeta = {
           rowNumber: Number(item.rowNumber) || 0,
@@ -21008,22 +21075,61 @@
           noSep: String(item.no_sep || '').trim(),
           noRm: String(item.no_rm || '').trim(),
           namaPasien: String(item.nama_pasien || '').trim(),
+          dpjp: String(item.dpjp || '').trim(),
           tglRegistrasi: String(item.tgl_registrasi || item.tgl_acuan || '').trim(),
           tindakLanjut: String(item.tindak_lanjut || '').trim()
         };
+
+        // Batalkan respons loadData lama yang mungkin masih berjalan agar baris yang dihapus tidak muncul lagi
+        _activeLoadSeq++;
+        const backupAllData = Array.isArray(allData) ? allData.slice() : [];
+        delete selectedBulkRowKeys[getRowUniqueBulkKey_(item)];
+        if (Array.isArray(allData)) {
+          const targetSbId = Number(item.sbId) || 0;
+          const targetSheet = String(item.sheetTarget || '').trim();
+          const targetSep = String(item.no_sep || '').trim().toUpperCase();
+          const targetDpjp = String(item.dpjp || '').trim().toUpperCase();
+          allData = allData.filter(function(r) {
+            if (r === item) return false;
+            if (targetSbId > 0 && Number(r.sbId) === targetSbId && String(r.sheetTarget || '').trim() === targetSheet) return false;
+            if (targetSep && targetSep !== '-' &&
+                String(r.sheetTarget || '').trim() === targetSheet &&
+                String(r.no_sep || '').trim().toUpperCase() === targetSep &&
+                String(r.dpjp || '').trim().toUpperCase() === targetDpjp) {
+              return false;
+            }
+            return true;
+          });
+        }
+        idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+        populatePeriodFilters();
+        populatePoliFilter();
+        populateDpjpFilter();
+        updateDashboard();
+        showQuickSaveToast_('Baris klaim dihapus! Menyinkronkan ke server...', 'syncing');
+
         google.script.run
           .withSuccessHandler(function(res) {
-            showInfoDialog(res.message);
-            if (res.success) {
-              delete selectedBulkRowKeys[getRowUniqueBulkKey_(item)];
-              if (Array.isArray(allData)) {
-                allData = allData.filter(function(r) { return r !== item; });
-              }
-              loadData();
+            if (res && res.success === false && /Akses ditolak/i.test(res.message || '')) {
+              allData = backupAllData;
+              idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+              updateDashboard();
+              showQuickSaveToast_('Akses ditolak untuk menghapus data.', 'error');
+              showInfoDialog(res.message, 'Akses Dibatasi');
+              return;
             }
+            _lastSyncedAt = new Date().toISOString();
+            idbSetClaimsSnapshot_(allData, _lastSyncedAt);
+            updateSyncStatusUi_();
+            showQuickSaveToast_('Baris klaim berhasil dihapus permanen!', 'success');
           })
           .withFailureHandler(function(err) {
-            showInfoDialog('Terjadi kesalahan: ' + err.message);
+            allData = backupAllData;
+            idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+            updateDashboard();
+            const errMsg = (err && err.message) ? err.message : String(err || 'Gagal menghubungi server');
+            showQuickSaveToast_('Gagal menghapus di server: ' + errMsg, 'error');
+            showInfoDialog('Terjadi kesalahan: ' + errMsg);
           })
           .deleteClaimData(item.rowNumber, item.sheetTarget, currentUser ? currentUser.role : '', extraMeta);
       }
@@ -21157,6 +21263,7 @@
       noSep: item.no_sep,
       no_rm: item.no_rm,
       noRm: item.no_rm,
+      dpjp: String(item.dpjp || '').trim(),
       tglRegistrasi: String(item.tgl_registrasi || item.tgl_acuan || '').trim(),
       tindakLanjut: String(item.tindak_lanjut || '').trim()
     };
@@ -21243,16 +21350,46 @@
     showConfirmDialog(
       'Apakah Anda yakin ingin menghapus permanen ' + itemsPayload.length + ' baris klaim yang diceklis dari database Spreadsheet? Tindakan ini tidak dapat dibatalkan.',
       function() {
+        _activeLoadSeq++;
+        const deletedKeySet = Object.assign({}, selectedBulkRowKeys);
+        const backupAllData = Array.isArray(allData) ? allData.slice() : [];
+        selectedBulkRowKeys = {};
+
+        if (Array.isArray(allData)) {
+          allData = allData.filter(function(r) {
+            if (deletedKeySet[getRowUniqueBulkKey_(r)]) return false;
+            return true;
+          });
+        }
+        idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+        populatePeriodFilters();
+        populatePoliFilter();
+        populateDpjpFilter();
+        updateDashboard();
+        showQuickSaveToast_(itemsPayload.length + ' baris klaim dihapus! Menyinkronkan ke server...', 'syncing');
+
         google.script.run
           .withSuccessHandler(function(res) {
-            showInfoDialog(res.message, res.success ? 'Hapus Massal Berhasil' : 'Informasi');
-            if (res.success) {
-              selectedBulkRowKeys = {};
-              loadData();
+            if (res && res.success === false && /Akses ditolak/i.test(res.message || '')) {
+              allData = backupAllData;
+              idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+              updateDashboard();
+              showQuickSaveToast_('Akses ditolak untuk menghapus data.', 'error');
+              showInfoDialog(res.message, 'Khusus Super Admin');
+              return;
             }
+            _lastSyncedAt = new Date().toISOString();
+            idbSetClaimsSnapshot_(allData, _lastSyncedAt);
+            updateSyncStatusUi_();
+            showQuickSaveToast_('Berhasil menghapus permanen ' + itemsPayload.length + ' baris klaim!', 'success');
           })
           .withFailureHandler(function(err) {
-            showInfoDialog('Gagal menghapus baris terpilih: ' + err.message, 'Kesalahan');
+            allData = backupAllData;
+            idbSetClaimsSnapshot_(allData, _lastSyncedAt || new Date().toISOString());
+            updateDashboard();
+            const errMsg = (err && err.message) ? err.message : String(err || 'Gagal menghubungi server');
+            showQuickSaveToast_('Gagal menghapus massal: ' + errMsg, 'error');
+            showInfoDialog('Gagal menghapus baris terpilih: ' + errMsg, 'Kesalahan');
           })
           .deleteMultipleClaimData(itemsPayload, currentUser ? currentUser.role : '');
       }
