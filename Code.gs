@@ -4753,7 +4753,8 @@ function getClaimData(forceRepair) {
     );
     const isExcludedFromKonsul = isIgdItem || isRanapItem;
     const isExistingKonsulFlag = !isExcludedFromKonsul && isKonsulInternalRow(item.no_sep, item.nama_pasien);
-    const isUnsepedRujukInternal = !isExcludedFromKonsul && !item.is_bayi_sehat && !hasOwnCanonSep && isRujukInternalTindakLanjut_(item.tindak_lanjut);
+    const isUnsepedRajalRow = !isExcludedFromKonsul && !item.is_bayi_sehat && !hasOwnCanonSep;
+    const isUnsepedRujukInternal = isUnsepedRajalRow && isRujukInternalTindakLanjut_(item.tindak_lanjut);
     const dupPrimaryTarget = (!isExcludedFromKonsul && hasOwnCanonSep && !isExistingKonsulFlag && primarySepBySep[canonSepOfItem] && primarySepBySep[canonSepOfItem] !== item)
       ? primarySepBySep[canonSepOfItem]
       : null;
@@ -4771,7 +4772,7 @@ function getClaimData(forceRepair) {
         hasDifferentDpjpOrPoliForKonsul_(item.dpjp, item.nama_ruangan, dupPrimaryTarget.dpjp, dupPrimaryTarget.nama_ruangan)
       )
     );
-    if (!item.is_bayi_sehat && (isExistingKonsulFlag || isUnsepedRujukInternal || isDupSameSepKonsul)) {
+    if (!item.is_bayi_sehat && (isExistingKonsulFlag || isUnsepedRajalRow || isDupSameSepKonsul)) {
       const normRm = normalizeRmKey_(item.no_rm);
       const cleanName = String(item.nama_pasien || "").trim().toUpperCase();
       const coreName = normalizePatientCoreNameKey_(item.nama_pasien);
@@ -4808,10 +4809,24 @@ function getClaimData(forceRepair) {
         sameDateRmParent ||
         null;
 
-      if (parentItem && parentItem !== item) {
-        item.parent_sep = parentItem.no_sep;
-        if ((isUnsepedRujukInternal || isDupSameSepKonsul) && !isExistingKonsulFlag) {
-          item.no_sep = buildUniqueClaimId(parentItem.no_sep, item.no_rm, item.tgl_registrasi || item.tgl_acuan, item.dpjp, item.nama_pasien, "KONSUL");
+      const parentCanonSepMatched = parentItem ? extractCanonicalBpjsSep(parentItem.no_sep) : "";
+      const isUnsepedConnectedToMainSep = Boolean(
+        isUnsepedRajalRow &&
+        parentItem &&
+        parentItem !== item &&
+        parentCanonSepMatched &&
+        (
+          isExistingKonsulFlag ||
+          isUnsepedRujukInternal ||
+          isRujukInternalTindakLanjut_(parentItem.tindak_lanjut) ||
+          hasDifferentDpjpOrPoliForKonsul_(item.dpjp, item.nama_ruangan, parentItem.dpjp, parentItem.nama_ruangan)
+        )
+      );
+
+      if (parentItem && parentItem !== item && (isExistingKonsulFlag || isUnsepedConnectedToMainSep || isDupSameSepKonsul)) {
+        item.parent_sep = parentCanonSepMatched || parentItem.no_sep;
+        if (isUnsepedConnectedToMainSep || isDupSameSepKonsul || (isExistingKonsulFlag && !hasOwnCanonSep && parentCanonSepMatched)) {
+          item.no_sep = buildUniqueClaimId(parentCanonSepMatched || parentItem.no_sep, item.no_rm, item.tgl_registrasi || item.tgl_acuan, item.dpjp, item.nama_pasien, "KONSUL");
         }
         // Pindahkan otomatis kode ICD-10, ICD-9, dan Tarif INA-CBG dari baris KONSUL ke SEP Utama apabila SEP Utama belum memiliki tarif/koding
         let parentModifiedByKonsul = false;
@@ -5164,8 +5179,10 @@ function findClosestKonsulParentWithinWeek_(candidates, konsulDateStr, konsulIte
   if (!Array.isArray(candidates) || candidates.length === 0) return null;
   let bestDiffDpjpOrPoliParent = null;
   let bestDiffDpjpOrPoliDays = 9999;
+  let bestDiffDpjpOrPoliIsRujukInt = false;
   let bestFallbackParent = null;
   let bestFallbackDays = 9999;
+  let bestFallbackIsRujukInt = false;
   for (let i = 0; i < candidates.length; i++) {
     const p = candidates[i];
     if (!p || p === konsulItem) continue;
@@ -5173,16 +5190,27 @@ function findClosestKonsulParentWithinWeek_(candidates, konsulDateStr, konsulIte
     const pEnd = p.tgl_pulang || p.tgl_acuan || pStart;
     const diff = getKonsulDateDiffDays_(konsulDateStr, pStart, pEnd);
     if (diff <= MAX_KONSUL_INTERNAL_DAYS_) {
+      const pIsRujukInt = isRujukInternalTindakLanjut_(p.tindak_lanjut || '');
+      const pHasValidSep = Boolean(extractCanonicalBpjsSep(p.no_sep || ''));
       const isDiffDpjpPoli = konsulItem
         ? hasDifferentDpjpOrPoliForKonsul_(konsulItem.dpjp, konsulItem.nama_ruangan || konsulItem.jenis_rawat, p.dpjp, p.nama_ruangan || p.jenis_rawat)
         : true;
-      if (isDiffDpjpPoli && diff < bestDiffDpjpOrPoliDays) {
-        bestDiffDpjpOrPoliDays = diff;
-        bestDiffDpjpOrPoliParent = p;
+      if (isDiffDpjpPoli) {
+        const prevHasValidSep = Boolean(bestDiffDpjpOrPoliParent && extractCanonicalBpjsSep(bestDiffDpjpOrPoliParent.no_sep || ''));
+        if (
+          diff < bestDiffDpjpOrPoliDays ||
+          (diff === bestDiffDpjpOrPoliDays && pHasValidSep && !prevHasValidSep) ||
+          (diff === bestDiffDpjpOrPoliDays && pHasValidSep === prevHasValidSep && pIsRujukInt && !bestDiffDpjpOrPoliIsRujukInt)
+        ) {
+          bestDiffDpjpOrPoliDays = diff;
+          bestDiffDpjpOrPoliParent = p;
+          bestDiffDpjpOrPoliIsRujukInt = pIsRujukInt;
+        }
       }
-      if (diff < bestFallbackDays) {
+      if (diff < bestFallbackDays || (diff === bestFallbackDays && pIsRujukInt && !bestFallbackIsRujukInt)) {
         bestFallbackDays = diff;
         bestFallbackParent = p;
+        bestFallbackIsRujukInt = pIsRujukInt;
       }
     }
   }
@@ -7426,7 +7454,7 @@ function importRegularParsedSheets(parsedSheets, options) {
             const sheetDpjpExisting = normalizeDpjpName(jalanData[existingJalanBySepIdx][6] || '').toLowerCase();
             const sameSepAlreadyTouched = Boolean(touchedJalanIndices[existingJalanBySepIdx]);
             const diffDpjpOnSameSep = Boolean(!isIgdContextJalan && dpjp && dpjp !== '-' && sheetDpjpExisting && sheetDpjpExisting !== '-' && sheetDpjpExisting !== dpjp.toLowerCase());
-            const rujukInternalSameSep = Boolean(!isIgdContextJalan && sameSepAlreadyTouched && isRujukInternalTindakLanjut_(tindakLanjut));
+            const rujukInternalSameSep = Boolean(!isIgdContextJalan && sameSepAlreadyTouched && diffDpjpOnSameSep && isRujukInternalTindakLanjut_(tindakLanjut));
             const isEklaimTariffForMainSep = Boolean(isEklaimSourceForSheet || (extractCanonicalBpjsSep(rawSep) && tarifVal > 0));
             if (!isEklaimTariffForMainSep && !isBayiRowJalan && !isIgdContextJalan && !isPartialRujukanRow && (diffDpjpOnSameSep || rujukInternalSameSep) && (!isExactPopulationSync || sameSepAlreadyTouched)) {
               hasSamePatientOtherDpjp = true;
@@ -7505,7 +7533,7 @@ function importRegularParsedSheets(parsedSheets, options) {
                 if (sheetLink && !parentPdfLink) parentPdfLink = sheetLink;
                 foundIdx = j;
                 break;
-              } else if (!isIgdContextJalan && !sheetIsIgdJalan && (!sameDoctorCoreJalan || diffDpjpOrPoliJalan || isIncomingRujukInternalJalan) && (!incomingHasOwnDistinctSep || sheetSep === rawSep.toLowerCase())) {
+              } else if (!isIgdContextJalan && !sheetIsIgdJalan && (!sameDoctorCoreJalan || diffDpjpOrPoliJalan || (!incomingHasOwnDistinctSep && (isIncomingRujukInternalJalan || sheetIsRujukIntJalan))) && (!incomingHasOwnDistinctSep || sheetSep === rawSep.toLowerCase())) {
                 if (sheetLink && !parentPdfLink) parentPdfLink = sheetLink;
                 hasSamePatientOtherDpjp = true;
                 if (extractCanonicalBpjsSep(sheetSepRaw) && !matchedKonsulParentSepJalan) {
@@ -9205,17 +9233,19 @@ function saveOrUpdateClaim(form) {
 
   const rawKategoriBaris = String(form.kategori_baris || 'AUTO').trim().toUpperCase();
   const rawTlCheck = String(form.tindak_lanjut || '').trim().toLowerCase();
-  const effectiveKategoriBaris = isRanapForm
-    ? ((rawKategoriBaris === 'KONSUL' || rawKategoriBaris === 'KONSUL_INTERNAL') ? 'REGULER' : rawKategoriBaris)
-    : ((rawKategoriBaris === 'AUTO' && (rawTlCheck.includes('konsul internal') || rawTlCheck.includes('rawat bersama')))
-        ? 'KONSUL'
-        : rawKategoriBaris);
-
   const sanitizedInputSep = (isRanapForm && !isBayiName_(form.nama_pasien) && /^(KONSUL|RB)_/i.test(String(form.no_sep || '').trim()))
     ? (extractCanonicalBpjsSep(form.no_sep) || '')
     : form.no_sep;
-  const noSepFinal = buildUniqueClaimId(sanitizedInputSep, form.no_rm, form.tgl_registrasi, form.dpjp, form.nama_pasien, effectiveKategoriBaris);
-  const noSepFinalLower = String(noSepFinal || '').trim().toLowerCase();
+  // Jika baris memiliki Nomor SEP BPJS 19 digit valid (bukan diawali KONSUL_/RB_), maka pada mode AUTO baris tersebut adalah ACUAN SEP UTAMA (walaupun tindak lanjutnya Konsul Internal / Rujuk Internal)
+  const hasOwnCanonicalBpjsSepForm = Boolean(!isKonsulInternalRow(sanitizedInputSep, form.nama_pasien) && extractCanonicalBpjsSep(sanitizedInputSep));
+  const effectiveKategoriBaris = isRanapForm
+    ? ((rawKategoriBaris === 'KONSUL' || rawKategoriBaris === 'KONSUL_INTERNAL') ? 'REGULER' : rawKategoriBaris)
+    : ((rawKategoriBaris === 'AUTO' && !hasOwnCanonicalBpjsSepForm && (isRujukInternalTindakLanjut_(form.tindak_lanjut) || rawTlCheck.includes('konsul internal') || rawTlCheck.includes('rawat bersama')))
+        ? 'KONSUL'
+        : rawKategoriBaris);
+
+  let noSepFinal = buildUniqueClaimId(sanitizedInputSep, form.no_rm, form.tgl_registrasi, form.dpjp, form.nama_pasien, effectiveKategoriBaris);
+  let noSepFinalLower = String(noSepFinal || '').trim().toLowerCase();
   const defaultAcuan = (form.jenis_rawat === 'Rawat Inap') ? (form.tgl_pulang || '').trim() : (form.tgl_registrasi || '').trim();
   const tglAcuan = (form.tgl_acuan && form.tgl_acuan.trim() !== '') ? form.tgl_acuan.trim() : defaultAcuan;
 
@@ -9232,7 +9262,7 @@ function saveOrUpdateClaim(form) {
   let oldPendingRowData = null;
   let parentPdfLinkFromMainSep = '';
 
-  const canonNoSepFinal = extractCanonicalBpjsSep(noSepFinal);
+  let canonNoSepFinal = extractCanonicalBpjsSep(noSepFinal);
   const normFormRm = normalizeRmKey_(form.no_rm);
 
   // 1. Fast Direct Row Lookup: jika mengedit baris yang sudah diketahui nomor barisnya, baca 1 baris saja tanpa scan seluruh sheet
@@ -9306,15 +9336,16 @@ function saveOrUpdateClaim(form) {
     }
   }
 
-  const isKonsulSave = isKonsulInternalRow(noSepFinal, form.nama_pasien);
+  let isKonsulSave = isKonsulInternalRow(noSepFinal, form.nama_pasien);
   const isBayiSave = !isKonsulSave && ((form.kategori_baris === 'BAYI_SEHAT') || isBayiSehatRow_(noSepFinal, form.nama_pasien));
   const hasExistingLinkAlready = Boolean(
     (form.existing_link && String(form.existing_link).trim() !== '' && String(form.existing_link).trim() !== '-') ||
     (oldRegularRowData && String(oldRegularRowData[idxLinkCol] || '').trim() !== '' && String(oldRegularRowData[idxLinkCol] || '').trim() !== '-')
   );
-  const needParentLinkLookup = Boolean((isKonsulSave || isBayiSave) && !hasExistingLinkAlready && normFormRm);
+  const needParentMainSepLookupForUnseped = Boolean(!isRanapSheet && !isBayiSave && !canonNoSepFinal && normFormRm);
+  const needParentLinkLookup = Boolean(((isKonsulSave || isBayiSave) && !hasExistingLinkAlready && normFormRm) || needParentMainSepLookupForUnseped);
 
-  // 2. Hanya baca seluruh sheet reguler jika baris belum ditemukan (misal Input Pasien Baru) atau jika butuh link induk Konsul/Bayi
+  // 2. Hanya baca seluruh sheet reguler jika baris belum ditemukan (misal Input Pasien Baru) atau jika butuh link/SEP induk Konsul/Bayi
   if (regularSheet && (foundRegularRow === -1 || needParentLinkLookup)) {
     const regularData = regularSheet.getDataRange().getValues();
     const formDpjpClean = String(form.dpjp || '').trim().toLowerCase();
@@ -9322,6 +9353,8 @@ function saveOrUpdateClaim(form) {
     const formTglRegClean = (form.tgl_registrasi || '').trim();
     const formTglPlgClean = (form.tgl_pulang || '').trim();
     const formTglAcuanClean = (form.tgl_pulang || form.tgl_acuan || '').trim();
+    let bestParentSepForUnseped = '';
+    let bestParentSepDays = 9999;
 
     for (let i = 1; i < regularData.length; i++) {
       const row = regularData[i];
@@ -9352,10 +9385,34 @@ function saveOrUpdateClaim(form) {
         const rowTglReg = formatDateStr(row[isRanapSheet ? 7 : 4]);
         const rowTglPlg = isRanapSheet ? formatDateStr(row[8]) : rowTglReg;
         const rowLink = String(row[idxLinkCol] || '').trim();
+        const rowCanonSep = !isRowKonsul ? extractCanonicalBpjsSep(rowSep) : '';
 
-        if (rowTglReg === formTglRegClean || (isRanapSheet && rowTglPlg === formTglPlgClean)) {
+        if (rowTglReg === formTglRegClean || (isRanapSheet && rowTglPlg === formTglPlgClean) || (rowCanonSep && isWithinKonsulWeekLimit_(formTglRegClean || tglAcuan, rowTglReg, rowTglPlg))) {
           if (rowLink && !parentPdfLinkFromMainSep) {
             parentPdfLinkFromMainSep = rowLink;
+          }
+        }
+
+        // Hubungkan otomatis baris Rawat Jalan TANPA SEP dengan Acuan SEP Utama pasien (<= 7 hari)
+        if (needParentMainSepLookupForUnseped && rowCanonSep && (foundRegularRow !== i + 1)) {
+          const diffDaysP = getKonsulDateDiffDays_(formTglRegClean || tglAcuan, rowTglReg, rowTglPlg);
+          const rowTl = !isRanapSheet ? String(row[17] || '').trim() : '';
+          const rowDpjpRaw = String(row[idxDpjpCol] || '').trim();
+          const rowPoliRaw = !isRanapSheet ? String(row[3] || '').trim() : '';
+          const canConnectToThisMain = Boolean(
+            diffDaysP <= MAX_KONSUL_INTERNAL_DAYS_ && (
+              isKonsulSave ||
+              isRujukInternalTindakLanjut_(form.tindak_lanjut) ||
+              isRujukInternalTindakLanjut_(rowTl) ||
+              hasDifferentDpjpOrPoliForKonsul_(form.dpjp, form.nama_ruangan, rowDpjpRaw, rowPoliRaw)
+            )
+          );
+          if (canConnectToThisMain && diffDaysP < bestParentSepDays) {
+            bestParentSepDays = diffDaysP;
+            bestParentSepForUnseped = rowCanonSep;
+            if (rowLink && !parentPdfLinkFromMainSep) {
+              parentPdfLinkFromMainSep = rowLink;
+            }
           }
         }
 
@@ -9365,6 +9422,7 @@ function saveOrUpdateClaim(form) {
           const rowDpjp = String(row[idxDpjpCol] || '').trim().toLowerCase();
           const matchRmDateAndSameDpjp =
             isRowBayi === isFormBayi &&
+            isRowKonsul === isKonsulSave &&
             (rowTglReg === formTglRegClean || (isRanapSheet && rowTglPlg && rowTglPlg === formTglAcuanClean)) &&
             (isFormBayi || !formDpjpClean || !rowDpjp || rowDpjp === '-' || rowDpjp === formDpjpClean);
 
@@ -9375,9 +9433,16 @@ function saveOrUpdateClaim(form) {
         }
       }
 
-      if (foundRegularRow !== -1 && (!needParentLinkLookup || parentPdfLinkFromMainSep)) {
+      if (foundRegularRow !== -1 && (!needParentLinkLookup || (parentPdfLinkFromMainSep && (!needParentMainSepLookupForUnseped || bestParentSepForUnseped)))) {
         break;
       }
+    }
+
+    if (bestParentSepForUnseped && !canonNoSepFinal && rawKategoriBaris !== 'REGULER') {
+      noSepFinal = buildUniqueClaimId(bestParentSepForUnseped, form.no_rm, form.tgl_registrasi, form.dpjp, form.nama_pasien, 'KONSUL');
+      noSepFinalLower = String(noSepFinal || '').trim().toLowerCase();
+      canonNoSepFinal = bestParentSepForUnseped;
+      isKonsulSave = true;
     }
   }
 
@@ -9891,28 +9956,94 @@ function saveOrUpdateClaim(form) {
     ];
   }
 
+  let savedRowNumFinal = foundRegularRow;
   if (foundRegularRow !== -1) {
     regularSheet.getRange(foundRegularRow, 1, 1, rowValues.length).setValues([rowValues]);
     if (typeof syncSingleRowValuesToSupabase_ === 'function') {
       syncSingleRowValuesToSupabase_(regularSheetName, rowValues, oldRegularRowData);
     }
-    return {
-      status: 'updated',
-      savedRecord: buildSavedRecordPayload_(foundRegularRow, regularSheetName, finalAlasanPending),
-      message: 'Data klaim reguler berhasil diperbarui di Sheet ' + regularSheetName + '! Status Akhir: ' + statusAkhir + infoFolderMsg
-    };
   } else {
     regularSheet.appendRow(rowValues);
-    const newRegRowNum = regularSheet.getLastRow();
+    savedRowNumFinal = regularSheet.getLastRow();
     if (typeof syncSingleRowValuesToSupabase_ === 'function') {
       syncSingleRowValuesToSupabase_(regularSheetName, rowValues, null);
     }
-    return {
-      status: 'inserted',
-      savedRecord: buildSavedRecordPayload_(newRegRowNum, regularSheetName, finalAlasanPending),
-      message: 'Data klaim reguler baru berhasil ditambahkan ke Sheet ' + regularSheetName + '! Status Akhir: ' + statusAkhir + infoFolderMsg
-    };
   }
+
+  // JALUR DUA ARAH (BIDIRECTIONAL): Jika baris yang baru disimpan di Rawat_Jalan adalah ACUAN SEP UTAMA (memiliki 19 digit SEP),
+  // hubungkan otomatis baris Rawat_Jalan pasien yang sama yang masih TANPA SEP (atau KONSUL_ tanpa 19 digit SEP) dalam rentang <= 7 hari!
+  if (!isRanap && !isKonsulSave && !isBayiSave && canonNoSepFinal && normFormRm && regularSheet) {
+    try {
+      const totalJalanRows = regularSheet.getLastRow();
+      if (totalJalanRows > 1) {
+        const jalanRmCol = regularSheet.getRange(1, 3, totalJalanRows, 1).getValues();
+        const mainDateRef = (form.tgl_registrasi || tglAcuan || '').trim();
+        for (let rIdx = 1; rIdx < jalanRmCol.length; rIdx++) {
+          const physRow = rIdx + 1;
+          if (physRow === savedRowNumFinal) continue;
+          if (normalizeRmKey_(jalanRmCol[rIdx][0]) !== normFormRm) continue;
+          const childRowVals = regularSheet.getRange(physRow, 1, 1, 22).getValues()[0];
+          const childSepRaw = String(childRowVals[0] || '').trim();
+          const childCanonSep = extractCanonicalBpjsSep(childSepRaw);
+          if (childCanonSep && childCanonSep !== canonNoSepFinal) continue;
+          if (childSepRaw.toUpperCase() === canonNoSepFinal) continue;
+          if (isBayiName_(childRowVals[1])) continue;
+          const childPoli = String(childRowVals[3] || '').trim();
+          if (/^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(childPoli)) continue;
+          const childTglReg = formatDateStr(childRowVals[4]) || String(childRowVals[4] || '').trim();
+          if (!isWithinKonsulWeekLimit_(childTglReg, mainDateRef, mainDateRef)) continue;
+          const childDpjp = String(childRowVals[6] || '').trim();
+          const childTl = String(childRowVals[17] || '').trim();
+          const shouldConnectChild = Boolean(
+            !childCanonSep && (
+              isKonsulInternalRow(childSepRaw, childRowVals[1]) ||
+              isRujukInternalTindakLanjut_(childTl) ||
+              isRujukInternalTindakLanjut_(tindakLanjutFinal) ||
+              hasDifferentDpjpOrPoliForKonsul_(childDpjp, childPoli, finalDpjp, cleanRuanganSave)
+            )
+          );
+          if (shouldConnectChild) {
+            const oldChildCopy = childRowVals.slice();
+            const newChildSep = buildUniqueClaimId(canonNoSepFinal, form.no_rm, childTglReg, childDpjp, childRowVals[1], 'KONSUL');
+            childRowVals[0] = newChildSep;
+            childRowVals[9] = 0; // Tarif = 0 untuk baris Konsul Internal
+            if ((!childRowVals[15] || String(childRowVals[15]).trim() === '' || String(childRowVals[15]).trim() === '-') && finalLink) {
+              childRowVals[15] = finalLink;
+            }
+            if (!childTl || childTl === '-' || childTl.toLowerCase() === 'pulang') {
+              childRowVals[17] = 'Konsul Internal';
+            }
+            const childCoded = ((childRowVals[7] && childRowVals[7] !== '-') || (childRowVals[8] && childRowVals[8] !== '-')) ? 'Sudah' : (childRowVals[13] || 'Belum');
+            childRowVals[13] = childCoded;
+            childRowVals[16] = evaluateStatusAkhir(
+              formatDateStr(childRowVals[5]) || childTglReg,
+              childCoded,
+              0,
+              childRowVals[15],
+              childRowVals[14],
+              childRowVals[10] || 'Tidak',
+              newChildSep,
+              childRowVals[1]
+            );
+            regularSheet.getRange(physRow, 1, 1, childRowVals.length).setValues([childRowVals]);
+            if (typeof syncSingleRowValuesToSupabase_ === 'function') {
+              syncSingleRowValuesToSupabase_(regularSheetName, childRowVals, oldChildCopy);
+            }
+          }
+        }
+      }
+    } catch (eLinkUnseped) {
+      Logger.log('Auto-link unseped konsul warning: ' + (eLinkUnseped && eLinkUnseped.message ? eLinkUnseped.message : eLinkUnseped));
+    }
+  }
+
+  return {
+    status: foundRegularRow !== -1 ? 'updated' : 'inserted',
+    savedRecord: buildSavedRecordPayload_(savedRowNumFinal, regularSheetName, finalAlasanPending),
+    message: (foundRegularRow !== -1
+      ? ('Data klaim reguler berhasil diperbarui di Sheet ' + regularSheetName + '! Status Akhir: ' + statusAkhir)
+      : ('Data klaim reguler baru berhasil ditambahkan ke Sheet ' + regularSheetName + '! Status Akhir: ' + statusAkhir)) + infoFolderMsg
+  };
 }
 
 function uploadSingleBulkPdfForClaim(payload) {
