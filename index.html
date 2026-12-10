@@ -4898,7 +4898,7 @@
     window.google.script = window.google.script || {};
     window.google.script.run = createRunner(null, null, undefined);
   })();
-</script><script src="/_aistudio-iframe.js?v=659ba4cc"></script></head>
+</script><script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <body>
 
 <noscript>
@@ -12517,10 +12517,21 @@
         let rsRujukan = (idxRsRujukan !== -1 && idxRsRujukan !== idxNama && idxRsRujukan !== idxNoRm)
           ? String(row[idxRsRujukan] || '').trim()
           : '';
+        const hadFktpOrPuskesmasInRow = (typeof isFktpOrPuskesmasTargetUI === 'function') && (
+          isFktpOrPuskesmasTargetUI(rsRujukan) ||
+          isFktpOrPuskesmasTargetUI(tindakLanjut)
+        );
+        if (hadFktpOrPuskesmasInRow) {
+          rsRujukan = '';
+          rujukEksternal = 'Tidak';
+          if (!tindakLanjut || /rujuk\s*eksternal|dirujuk|puskesmas|\bpkm\b|\bpustu\b|klinik\s*pratama|balai\s*pengobatan|dokter\s*keluarga|\bposkesdes\b|\bpolindes\b|^rujuk$/i.test(tindakLanjut)) {
+            tindakLanjut = 'Kembali ke FKTP';
+          }
+        }
         if (rsRujukan && typeof hasValidRsRujukanUI === 'function' && !hasValidRsRujukanUI(rsRujukan, rawNama)) {
           rsRujukan = '';
         }
-        if (!rsRujukan && typeof hasValidRsRujukanUI === 'function') {
+        if (!rsRujukan && !hadFktpOrPuskesmasInRow && typeof hasValidRsRujukanUI === 'function') {
           const rsColHit = row.findIndex(function(cCell, cIdx) {
             if (cIdx === idxNama || cIdx === idxNoRm || cIdx === idxNoSep || cIdx === idxDpjp || cIdx === idxTindakLanjut) return false;
             if (idxDpjp !== -1 && cIdx <= idxDpjp) return false;
@@ -12531,7 +12542,7 @@
             rsRujukan = String(row[rsColHit] || '').trim();
           }
         }
-        if (!rsRujukan && tindakLanjut && !isRujukPrbOrInternalUI(tindakLanjut) && /rujuk/i.test(tindakLanjut)) {
+        if (!rsRujukan && !hadFktpOrPuskesmasInRow && tindakLanjut && !isRujukPrbOrInternalUI(tindakLanjut) && /rujuk/i.test(tindakLanjut)) {
           const mRs = tindakLanjut.match(/(?:rujuk(?:\s+eksternal)?(?:\s+ke)?|ke)\s+(rs[a-z0-9\s.\-()]+)/i);
           if (mRs && mRs[1] && (typeof hasValidRsRujukanUI !== 'function' || hasValidRsRujukanUI(mRs[1].trim(), rawNama))) {
             rsRujukan = mRs[1].trim();
@@ -12707,10 +12718,13 @@
           resolvedJenisLayanan = resolveRuanganOrPoliUI(isIgdContext ? 'IGD' : 'Rawat Jalan', '-', dpjp, nomorBed, rawNama);
         }
 
+        const isFktpTl = (typeof isFktpOrPuskesmasTargetUI === 'function' && isFktpOrPuskesmasTargetUI(tindakLanjut)) || isRujukPrbOrInternalUI(tindakLanjut);
         const isRujukFlag = (
-          /^ya$/i.test(rujukEksternal) ||
-          Boolean(rsRujukan && rsRujukan !== '-') ||
-          /rujuk\s*eksternal|dirujuk/i.test(tindakLanjut)
+          !isFktpTl && (
+            Boolean(rsRujukan && rsRujukan !== '-') ||
+            /^ya$/i.test(rujukEksternal) ||
+            /rujuk\s*eksternal|dirujuk/i.test(tindakLanjut)
+          )
         ) ? 'Ya' : 'Tidak';
 
         const cleanNoRm = (isEklaimFormat && /^0+\d+$/.test(noRm)) ? (noRm.replace(/^0+/, '') || '0') : (noRm || '-');
@@ -13276,9 +13290,16 @@
       : (mergedKelasCheck || rawHakKelas || '-');
     const rawDpjp = secondaryRec ? pickBetterStr(primaryRec.dpjp, secondaryRec.dpjp) : (primaryRec.dpjp || '-');
     const rawRsRujukanRaw = secondaryRec ? pickBetterStr(secondaryRec.rsRujukan, primaryRec.rsRujukan) : (primaryRec.rsRujukan || '');
-    const rawRsRujukan = (rawRsRujukanRaw && rawRsRujukanRaw !== '-' && typeof normalizeRsRujukanNameUI === 'function')
-      ? (normalizeRsRujukanNameUI(rawRsRujukanRaw, (secondaryRec && secondaryRec.namaPasien) || primaryRec.namaPasien || '') || '')
-      : rawRsRujukanRaw;
+    const hadFktpMergedTarget = (typeof isFktpOrPuskesmasTargetUI === 'function') && (
+      isFktpOrPuskesmasTargetUI(rawRsRujukanRaw) ||
+      isFktpOrPuskesmasTargetUI(primaryRec.tindakLanjut) ||
+      (secondaryRec && isFktpOrPuskesmasTargetUI(secondaryRec.tindakLanjut))
+    );
+    const rawRsRujukan = hadFktpMergedTarget
+      ? ''
+      : ((rawRsRujukanRaw && rawRsRujukanRaw !== '-' && typeof normalizeRsRujukanNameUI === 'function')
+          ? (normalizeRsRujukanNameUI(rawRsRujukanRaw, (secondaryRec && secondaryRec.namaPasien) || primaryRec.namaPasien || '') || '')
+          : rawRsRujukanRaw);
     const isGenericTlVal = function(tlStr) {
       const s = String(tlStr || '').trim();
       if (!s || (typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(s))) return true;
@@ -13286,13 +13307,15 @@
     };
     const cleanTlVal = function(tlStr) {
       const s = String(tlStr || '').trim();
-      return (!s || (typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(s))) ? '' : s;
+      if (!s || (typeof isInvalidTindakLanjutValueUI === 'function' && isInvalidTindakLanjutValueUI(s))) return '';
+      if (typeof isFktpOrPuskesmasTargetUI === 'function' && isFktpOrPuskesmasTargetUI(s)) return 'Kembali ke FKTP';
+      return s;
     };
     const pTl = cleanTlVal(primaryRec.tindakLanjut);
     const sTl = secondaryRec ? cleanTlVal(secondaryRec.tindakLanjut) : '';
     const primaryIsEklaim = Boolean(primaryRec.isEklaimSource || primaryRec.source === 'EKLAIM');
     const secondaryIsHistOrVal = Boolean(secondaryRec && !secondaryRec.isEklaimSource && secondaryRec.source !== 'EKLAIM');
-    const rawTindakLanjut = secondaryRec
+    let rawTindakLanjut = secondaryRec
       ? ((primaryIsEklaim && secondaryIsHistOrVal && sTl)
           ? sTl
           : pickBetterStr(
@@ -13300,11 +13323,17 @@
               pTl
             ))
       : (pTl || 'Pulang');
+    if (hadFktpMergedTarget && (!rawTindakLanjut || /rujuk\s*eksternal|dirujuk|puskesmas|\bpkm\b|\bpustu\b|klinik\s*pratama|balai\s*pengobatan|dokter\s*keluarga|\bposkesdes\b|\bpolindes\b|^rujuk$/i.test(rawTindakLanjut))) {
+      rawTindakLanjut = 'Kembali ke FKTP';
+    }
+    const isMergedFktpOrInternalTl = hadFktpMergedTarget || isRujukPrbOrInternalUI(rawTindakLanjut);
     const isRujuk = (
-      primaryRec.rujukEksternal === 'Ya' ||
-      (secondaryRec && secondaryRec.rujukEksternal === 'Ya') ||
-      Boolean(rawRsRujukan && rawRsRujukan !== '-') ||
-      /rujuk\s*eksternal|dirujuk/i.test(rawTindakLanjut)
+      !isMergedFktpOrInternalTl && (
+        Boolean(rawRsRujukan && rawRsRujukan !== '-') ||
+        primaryRec.rujukEksternal === 'Ya' ||
+        (secondaryRec && secondaryRec.rujukEksternal === 'Ya') ||
+        /rujuk\s*eksternal|dirujuk/i.test(rawTindakLanjut)
+      )
     ) ? 'Ya' : 'Tidak';
 
     // Jenis Layanan untuk Rawat Jalan: utamakan Poliklinik/IGD spesifik dari Histori/Validasi atau resolusi DPJP (abaikan label generik seperti Instalasi Rawat Jalan / Ruang Rawat Inap)
@@ -14292,6 +14321,11 @@
       _hybridMergedReadyList = keptReadyList;
     }
 
+    // Kunci & Pertahankan Editan Website Existing (allData):
+    // Apabila pasien sudah pernah tersimpan atau diedit di website (mis. rujukan Puskesmas sudah diubah ke Kembali ke FKTP, atau koding/poli/DPJP/tarif sudah diperbaiki),
+    // jangan biarkan tarikan data dari Tanggal 1 menimpa kembali nilai yang sudah diperbaiki di website!
+    applyExistingWebsiteEditsToHybridList_(_hybridMergedReadyList, _hybridKonsulBayiList);
+
     if (panel) panel.classList.remove('d-none');
     const ranapMatchedCnt = _hybridMergedReadyList.filter(function(r) { return r.isRanap; }).length;
     const rajalMatchedCnt = _hybridMergedReadyList.length - ranapMatchedCnt;
@@ -14324,6 +14358,163 @@
     renderPreviewStandarHybrid();
     renderTabelSelisihHybrid();
     updateHybridFooterSummary();
+  }
+
+  function applyExistingWebsiteEditsToHybridList_(readyList, konsulList) {
+    if (typeof allData === 'undefined' || !Array.isArray(allData) || allData.length === 0) return;
+    const dbBySep = {};
+    const dbByRmDate = {};
+    const dbByRmList = {};
+
+    allData.forEach(function(r) {
+      if (!r || r.is_pending_sheet) return;
+      const rawSep = String(r.no_sep || '').trim().toUpperCase();
+      const canonSep = extractCanonicalBpjsSepUI(rawSep);
+      const isK = isKonsulRow(rawSep, r.nama_pasien, r.jenis_rawat);
+      if (rawSep && rawSep !== '-') {
+        if (!dbBySep[rawSep]) dbBySep[rawSep] = r;
+      }
+      if (canonSep && !isK && !dbBySep[canonSep]) {
+        dbBySep[canonSep] = r;
+      }
+      const normRm = normalizeRmClientKey(r.no_rm);
+      const tglReg = String(r.tgl_registrasi || '').trim().substring(0, 10);
+      const tglAcuan = String(r.tgl_acuan || '').trim().substring(0, 10);
+      if (normRm) {
+        if (tglReg) {
+          const k1 = normRm + '|' + tglReg;
+          if (!dbByRmDate[k1]) dbByRmDate[k1] = [];
+          dbByRmDate[k1].push(r);
+        }
+        if (tglAcuan && tglAcuan !== tglReg) {
+          const k2 = normRm + '|' + tglAcuan;
+          if (!dbByRmDate[k2]) dbByRmDate[k2] = [];
+          dbByRmDate[k2].push(r);
+        }
+        if (!dbByRmList[normRm]) dbByRmList[normRm] = [];
+        dbByRmList[normRm].push(r);
+      }
+    });
+
+    const matchExistingDbRow_ = function(rec, isKonsulRec) {
+      if (!rec) return null;
+      const recSep = String(rec.noSep || '').trim().toUpperCase();
+      if (recSep && recSep !== '-' && dbBySep[recSep]) {
+        const cand = dbBySep[recSep];
+        const candIsRanap = String(cand.jenis_rawat || '').trim() === 'Rawat Inap';
+        if (Boolean(rec.isRanap) === candIsRanap) return cand;
+      }
+      const normRm = rec.normRm || normalizeRmClientKey(rec.noRm);
+      const recTgl = String(rec.tglReg || rec.tglPrimary || rec.tglAcuan || '').trim().substring(0, 10);
+      if (normRm && recTgl && dbByRmDate[normRm + '|' + recTgl]) {
+        const cands = dbByRmDate[normRm + '|' + recTgl];
+        const recDpjpCore = extractDpjpCoreUI(rec.dpjp);
+        for (let i = 0; i < cands.length; i++) {
+          const c = cands[i];
+          const cIsRanap = String(c.jenis_rawat || '').trim() === 'Rawat Inap';
+          if (Boolean(rec.isRanap) !== cIsRanap) continue;
+          const cIsKonsul = isKonsulRow(c.no_sep, c.nama_pasien, c.jenis_rawat);
+          if (Boolean(isKonsulRec) !== Boolean(cIsKonsul)) continue;
+          const cSepCanon = extractCanonicalBpjsSepUI(c.no_sep);
+          const recSepCanon = extractCanonicalBpjsSepUI(recSep);
+          if (cSepCanon && recSepCanon && cSepCanon !== recSepCanon) continue;
+          const cDpjpCore = extractDpjpCoreUI(c.dpjp);
+          if (!recDpjpCore || recDpjpCore === '-' || !cDpjpCore || cDpjpCore === '-' || recDpjpCore === cDpjpCore) {
+            return c;
+          }
+        }
+      }
+      if (rec.isRanap && normRm && dbByRmList[normRm]) {
+        const candsRanap = dbByRmList[normRm];
+        for (let i = 0; i < candsRanap.length; i++) {
+          const c = candsRanap[i];
+          if (String(c.jenis_rawat || '').trim() !== 'Rawat Inap') continue;
+          const cSepCanon = extractCanonicalBpjsSepUI(c.no_sep);
+          const recSepCanon = extractCanonicalBpjsSepUI(recSep);
+          if (cSepCanon && recSepCanon && cSepCanon !== recSepCanon) continue;
+          const cFake = { tglReg: String(c.tgl_registrasi || '').trim(), tglPulang: String(c.tgl_pulang || c.tgl_acuan || '').trim() };
+          if (getInpatientStayDiffDaysUI_(rec, cFake) <= 14) {
+            return c;
+          }
+        }
+      }
+      return null;
+    };
+
+    const preserveEditsOnRecord_ = function(rec, isKonsulRec) {
+      const ex = matchExistingDbRow_(rec, isKonsulRec);
+      if (!ex) return;
+
+      // 1. No. SEP: jika di website sudah ada SEP valid sedangkan di file belum ada, pertahankan SEP website
+      const exSep = String(ex.no_sep || '').trim();
+      if ((!rec.noSep || rec.noSep === '-') && exSep && exSep !== '-') {
+        rec.noSep = exSep;
+        rec.isValidSep = isClientBpjsSep(exSep);
+      }
+
+      // 2. Tindak Lanjut, Rujuk Eksternal, & RS Rujukan: selalu prioritaskan nilai yang sudah tersimpan/diedit di website
+      let exTl = String(ex.tindak_lanjut || '').trim();
+      let exRs = String(ex.rs_rujukan || '').trim();
+      let exRujuk = String(ex.rujuk_eksternal || 'Tidak').trim();
+      if (typeof isFktpOrPuskesmasTargetUI === 'function' && (isFktpOrPuskesmasTargetUI(exRs) || isFktpOrPuskesmasTargetUI(exTl))) {
+        exRs = '';
+        exRujuk = 'Tidak';
+        exTl = 'Kembali ke FKTP';
+      } else if (exRs && typeof hasValidRsRujukanUI === 'function' && !hasValidRsRujukanUI(exRs, ex.nama_pasien)) {
+        exRs = '';
+        exRujuk = 'Tidak';
+        if (/^rujuk\s*eksternal$/i.test(exTl)) exTl = 'Pulang';
+      } else if (exRs && typeof normalizeRsRujukanNameUI === 'function') {
+        exRs = normalizeRsRujukanNameUI(exRs, ex.nama_pasien);
+      }
+      if (exTl && exTl !== '-' && (typeof isInvalidTindakLanjutValueUI !== 'function' || !isInvalidTindakLanjutValueUI(exTl))) {
+        rec.tindakLanjut = exTl;
+        rec.rujukEksternal = (exRujuk === 'Ya' && !isRujukPrbOrInternalUI(exTl)) ? 'Ya' : 'Tidak';
+        rec.rsRujukan = (rec.rujukEksternal === 'Ya' && exRs && exRs !== '-') ? exRs : '';
+      }
+
+      // 3. Poli / Ruangan, Nomor Kamar, Kelas Rawat, DPJP, & Tanggal Acuan: pertahankan nilai spesifik yang sudah diedit di website
+      const exRuang = String(ex.nama_ruangan || '').trim();
+      if (exRuang && exRuang !== '-' && !isGenericRuangOrInstalasiUI(exRuang)) {
+        rec.namaRuangan = exRuang;
+        if (!rec.isRanap) {
+          rec.jenisLayanan = (/^(?:igd|ugd|igd\s*\/\s*umum)$/i.test(exRuang)) ? 'IGD' : exRuang;
+        }
+      }
+      const exBed = String(ex.nomor_kamar || '').trim();
+      if (exBed && exBed !== '-') {
+        rec.nomorBed = exBed;
+      }
+      const exKelas = String(ex.kelas_rawat || '').trim();
+      if (exKelas && exKelas !== '-' && !/non[\s_\-]*kelas/i.test(exKelas)) {
+        rec.kelasRawat = exKelas;
+      }
+      const exDpjp = String(ex.dpjp || '').trim();
+      if (exDpjp && exDpjp !== '-') {
+        rec.dpjp = exDpjp;
+      }
+      const exTglAcuan = String(ex.tgl_acuan || '').trim();
+      if (exTglAcuan && exTglAcuan !== '-') {
+        rec.tglAcuan = exTglAcuan;
+      }
+
+      // 4. Koding (ICD-10, ICD-9) & Tarif: jika di website sudah dikoding/diisi, kunci nilai website; hanya isi dari Excel jika di website masih kosong/'-'/0
+      const exIcd10 = String(ex.icd_10 || '').trim();
+      if (exIcd10 && exIcd10 !== '-') {
+        rec.icd10 = exIcd10;
+      }
+      const exIcd9 = String(ex.icd_9 || '').trim();
+      if (exIcd9 && exIcd9 !== '-') {
+        rec.icd9 = exIcd9;
+      }
+      const exTarif = Number(ex.tarif || 0);
+      if (exTarif > 0) {
+        rec.tarif = exTarif;
+      }
+    };
+
+    (readyList || []).forEach(function(rec) { preserveEditsOnRecord_(rec, false); });
+    (konsulList || []).forEach(function(rec) { preserveEditsOnRecord_(rec, true); });
   }
 
   function collectStaleExistingRajalRowsForHybridImport_(diffList, mergedReadyList, hybridRanapLookup, activeYmSet, hasAnyActiveYm) {
@@ -15001,13 +15192,19 @@
     }
   }
 
+  function isFktpOrPuskesmasTargetUI(val) {
+    const s = String(val || '').trim().toLowerCase();
+    if (!s || s === '-') return false;
+    return /\b(puskesmas|pkm|pustu|fktp|klinik\s*pratama|balai\s*pengobatan|dokter\s*keluarga|poskesdes|polindes)\b/i.test(s);
+  }
+
   function isRujukPrbOrInternalUI(val) {
     const s = String(val || '').trim().toLowerCase();
     if (!s) return false;
-    return /\bprb\b|rujuk\s*prb|rujuk\s*balik|program\s*rujuk\s*balik|internal|fktp/i.test(s);
+    return /\bprb\b|rujuk\s*prb|rujuk\s*balik|program\s*rujuk\s*balik|internal|fktp|\bpuskesmas\b|\bpkm\b|\bpustu\b|klinik\s*pratama|balai\s*pengobatan|dokter\s*keluarga|\bposkesdes\b|\bpolindes\b/i.test(s);
   }
 
-  const RS_FACILITY_PREFIX_REGEX_UI = /^(?:(?:RUJUK(?:\s+EKSTERNAL)?(?:\s+KE)?|DIRUJUK\s+KE|KE)\s+)?(?:R\.?\s*S\.?|RSU\.?|RSUD\.?|RSUP\.?|RSUPN\.?|RSIA\.?|RSI\.?|RSJ\.?|RSK\.?|RSKD\.?|RSB\.?|RSBH\.?|RSGM\.?|RSGK\.?|RSM\.?|RSPAD\.?|RSPAU\.?|RSAB\.?|RSCM\.?|RSHS\.?|RUMKIT|RUMAH\s+SAKIT|KLINIK|PUSKESMAS)\b/i;
+  const RS_FACILITY_PREFIX_REGEX_UI = /^(?:(?:RUJUK(?:\s+EKSTERNAL)?(?:\s+KE)?|DIRUJUK\s+KE|KE)\s+)?(?:R\.?\s*S\.?|RSU\.?|RSUD\.?|RSUP\.?|RSUPN\.?|RSIA\.?|RSI\.?|RSJ\.?|RSK\.?|RSKD\.?|RSB\.?|RSBH\.?|RSGM\.?|RSGK\.?|RSM\.?|RSPAD\.?|RSPAU\.?|RSAB\.?|RSCM\.?|RSHS\.?|RUMKIT|RUMAH\s+SAKIT)\b/i;
 
   const RS_FACILITY_KEYWORD_REGEX_UI = /\b(MEDIKA|HUSADA|ASIH|KASIH|SEHAT|HARAPAN(?:\s+KITA)?|MITRA(?:\s+KELUARGA)?|SILOAM|HERMINA|PRIMAYA|MANDAYA|ROSELA|IZZA|BAYUKARTA|SARASWATI|PROKLAMASI|CITO|DEWI\s+SRI|HELSA|PERMATA|SENTRA|BHAYANGKARA|DUSTIRA|BORROMEUS|ADVENT|IMMANUEL|ISLAM|MUHAMMADIYAH|KRISTEN|KATOLIK|SANTO|SANTA|BUNDA|GRAHA|BAKTI|BHAKTI|BINA|MULIA|PRIMA|PURI|ROYAL|GRAND|CIPUTRA|EKA|BETHSAIDA|CAROLUS|TARAKAN|SUMBER|PANTAI|PLUIT|ATMA|PREMIER|YADIKA|ANANDA|AN[\s\-]*NISA|KARTIKA|TIARA|SENTOSA|CITRA|KARYA|KARYADI|SARDJITO|SOETOMO|SUTOMO|MOEWARDI|RADJAK|RAMAHADI|AMIRA|KARINA|CIREMAI|CICENDO|DHARMAIS|FATMAWATI|HASAN\s+SADIKIN|PERSAHABATAN|PELNI|PINDAD|SALAMUN|SADIKIN|CIPTO|JANTUNG|KANKER|MATA|PARU|BERSALIN|JIWA|BEDAH|SANTOSA|HOSPITAL|MEDICAL|CENTER|CENTRE)\b/i;
 
@@ -15544,7 +15741,13 @@
           ? 'Rujuk Eksternal'
           : (isKonsulRow(r.no_sep, r.nama_pasien, r.jenis_rawat) ? 'Konsul Internal' : 'Pulang');
       }
-      if (r.rs_rujukan && !hasValidRsRujukanUI(r.rs_rujukan, r.nama_pasien)) {
+      if (isFktpOrPuskesmasTargetUI(r.rs_rujukan) || isFktpOrPuskesmasTargetUI(r.tindak_lanjut)) {
+        r.rs_rujukan = '';
+        r.rujuk_eksternal = 'Tidak';
+        if (!r.tindak_lanjut || /rujuk\s*eksternal|dirujuk|puskesmas|\bpkm\b|\bpustu\b|klinik\s*pratama|balai\s*pengobatan|dokter\s*keluarga|\bposkesdes\b|\bpolindes\b|^rujuk$/i.test(String(r.tindak_lanjut || ''))) {
+          r.tindak_lanjut = 'Kembali ke FKTP';
+        }
+      } else if (r.rs_rujukan && !hasValidRsRujukanUI(r.rs_rujukan, r.nama_pasien)) {
         const isPlaceholderNama = !r.nama_pasien || r.nama_pasien === '-' || String(r.nama_pasien).trim().toUpperCase() === 'TANPA NAMA';
         if (isPlaceholderNama && isLikelyPatientNameWithRsUI(r.rs_rujukan, r.nama_pasien)) {
           r.nama_pasien = String(r.rs_rujukan).trim().toUpperCase();
