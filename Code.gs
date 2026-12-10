@@ -1318,6 +1318,36 @@ function isRujukInternalTindakLanjut_(val) {
   return /rujuk\s*internal|konsul\s*internal|\bkonsul\b|rawat\s*bersama/i.test(s);
 }
 
+function extractPlannedRanapDateFromTl_(tl) {
+  const s = String(tl || '').trim();
+  if (!s || s === '-') return '';
+  const m = s.match(/tanggal\s+rencana\s+rawat\s+inap\s*:\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})/i);
+  if (!m || !m[1]) return '';
+  const raw = m[1].trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
+  }
+  return '';
+}
+
+function isScheduledPoliRanapTindakLanjut_(tl, tglReg, isIgd) {
+  if (isIgd) return false;
+  const s = String(tl || '').trim();
+  if (!s || s === '-') return false;
+  const plannedDate = extractPlannedRanapDateFromTl_(s);
+  const regDate = String(tglReg || '').trim().substring(0, 10);
+  if (plannedDate) {
+    if (regDate && /^\d{4}-\d{2}-\d{2}$/.test(regDate)) {
+      return plannedDate > regDate;
+    }
+    return false;
+  }
+  const strippedTemplate = s.replace(/tanggal\s+rencana\s+rawat\s+inap\s*:\s*[0-9\-\/]*/ig, '');
+  return /(?:\bterjadwal\b|\belektif\b)/i.test(strippedTemplate);
+}
+
 function isExplicitRujukEksternalTindakLanjut_(val) {
   const s = String(val || '').trim();
   if (!s || /^https?:\/\//i.test(s)) return false;
@@ -4964,7 +4994,10 @@ function getClaimData(forceRepair) {
       return true;
     }
     const rawTlItem = String(item.tindak_lanjut || "").trim();
-    if (/(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(rawTlItem)) {
+    const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || "").trim();
+    const isIgdItem = item.jenis_rawat === "IGD" ||
+      /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || "").trim());
+    if (!isIgdItem && isScheduledPoliRanapTindakLanjut_(rawTlItem, jDate, false)) {
       return true;
     }
     const hasIcd10 = Boolean(item.icd_10 && String(item.icd_10).trim() !== "" && String(item.icd_10).trim() !== "-");
@@ -4975,16 +5008,18 @@ function getClaimData(forceRepair) {
     if (hasCoding || hasTarif || hasPdf) {
       return true;
     }
+    if (/\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(rawTlItem)) {
+      const canonS = extractCanonicalBpjsSep(item.no_sep);
+      if (canonS) prunedRajalSeps[canonS] = true;
+      return false;
+    }
     const rmNorm = normalizeRmKey_(item.no_rm);
     const inapList = rmNorm ? inapEpisodesByRm[rmNorm] : null;
     if (!inapList || inapList.length === 0) {
       return true;
     }
-    const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || "").trim();
     if (!jDate) return true;
-    const isIgdOrObsItem = item.jenis_rawat === "IGD" ||
-      /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || "").trim()) ||
-      /observasi/i.test(rawTlItem);
+    const isIgdOrObsItem = isIgdItem || /observasi/i.test(rawTlItem);
     const maxAllowedPruneDiff = isIgdOrObsItem ? 3 : 0;
     for (let k = 0; k < inapList.length; k++) {
       const ep = inapList[k];
@@ -6730,9 +6765,7 @@ function importRegularParsedSheets(parsedSheets, options) {
           }
         }
         const tindakLanjut = tindakLanjutRaw || (hasValidRsRujukan(rsRujukanVal) ? 'Rujuk Eksternal' : 'Pulang');
-        const isScheduledRanapTl = /(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(tindakLanjut.trim()) ||
-          /(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(ketCellVal);
-        const isTindakLanjutRanap = !isScheduledRanapTl && (
+        const isTindakLanjutRanap = (
           /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(tindakLanjut.trim()) ||
           /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(ketCellVal) ||
           Boolean(extraMasukRanapCell)
@@ -6890,29 +6923,46 @@ function importRegularParsedSheets(parsedSheets, options) {
           }
         };
 
-        // Kunjungan IGD dengan Tindak Lanjut Rawat Inap / Dirawat, durasi perawatan > 1 hari pada baris Rajal, atau kunjungan Poliklinik yang terbukti masuk Rawat Inap di hari yang sama (diffDays === 0) melebur ke klaim Rawat Inap
+        // Kunjungan IGD dengan Tindak Lanjut Rawat Inap / Dirawat SELALU dieksklusikan, durasi perawatan > 1 hari pada baris Rajal dieksklusikan,
+        // sedangkan kunjungan Poliklinik (Rawat Jalan non-IGD) hanya tetap masuk Klaim Rawat Jalan jika Tanggal Rencana Rawat Inap > Tanggal Registrasi (atau Terjadwal/Elektif).
         if (!isFromHybridReconciled && !isRanapRow && (isTindakLanjutRanap || hasMultiDayStayRow)) {
+          const poliDateCheck = parsedTglRegRowCheck || parsedTglPlgRowCheck;
+          const combinedTlAndKet = (tindakLanjut + ' ' + ketCellVal).trim();
           let shouldExcludeToRanap = Boolean(hasMultiDayStayRow || isIgdContextRow);
           if (!shouldExcludeToRanap && isTindakLanjutRanap) {
-            const poliDateCheck = parsedTglRegRowCheck || parsedTglPlgRowCheck;
-            const normRmPoliCheck = hasValidNoRm ? normalizeRmKey_(noRm) : '';
-            const normNamaPoliCheck = (!normRmPoliCheck && hasValidIncomingName) ? normalizePatientCoreNameKey_(cleanNamaPasien) : '';
-            const candInapIndicesPoli = normRmPoliCheck
-              ? (inapRmIndexMap[normRmPoliCheck] || [])
-              : (normNamaPoliCheck ? (inapNamaIndexMap[normNamaPoliCheck] || []) : []);
-            if (poliDateCheck && candInapIndicesPoli.length > 0) {
-              for (let cPoli = 0; cPoli < candInapIndicesPoli.length; cPoli++) {
-                const idxInapPoli = candInapIndicesPoli[cPoli];
-                if (inapMigratedToJalanFlags[idxInapPoli]) continue;
-                const rInapPoli = inapData[idxInapPoli];
-                if (!rInapPoli) continue;
-                const inapRegPoli = formatDateStr(rInapPoli[7], rInapPoli[0], dominantMonth) || String(rInapPoli[7] || '').trim();
-                const inapPlgPoli = formatDateStr(rInapPoli[8], rInapPoli[0], dominantMonth) || String(rInapPoli[8] || '').trim() || inapRegPoli;
-                if (!inapRegPoli && !inapPlgPoli) continue;
-                if (getInpatientStayDiffDays_(poliDateCheck, parsedTglPlgRowCheck || poliDateCheck, inapRegPoli || inapPlgPoli, inapPlgPoli || inapRegPoli) === 0) {
-                  shouldExcludeToRanap = true;
-                  break;
+            if (isScheduledPoliRanapTindakLanjut_(combinedTlAndKet, poliDateCheck, false)) {
+              shouldExcludeToRanap = false;
+            } else {
+              const plannedDatePoli = extractPlannedRanapDateFromTl_(combinedTlAndKet);
+              if (plannedDatePoli && poliDateCheck && plannedDatePoli <= poliDateCheck.substring(0, 10)) {
+                shouldExcludeToRanap = true;
+              } else {
+                const normRmPoliCheck = hasValidNoRm ? normalizeRmKey_(noRm) : '';
+                const normNamaPoliCheck = (!normRmPoliCheck && hasValidIncomingName) ? normalizePatientCoreNameKey_(cleanNamaPasien) : '';
+                const candInapIndicesPoli = normRmPoliCheck
+                  ? (inapRmIndexMap[normRmPoliCheck] || [])
+                  : (normNamaPoliCheck ? (inapNamaIndexMap[normNamaPoliCheck] || []) : []);
+                let hasFutureOnlyInap = false;
+                let hasSameDayInap = false;
+                if (poliDateCheck && candInapIndicesPoli.length > 0) {
+                  for (let cPoli = 0; cPoli < candInapIndicesPoli.length; cPoli++) {
+                    const idxInapPoli = candInapIndicesPoli[cPoli];
+                    if (inapMigratedToJalanFlags[idxInapPoli]) continue;
+                    const rInapPoli = inapData[idxInapPoli];
+                    if (!rInapPoli) continue;
+                    const inapRegPoli = formatDateStr(rInapPoli[7], rInapPoli[0], dominantMonth) || String(rInapPoli[7] || '').trim();
+                    const inapPlgPoli = formatDateStr(rInapPoli[8], rInapPoli[0], dominantMonth) || String(rInapPoli[8] || '').trim() || inapRegPoli;
+                    if (!inapRegPoli && !inapPlgPoli) continue;
+                    if (getInpatientStayDiffDays_(poliDateCheck, parsedTglPlgRowCheck || poliDateCheck, inapRegPoli || inapPlgPoli, inapPlgPoli || inapRegPoli) === 0) {
+                      hasSameDayInap = true;
+                      break;
+                    }
+                    if (inapRegPoli && inapRegPoli.substring(0, 10) > poliDateCheck.substring(0, 10)) {
+                      hasFutureOnlyInap = true;
+                    }
+                  }
                 }
+                shouldExcludeToRanap = hasSameDayInap || !hasFutureOnlyInap;
               }
             }
           }

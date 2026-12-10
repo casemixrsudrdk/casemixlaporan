@@ -12934,16 +12934,39 @@
     return /rujuk\s*internal|konsul\s*internal|\bkonsul\b|rawat\s*bersama/i.test(s);
   }
 
-  function isScheduledRanapTindakLanjutUI(tl) {
+  function extractPlannedRanapDateFromTlUI(tl) {
+    const s = String(tl || '').trim();
+    if (!s || s === '-') return '';
+    const m = s.match(/tanggal\s+rencana\s+rawat\s+inap\s*:\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})/i);
+    if (!m || !m[1]) return '';
+    const raw = m[1].trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (dmy) {
+      return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
+    }
+    return '';
+  }
+
+  function isScheduledRanapTindakLanjutUI(tl, tglReg, isIgd) {
+    if (isIgd) return false;
     const s = String(tl || '').trim();
     if (!s || s === '-') return false;
-    return /(?:\bterjadwal\b|\bjadwal\b|\brencana\b|\belektif\b)/i.test(s);
+    const plannedDate = extractPlannedRanapDateFromTlUI(s);
+    const regDate = String(tglReg || '').trim().substring(0, 10);
+    if (plannedDate) {
+      if (regDate && /^\d{4}-\d{2}-\d{2}$/.test(regDate)) {
+        return plannedDate > regDate;
+      }
+      return false;
+    }
+    const strippedTemplate = s.replace(/tanggal\s+rencana\s+rawat\s+inap\s*:\s*[0-9\-\/]*/ig, '');
+    return /(?:\bterjadwal\b|\belektif\b)/i.test(strippedTemplate);
   }
 
   function isTindakLanjutRanapUI(tl) {
     const s = String(tl || '').trim();
     if (!s || s === '-') return false;
-    if (isScheduledRanapTindakLanjutUI(s)) return false;
     return /\bmasuk[\s_\-]*ranap\b|\blanjut[\s_\-]*ranap\b|rawat[\s_\-]*inap|\branap\b|\bdirawat\b|\bmrs\b/i.test(s);
   }
 
@@ -13080,7 +13103,7 @@
     return true;
   }
 
-  function hasSameDayRanapAdmissionInLookupUI_(rec, ranapLookup) {
+  function hasFutureOnlyRanapAdmissionInLookupUI_(rec, ranapLookup) {
     if (!rec || rec.isRanap || !ranapLookup) return false;
     const normRm = rec.normRm || normalizeRmClientKey(rec.noRm || rec.no_rm);
     const coreNama = rec.coreNama || normalizeCoreNameClientKey(rec.namaPasien || rec.nama_pasien);
@@ -13088,33 +13111,39 @@
       ? ranapLookup.byRm[normRm]
       : ((!normRm && coreNama && ranapLookup.byCoreNama && ranapLookup.byCoreNama[coreNama]) ? ranapLookup.byCoreNama[coreNama] : []);
     if (!candidates || candidates.length === 0) return false;
-    const recDates = [rec.tglReg, rec.tglPulang, rec.tglAcuan, rec.tglPrimary, rec.tgl_registrasi, rec.tgl_pulang, rec.tgl_acuan];
+    const regDate = String(rec.tglReg || rec.tgl_registrasi || rec.tglPrimary || rec.tglAcuan || rec.tgl_acuan || '').trim().substring(0, 10);
+    if (!regDate || !/^\d{4}-\d{2}-\d{2}$/.test(regDate)) return false;
+    let hasFutureRanap = false;
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       if (!c) continue;
-      const cDates = c.dates || [c.tgl_registrasi, c.tgl_pulang, c.tgl_acuan];
-      if (getObservasiToRanapDiffDaysUI_(recDates, cDates) === 0) {
-        return true;
-      }
+      const cDates = (c.dates || [c.tgl_registrasi, c.tgl_pulang, c.tgl_acuan]).filter(Boolean);
+      const minInapDate = cDates.sort()[0] ? String(cDates.sort()[0]).substring(0, 10) : '';
+      if (minInapDate === regDate) return false;
+      if (minInapDate > regDate) hasFutureRanap = true;
     }
-    return false;
+    return hasFutureRanap;
   }
 
   function shouldExcludeNonRanapToRanapUI_(rec, ranapLookup) {
     if (!rec || rec.isRanap) return false;
     const tl = rec.tindakLanjut !== undefined ? rec.tindakLanjut : rec.tindak_lanjut;
-    if (isScheduledRanapTindakLanjutUI(tl)) return false;
+    const tglReg = rec.tglReg || rec.tgl_registrasi || rec.tglPrimary || rec.tglAcuan || rec.tgl_acuan || '';
+    const isIgd = isIgdRecordUI(rec);
     const isMultiDayRajal = hasMultiDaySpanClientUI_(rec.tglReg || rec.tgl_registrasi, rec.tglPulang || rec.tgl_pulang);
     if (rec._autoMovedObservasiToRanap || isMultiDayRajal) return true;
     if (!isTindakLanjutRanapUI(tl)) return false;
-    // Kunjungan IGD dengan tindak lanjut Masuk Ranap / Dirawat melebur ke episode Rawat Inap
-    if (isIgdRecordUI(rec)) return true;
-    // Kunjungan Poliklinik (Rawat Jalan non-IGD) dengan tindak lanjut Rawat Inap hanya dieksklusikan jika pasien masuk Rawat Inap di tanggal yang sama (diffDays === 0).
-    // Jika masuk Rawat Inap di tanggal berbeda (Terjadwal / Beda Tanggal), tetap masuk Klaim Utama Rawat Jalan!
-    if (ranapLookup) {
-      return hasSameDayRanapAdmissionInLookupUI_(rec, ranapLookup);
+    // 1. Kunjungan IGD dengan tindak lanjut Rawat Inap SELALU dieksklusikan (melebur ke episode Rawat Inap)
+    if (isIgd) return true;
+    // 2. Kunjungan Poliklinik (Rawat Jalan non-IGD): tetap masuk Klaim Rawat Jalan HANYA jika Tanggal Rencana Rawat Inap > Tanggal Registrasi (atau eksplisit Terjadwal/Elektif)
+    if (isScheduledRanapTindakLanjutUI(tl, tglReg, false)) return false;
+    const plannedDate = extractPlannedRanapDateFromTlUI(tl);
+    const regDate = String(tglReg || '').trim().substring(0, 10);
+    if (plannedDate && regDate && plannedDate <= regDate) return true;
+    if (ranapLookup && hasFutureOnlyRanapAdmissionInLookupUI_(rec, ranapLookup)) {
+      return false;
     }
-    return false;
+    return true;
   }
 
   function isIgdRecordUI(rec) {
@@ -16108,7 +16137,10 @@
       if (item.jenis_rawat === 'Rawat Inap' || item.is_pending_sheet || item.sheetTarget === 'Klaim_Pending' || item.is_bayi_sehat) {
         return true;
       }
-      if (isScheduledRanapTindakLanjutUI(item.tindak_lanjut)) {
+      const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || '').trim();
+      const isIgdItem = item.jenis_rawat === 'IGD' ||
+        /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || '').trim());
+      if (!isIgdItem && isScheduledRanapTindakLanjutUI(item.tindak_lanjut, jDate, false)) {
         return true;
       }
       const hasIcd10 = Boolean(item.icd_10 && String(item.icd_10).trim() !== '' && String(item.icd_10).trim() !== '-');
@@ -16120,16 +16152,19 @@
       if (hasCoding || hasTarif || hasPdf) {
         return true;
       }
+      // Jika baris IGD atau Poliklinik (yang bukan Tanggal Rencana Ranap > Tanggal Reg) memiliki tindak lanjut eksplisit Rawat Inap dan belum dikoding/tarif/PDF, eksklusikan otomatis!
+      if (isTindakLanjutRanapUI(item.tindak_lanjut)) {
+        const canonS = extractCanonicalBpjsSepUI(item.no_sep);
+        if (canonS) prunedRajalSepsUI[canonS] = true;
+        return false;
+      }
       const rmNorm = normalizeRmKeyUI(item.no_rm);
       const inapList = rmNorm ? inapEpisodesByRmUI[rmNorm] : null;
       if (!inapList || inapList.length === 0) {
         return true;
       }
-      const jDate = String(item.tgl_registrasi || item.tgl_acuan || item.tgl_pulang || '').trim();
       if (!jDate) return true;
-      const isIgdOrObsItem = item.jenis_rawat === 'IGD' ||
-        /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(item.nama_ruangan || '').trim()) ||
-        isObservasiTindakLanjutUI(item.tindak_lanjut);
+      const isIgdOrObsItem = isIgdItem || isObservasiTindakLanjutUI(item.tindak_lanjut);
       const maxAllowedPruneDiff = isIgdOrObsItem ? 3 : 0;
       for (let eIdx = 0; eIdx < inapList.length; eIdx++) {
         const ep = inapList[eIdx];
@@ -20408,14 +20443,14 @@
     if (!d) return null;
     const jRawat = String(d.jenis_rawat || '').trim();
     if (jRawat === 'Rawat Inap') return null;
-    if (isScheduledRanapTindakLanjutUI(d.tindak_lanjut)) return null;
+    const isIgdRow = jRawat === 'IGD' || /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(d.nama_ruangan || '').trim());
+    if (!isIgdRow && isScheduledRanapTindakLanjutUI(d.tindak_lanjut, d.tgl_registrasi || d.tgl_acuan, false)) return null;
     const isKonsulFlag = Boolean(d.is_konsul_internal) || isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat) || isRujukInternalTindakLanjutUI(d.tindak_lanjut);
     if (isKonsulFlag) return null;
 
     const isObs = isObservasiTindakLanjutUI(d.tindak_lanjut);
     const isExplicitTlRanap = isTindakLanjutRanapUI(d.tindak_lanjut);
     const isMultiDayRajal = hasMultiDaySpanClientUI_(d.tgl_registrasi, d.tgl_pulang);
-    const isIgdRow = jRawat === 'IGD' || /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(String(d.nama_ruangan || '').trim());
 
     const lookup = optionalLookup || getExistingRanapLookupIndexUI_();
     const normRm = normalizeRmClientKey(d.no_rm);
