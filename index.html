@@ -7270,9 +7270,9 @@
             </table>
           </div>
 
-          <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
-            <span class="small text-muted fw-semibold mono-num" id="info-halaman">Menampilkan 0 dari 0 data</span>
-            <nav><ul class="pagination pagination-sm mb-0" id="pagination-nav"></ul></nav>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top" style="font-size:0.82rem; color:#334155;">
+            <span id="info-halaman">Menampilkan <b class="text-dark">0</b> dari <b class="text-dark">0</b> data</span>
+            <div id="pagination-nav" class="d-flex flex-wrap align-items-center gap-2"></div>
           </div>
         </div>
 
@@ -10093,10 +10093,18 @@
   let modalCekIsiPdfInstance;
   let modalPilihRoleLoginInstance;
   let currentPage = 1;
+  const ROWS_PER_PAGE_STORAGE_KEY = 'casemix_rows_per_page_v1';
+  const ALLOWED_ROWS_PER_PAGE = [10, 20, 30, 40, 50];
+  let rowsPerPage = (function() {
+    try {
+      const saved = parseInt(localStorage.getItem(ROWS_PER_PAGE_STORAGE_KEY), 10);
+      if (ALLOWED_ROWS_PER_PAGE.indexOf(saved) !== -1) return saved;
+    } catch (e) {}
+    return 10;
+  })();
   function getRowsPerPage() {
-    return (typeof window !== 'undefined' && window.innerWidth < 992) ? 25 : 50;
+    return rowsPerPage;
   }
-  const rowsPerPage = 50;
 
   let bgPrefetchInFlight = false;
   let bgPrefetchCompleted = false;
@@ -21019,8 +21027,8 @@
 
     if (paginatedData.length === 0) {
       tbody.innerHTML = '<tr><td colspan="' + (canBulkSelect ? 11 : 10) + '" class="text-center py-4 text-muted">Tidak ada data ditemukan untuk filter ini.</td></tr>';
-      document.getElementById("info-halaman").innerText = "Menampilkan 0 dari 0 data";
-      document.getElementById("pagination-nav").innerHTML = "";
+      document.getElementById("info-halaman").innerHTML = 'Menampilkan <b class="text-dark">0</b> dari <b class="text-dark">0</b> data';
+      renderPagination(1);
       syncBulkSelectionBarUI_(paginatedData);
       return;
     }
@@ -21188,28 +21196,71 @@
     if (!_isLiveSearchUpdate) {
       triggerSmoothFilterSwap_([tbody]);
     }
-    const endIdx = Math.min(startIdx + rowsPerPage, totalData);
-    document.getElementById("info-halaman").innerText = "Menampilkan data " + (startIdx + 1) + " - " + endIdx + " dari total " + totalData + " data";
+    const shownCount = paginatedData.length;
+    document.getElementById("info-halaman").innerHTML = 'Menampilkan <b class="text-dark">' + shownCount + '</b> dari <b class="text-dark">' + totalData + '</b> data';
     renderPagination(totalPages);
     syncBulkSelectionBarUI_(paginatedData);
   }
 
   function renderPagination(totalPages) {
-    const navUl = document.getElementById('pagination-nav');
-    navUl.innerHTML = '';
-    navUl.innerHTML += '<li class="page-item ' + (currentPage === 1 ? 'disabled' : '') + '"><a class="page-link" href="#" onclick="ubahHalaman(' + (currentPage - 1) + '); return false;">Sebelumnya</a></li>';
-    let startPage = Math.max(1, currentPage - 2);
-    let endPage = Math.min(totalPages, startPage + 4);
-    if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
-    for (let p = startPage; p <= endPage; p++) {
-      navUl.innerHTML += '<li class="page-item ' + (p === currentPage ? 'active' : '') + '"><a class="page-link" href="#" onclick="ubahHalaman(' + p + '); return false;">' + p + '</a></li>';
-    }
-    navUl.innerHTML += '<li class="page-item ' + (currentPage === totalPages ? 'disabled' : '') + '"><a class="page-link" href="#" onclick="ubahHalaman(' + (currentPage + 1) + '); return false;">Selanjutnya</a></li>';
+    const navEl = document.getElementById('pagination-nav');
+    if (!navEl) return;
+    const safeTotalPages = Math.max(1, Number(totalPages) || 1);
+    const isPrevDisabled = currentPage <= 1;
+    const isNextDisabled = currentPage >= safeTotalPages;
+    const currentLimit = getRowsPerPage();
+
+    const prevBtnStyle = 'border:1px solid #d1d5db; background:#ffffff; color:' + (isPrevDisabled ? '#9ca3af' : '#374151') + '; border-radius:4px; padding:3px 10px; font-size:0.78rem; line-height:1.4; cursor:' + (isPrevDisabled ? 'not-allowed' : 'pointer') + '; opacity:' + (isPrevDisabled ? '0.65' : '1') + ';';
+    const nextBtnStyle = 'border:1px solid #d1d5db; background:#ffffff; color:' + (isNextDisabled ? '#9ca3af' : '#374151') + '; border-radius:4px; padding:3px 10px; font-size:0.78rem; line-height:1.4; cursor:' + (isNextDisabled ? 'not-allowed' : 'pointer') + '; opacity:' + (isNextDisabled ? '0.65' : '1') + ';';
+
+    let optionsHtml = '';
+    ALLOWED_ROWS_PER_PAGE.forEach(function(size) {
+      optionsHtml += '<option value="' + size + '"' + (size === currentLimit ? ' selected' : '') + '>Tampilkan ' + size + '</option>';
+    });
+
+    navEl.innerHTML =
+      '<button type="button" style="' + prevBtnStyle + '" ' + (isPrevDisabled ? 'disabled' : 'onclick="ubahHalaman(' + (currentPage - 1) + ')"') + '>&larr; Previous</button>' +
+      '<button type="button" style="' + nextBtnStyle + '" ' + (isNextDisabled ? 'disabled' : 'onclick="ubahHalaman(' + (currentPage + 1) + ')"') + '>Next &rarr;</button>' +
+      '<span class="ms-1">Halaman <b class="text-dark">' + currentPage + '</b> dari <b class="text-dark">' + safeTotalPages + '</b></span>' +
+      '<span class="mx-1" style="color:#cbd5e1;">|</span>' +
+      '<span>Pergi ke halaman :</span>' +
+      '<input type="number" id="paginationGoToInput" min="1" max="' + safeTotalPages + '" value="' + currentPage + '" ' +
+        'style="width:54px; height:27px; border:1px solid #d1d5db; border-radius:4px; padding:2px 6px; font-size:0.79rem; color:#1e293b; background:#ffffff;" ' +
+        'onchange="lompatKeHalamanInput(this.value, ' + safeTotalPages + ')" ' +
+        'onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); lompatKeHalamanInput(this.value, ' + safeTotalPages + '); }">' +
+      '<select id="paginationPageSizeSelect" onchange="ubahRowsPerPage(this.value)" ' +
+        'style="height:27px; border:1px solid #94a3b8; border-radius:4px; padding:2px 8px; font-size:0.79rem; color:#1e293b; background:#ffffff; cursor:pointer; font-weight:500;">' +
+        optionsHtml +
+      '</select>';
   }
 
   function ubahHalaman(page) {
-    if (page < 1) return;
-    currentPage = page;
+    const pageLimit = getRowsPerPage();
+    const totalData = (currentTableFiltered || []).length;
+    const totalPages = Math.ceil(totalData / pageLimit) || 1;
+    const target = Math.max(1, Math.min(totalPages, parseInt(page, 10) || 1));
+    if (target === currentPage) return;
+    currentPage = target;
+    renderTable();
+  }
+
+  function lompatKeHalamanInput(val, maxPages) {
+    const limitPages = Math.max(1, parseInt(maxPages, 10) || 1);
+    let parsed = parseInt(val, 10);
+    if (isNaN(parsed) || parsed < 1) parsed = 1;
+    if (parsed > limitPages) parsed = limitPages;
+    currentPage = parsed;
+    renderTable();
+  }
+
+  function ubahRowsPerPage(val) {
+    const parsed = parseInt(val, 10);
+    if (ALLOWED_ROWS_PER_PAGE.indexOf(parsed) === -1) return;
+    rowsPerPage = parsed;
+    try {
+      localStorage.setItem(ROWS_PER_PAGE_STORAGE_KEY, String(parsed));
+    } catch (e) {}
+    currentPage = 1;
     renderTable();
   }
 
