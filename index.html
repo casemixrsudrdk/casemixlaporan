@@ -11941,6 +11941,10 @@
       showInfoDialog('Mode Viewer (Read-Only) tidak diizinkan melakukan Import Gabungan.', 'Akses Dibatasi');
       return;
     }
+    if (_isHybridImportBgSaving) {
+      showInfoDialog('Proses penyimpanan Import Gabungan sebelumnya masih berjalan di latar belakang. Mohon tunggu notifikasi selesai di pojok kanan bawah sebelum memulai import baru.', 'Sedang Menyimpan di Latar Belakang');
+      return;
+    }
     initAllModalsSafely();
     if (modalImportGabungan) modalImportGabungan.show();
   }
@@ -14999,7 +15003,103 @@
     }
   }
 
+  let _isHybridImportBgSaving = false;
+  let _hybridImportBgToastTimer = null;
+  let _lastHybridImportBgDetail = null;
+
+  if (typeof window !== 'undefined' && !window.__casemixHybridBgUnloadBound) {
+    window.__casemixHybridBgUnloadBound = true;
+    window.addEventListener('beforeunload', function(e) {
+      if (_isHybridImportBgSaving) {
+        e.preventDefault();
+        e.returnValue = 'Penyimpanan Import Gabungan masih berjalan di latar belakang. Yakin ingin menutup halaman?';
+        return e.returnValue;
+      }
+    });
+  }
+
+  function hideHybridImportBgToast_() {
+    if (_hybridImportBgToastTimer) {
+      clearTimeout(_hybridImportBgToastTimer);
+      _hybridImportBgToastTimer = null;
+    }
+    const el = document.getElementById('casemix-hybrid-bg-toast');
+    if (el) {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(10px)';
+      el.style.pointerEvents = 'none';
+    }
+  }
+
+  function bukaRincianHybridBgToast_() {
+    if (_lastHybridImportBgDetail && _lastHybridImportBgDetail.message) {
+      showInfoDialog(_lastHybridImportBgDetail.message, _lastHybridImportBgDetail.title || 'Rincian Import Gabungan');
+    }
+  }
+
+  function showHybridImportBgToast_(msg, mode, detailObj) {
+    let el = document.getElementById('casemix-hybrid-bg-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'casemix-hybrid-bg-toast';
+      el.style.cssText = 'position:fixed;bottom:76px;right:22px;z-index:1096;max-width:420px;display:flex;align-items:center;gap:11px;padding:12px 15px;border-radius:12px;font-family:"Plus Jakarta Sans",sans-serif;font-size:12.5px;font-weight:700;color:#ffffff;box-shadow:0 12px 28px rgba(15,23,42,0.26);transition:opacity 0.22s ease,transform 0.22s ease;pointer-events:auto;';
+      document.body.appendChild(el);
+    }
+    if (_hybridImportBgToastTimer) {
+      clearTimeout(_hybridImportBgToastTimer);
+      _hybridImportBgToastTimer = null;
+    }
+    _lastHybridImportBgDetail = detailObj || null;
+
+    const safeMsg = escapeHtmlUI(msg || '');
+    const btnDetailHtml = (_lastHybridImportBgDetail && _lastHybridImportBgDetail.message)
+      ? '<button type="button" onclick="bukaRincianHybridBgToast_()" style="border:1px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.16);color:#ffffff;border-radius:6px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">' + (mode === 'error' ? 'Lihat Detail' : 'Lihat Rincian') + '</button>'
+      : '';
+    const btnCloseHtml = '<button type="button" onclick="hideHybridImportBgToast_()" title="Tutup notifikasi" style="border:none;background:transparent;color:rgba(255,255,255,0.85);font-size:15px;line-height:1;padding:0 2px;cursor:pointer;">&times;</button>';
+
+    if (mode === 'syncing') {
+      el.style.background = 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)';
+      el.innerHTML =
+        '<i class="fa-solid fa-circle-notch fa-spin" style="font-size:16px;flex-shrink:0;"></i>' +
+        '<div style="line-height:1.35;flex:1;">' +
+          '<div>' + safeMsg + '</div>' +
+          '<div style="font-size:11px;font-weight:500;opacity:0.9;">Berjalan di latar belakang · Anda tetap dapat bekerja seperti biasa</div>' +
+        '</div>';
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      el.style.pointerEvents = 'auto';
+    } else if (mode === 'error') {
+      el.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
+      el.innerHTML =
+        '<i class="fa-solid fa-triangle-exclamation" style="font-size:16px;flex-shrink:0;"></i>' +
+        '<div style="line-height:1.35;flex:1;">' + safeMsg + '</div>' +
+        btnDetailHtml +
+        btnCloseHtml;
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      el.style.pointerEvents = 'auto';
+    } else {
+      el.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+      el.innerHTML =
+        '<i class="fa-solid fa-circle-check" style="font-size:16px;flex-shrink:0;"></i>' +
+        '<div style="line-height:1.35;flex:1;">' + safeMsg + '</div>' +
+        btnDetailHtml +
+        btnCloseHtml;
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      el.style.pointerEvents = 'auto';
+      _hybridImportBgToastTimer = setTimeout(function() {
+        hideHybridImportBgToast_();
+      }, 9000);
+    }
+  }
+
   function prosesSimpanImportGabungan() {
+    if (_isHybridImportBgSaving) {
+      showInfoDialog('Proses penyimpanan Import Gabungan sebelumnya masih berjalan di latar belakang. Mohon tunggu hingga selesai.', 'Sedang Menyimpan di Latar Belakang');
+      return;
+    }
+
     const mode = getElVal_('select_hybrid_mode', 'EXCLUDE_KONSUL_EXACT') || 'EXCLUDE_KONSUL_EXACT';
     const includeKonsul = true;
     const selectedDiffs = _hybridDiffList.filter(function(d) { return d.includeInImport; });
@@ -15036,11 +15136,13 @@
       }
     };
 
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan ' + allFinalRecords.length + ' Baris ke Spreadsheet...';
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      resetBtnState();
+      showInfoDialog('Koneksi Google Apps Script tidak ditemukan. Pastikan aplikasi dibuka melalui link Web App (/exec).');
+      return;
     }
 
+    const totalRowsToSave = allFinalRecords.length;
     const isValidasiOnlyAcuan = (_hybridEklaimRecords.length === 0 && _hybridValidasiRecords.length > 0);
     const extraSummary = [];
     if (_hybridMergedReadyList.length > 0) {
@@ -15059,12 +15161,6 @@
     }
     if (activeStaleToDelete.length > 0) {
       extraSummary.push(activeStaleToDelete.length + ' baris lama di Rawat_Jalan yang berubah status menjadi Masuk Ranap otomatis dihapus dari Spreadsheet & cache Supabase');
-    }
-
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
-      resetBtnState();
-      showInfoDialog('Koneksi Google Apps Script tidak ditemukan. Pastikan aplikasi dibuka melalui link Web App (/exec).');
-      return;
     }
 
     const payloadHybrid = {
@@ -15087,28 +15183,66 @@
       }
     };
 
+    // Jalankan simpan di latar belakang: modal langsung tertutup agar pengguna bebas bekerja
+    _isHybridImportBgSaving = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan ' + totalRowsToSave + ' Baris di Latar Belakang...';
+    }
+    if (modalImportGabungan) modalImportGabungan.hide();
+
+    const progressLabel = totalRowsToSave > 0
+      ? ('Menyimpan ' + totalRowsToSave + ' baris ke Spreadsheet...')
+      : ('Menghapus ' + activeStaleToDelete.length + ' baris lama naik Ranap...');
+    showHybridImportBgToast_(progressLabel, 'syncing');
+
     google.script.run
       .withSuccessHandler(function(res) {
+        _isHybridImportBgSaving = false;
         resetBtnState();
         if (res && res.success) {
           if (activeStaleToDelete.length > 0 && typeof window.sbDeleteClaimsFromSupabase === 'function') {
             window.sbDeleteClaimsFromSupabase(activeStaleToDelete);
           }
-          if (modalImportGabungan) modalImportGabungan.hide();
+          resetModalImportGabungan();
           const suffixMsg = extraSummary.length > 0 ? ('\n\nRincian Rekonsiliasi:\n• ' + extraSummary.join('\n• ')) : '';
-          showInfoDialog(res.message + suffixMsg, 'Rekonsiliasi & Import Gabungan Berhasil');
+          const detailInfo = {
+            title: 'Rekonsiliasi & Import Gabungan Berhasil',
+            message: (res.message || 'Import gabungan berhasil disimpan.') + suffixMsg
+          };
           if (res.detectedMonth) {
             const inputBulan = document.getElementById('filterBulan');
             if (inputBulan && !inputBulan.value) inputBulan.value = res.detectedMonth;
           }
-          loadData();
+          const doneLabel = totalRowsToSave > 0
+            ? ('Import selesai: ' + totalRowsToSave + ' baris tersimpan · Memperbarui tabel...')
+            : 'Pembersihan baris lama selesai · Memperbarui tabel...';
+          showHybridImportBgToast_(doneLabel, 'success', detailInfo);
+          loadData(false, function() {
+            const toastEl = document.getElementById('casemix-hybrid-bg-toast');
+            if (toastEl && toastEl.style.opacity === '1') {
+              const refreshedLabel = totalRowsToSave > 0
+                ? ('Import selesai: ' + totalRowsToSave + ' baris tersimpan & tabel diperbarui!')
+                : 'Pembersihan baris lama selesai & tabel diperbarui!';
+              showHybridImportBgToast_(refreshedLabel, 'success', detailInfo);
+            }
+          });
         } else {
-          showInfoDialog((res && res.message) ? res.message : 'Gagal menyimpan hasil gabungan.');
+          const errMsg = (res && res.message) ? res.message : 'Gagal menyimpan hasil gabungan.';
+          showHybridImportBgToast_('Gagal menyimpan import gabungan', 'error', {
+            title: 'Gagal Menyimpan Import Gabungan',
+            message: errMsg
+          });
         }
       })
       .withFailureHandler(function(err) {
+        _isHybridImportBgSaving = false;
         resetBtnState();
-        showInfoDialog('Gagal memproses Import Gabungan: ' + (err && err.message ? err.message : String(err)));
+        const errMsg = 'Gagal memproses Import Gabungan: ' + (err && err.message ? err.message : String(err));
+        showHybridImportBgToast_('Gagal menyimpan import gabungan', 'error', {
+          title: 'Gagal Menyimpan Import Gabungan',
+          message: errMsg
+        });
       })
       .importHybridReconciledSheets(payloadHybrid);
   }
@@ -15614,6 +15748,9 @@
 
   function getPdfVerificationCategoryUI(d) {
     if (!d) return 'TANPA_PDF';
+    const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut);
+    const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
+    if (isBayi || isKonsul) return 'TIDAK_PERLU';
     const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
     if (!hasPdf) return 'TANPA_PDF';
     const isPend = Boolean(d.is_pending_sheet || d.sheetTarget === 'Klaim_Pending' || d.status_pending === 'Ya');
@@ -17527,6 +17664,14 @@
       showInfoDialog('Fitur Cek Ulang Isi PDF khusus untuk akun dengan role Admin Berkas dan Super Admin.', 'Akses Dibatasi');
       return;
     }
+    if (initialClaimObj) {
+      const isInitBayi = Boolean(initialClaimObj.is_bayi_sehat) || isBayiSehatBySepAndNameUI(initialClaimObj.no_sep, initialClaimObj.nama_pasien, initialClaimObj.tindak_lanjut);
+      const isInitKonsul = !isInitBayi && isKonsulRow(initialClaimObj.no_sep, initialClaimObj.nama_pasien, initialClaimObj.jenis_rawat);
+      if (isInitKonsul) {
+        showInfoDialog('Baris Konsul Internal tidak memerlukan validasi berkas PDF terpisah karena menginduk pada SEP Utama.', 'Tidak Perlu Validasi Berkas');
+        return;
+      }
+    }
     initAllModalsSafely();
     initAndSyncFilterPeriodeCekPdf_(initialClaimObj);
     const filterEl = document.getElementById('cekPdfFilterMode');
@@ -17585,7 +17730,8 @@
     const periodPool = basePool.filter(function(d) {
       if (!d) return false;
       const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut);
-      if (isBayi) return false;
+      const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
+      if (isBayi || isKonsul) return false;
 
       if (fLayanan && fLayanan !== 'Semua') {
         if (String(d.jenis_rawat || '').trim() !== fLayanan) return false;
@@ -20997,7 +21143,7 @@
               : (d.status_akhir === statusFilter)));
       const matchVerifPdf =
         (verifPdfFilter === "ALL") ||
-        (!isBayiSehat && getPdfVerificationCategoryUI(d) === verifPdfFilter);
+        (!isBayiSehat && !isKonsul && getPdfVerificationCategoryUI(d) === verifPdfFilter);
       const matchKoding = (kodingFilter === "ALL") || (d.koding === kodingFilter);
       const matchAlasanPending =
         !filterSelectedAlasanPending ||
@@ -21051,7 +21197,7 @@
       }
       if (d.status_akhir === "PENDING") badgeStatus = '<span class="badge-pending">PENDING</span>';
 
-      const rowPdfVerifCat = getPdfVerificationCategoryUI(d);
+      const rowPdfVerifCat = (isBayiSehat || isKonsul) ? 'TIDAK_PERLU' : getPdfVerificationCategoryUI(d);
       const verifiedBadgePill = '<div class="mt-0.5"><span class="badge" style="background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; font-size:0.61rem;"><i class="fa-solid fa-circle-check me-1"></i>SUDAH VERIFIKASI BERKAS</span></div>';
 
       let ketKolom = "-";
@@ -21121,7 +21267,7 @@
 
       const isPendingPdfRow = isPendingSheetRow || d.status_pending === 'Ya';
       const canReviewPdfRow = typeof canAccessPdfReview_ === 'function' && canAccessPdfReview_();
-      const btnQuickReviewPdf = (canReviewPdfRow && !isBayiSehat && d.link)
+      const btnQuickReviewPdf = (canReviewPdfRow && !isBayiSehat && !isKonsul && d.link)
         ? (rowPdfVerifCat === 'SUDAH_VERIFIKASI'
             ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-bold" style="background:#059669; color:#ffffff; border:1px solid #047857; font-size:0.66rem;" onclick="bukaModalCekIsiPdfByFilteredIndex(' + filteredIdx + ')" title="Sudah Verifikasi Berkas — Klik untuk melihat kembali isi PDF"><i class="fa-solid fa-circle-check me-1"></i>Sudah Verifikasi Berkas</button>'
             : (rowPdfVerifCat === 'PERLU_REVISI'
@@ -21882,6 +22028,15 @@
       el.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i><span>' + msg + '</span>';
       el.style.opacity = '1';
       el.style.transform = 'translateY(0)';
+    } else if (mode === 'error') {
+      el.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
+      el.innerHTML = '<i class="fas fa-triangle-exclamation"></i><span>' + msg + '</span>';
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      _quickSaveToastTimer = setTimeout(function() {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+      }, 4200);
     } else if (mode === 'warn') {
       el.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
       el.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>' + msg + '</span>';
