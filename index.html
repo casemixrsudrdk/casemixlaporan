@@ -11585,8 +11585,10 @@
     const noSepVal = getElVal_("no_sep", "");
     const namaVal = getElVal_("nama_pasien", "");
     const katModal = getElVal_("kategori_baris_modal", "AUTO") || "AUTO";
-    const isKonsul = (katModal === "KONSUL") || isKonsulRow(noSepVal, namaVal);
-    const isBayiSehat = !isKonsul && ((katModal === "BAYI_SEHAT") || isBayiSehatBySepAndNameUI(noSepVal, namaVal));
+    const jenisModalVal = getElVal_("jenis_rawat", "Rawat Jalan") || "Rawat Jalan";
+    const tlModalVal = getElVal_("tindak_lanjut", "") || "";
+    const isKonsul = (katModal === "KONSUL") || isKonsulRow(noSepVal, namaVal, jenisModalVal);
+    const isBayiSehat = !isKonsul && ((katModal === "BAYI_SEHAT") || (katModal !== "REGULER" && isBayiSehatBySepAndNameUI(noSepVal, namaVal, tlModalVal, jenisModalVal)));
     const ketInput = document.getElementById("ket_tidak_lengkap");
     const opsiEl = document.getElementById("opsi_kelengkapan");
 
@@ -13967,7 +13969,7 @@
         } else {
           finalRec = mergeTwoClaimRecordsClient_(claimRec, null);
         }
-        if (isBayiSehatBySepAndNameUI(finalRec.noSep, finalRec.namaPasien)) {
+        if (isBayiSehatBySepAndNameUI(finalRec.noSep, finalRec.namaPasien, finalRec.tindakLanjut, finalRec.isRanap ? 'Rawat Inap' : 'Rawat Jalan')) {
           finalRec.isRanap = true;
           finalRec.jenisLayanan = 'Rawat Inap';
           finalRec.noSep = isClientBpjsSep(finalRec.noSep) ? finalRec.noSep : '-';
@@ -14077,10 +14079,10 @@
       // - Rawat Inap: gabungkan ke SEP Utama Rawat Inap atau masuk Daftar Selisih
       effectiveHistoriRecords.forEach(function(h) {
         if ((h.idx !== undefined && usedHistByOriginalIdx[h.idx]) || (h._mapIdx !== undefined && usedHistMapIdx[h._mapIdx])) return;
-        const isBayi = Boolean(h.isExistingBayi || isBayiSehatBySepAndNameUI(h.noSep, h.namaPasien));
+        const isBayi = Boolean((h.isExistingBayi && h.isRanap && !h.isValidSep) || isBayiSehatBySepAndNameUI(h.noSep, h.namaPasien, h.tindakLanjut, h.isRanap ? 'Rawat Inap' : 'Rawat Jalan'));
         if (isBayi) {
           const existingBayiTarget = _hybridMergedReadyList.find(function(m) {
-            if (!m || !isBayiSehatBySepAndNameUI(m.noSep, m.namaPasien)) return false;
+            if (!m || !isBayiSehatBySepAndNameUI(m.noSep, m.namaPasien, m.tindakLanjut, m.isRanap ? 'Rawat Inap' : 'Rawat Jalan')) return false;
             const sameRm = Boolean(h.normRm && m.normRm && h.normRm === m.normRm);
             const sameName = Boolean((!h.normRm || !m.normRm) && h.coreNama && m.coreNama && h.coreNama === m.coreNama);
             return (sameRm || sameName) && getInpatientStayDiffDaysUI_(m, h) <= 14;
@@ -14280,11 +14282,11 @@
           _hybridDiffList.push(h);
           return;
         }
-        const isBayi = isBayiSehatBySepAndNameUI(h.noSep, h.namaPasien);
+        const isBayi = isBayiSehatBySepAndNameUI(h.noSep, h.namaPasien, h.tindakLanjut, h.isRanap ? 'Rawat Inap' : 'Rawat Jalan');
         const isDupSepInHist = Boolean(h.isValidSep && histBySep[h.noSep] && !primaryHistIndices[h.idx]);
         if (isBayi) {
           const existingBayiTarget = _hybridMergedReadyList.find(function(m) {
-            if (!m || !isBayiSehatBySepAndNameUI(m.noSep, m.namaPasien)) return false;
+            if (!m || !isBayiSehatBySepAndNameUI(m.noSep, m.namaPasien, m.tindakLanjut, m.isRanap ? 'Rawat Inap' : 'Rawat Jalan')) return false;
             const sameRm = Boolean(h.normRm && m.normRm && h.normRm === m.normRm);
             const sameName = Boolean((!h.normRm || !m.normRm) && h.coreNama && m.coreNama && h.coreNama === m.coreNama);
             return (sameRm || sameName) && getInpatientStayDiffDaysUI_(m, h) <= 14;
@@ -15713,9 +15715,18 @@
     return /(?:^|[\s.,()/\\\-])(BY\d*|BAYI\d*)(?:$|[\s.,()/\\\-])/i.test(clean);
   }
 
-  function isBayiSehatBySepAndNameUI(noSep, namaPasien, tindakLanjut) {
+  function isBayiSehatBySepAndNameUI(noSep, namaPasien, tindakLanjut, jenisRawat) {
     const s = String(noSep || '').trim().toUpperCase();
     if (s.startsWith('KONSUL_')) return false;
+    // Pasien yang sudah memiliki Nomor SEP BPJS 19 digit valid TIDAK PERNAH berstatus Bayi Sehat (selalu SEP Utama / Klaim Reguler)
+    if (typeof extractCanonicalBpjsSepUI === 'function' && extractCanonicalBpjsSepUI(s)) {
+      return false;
+    }
+    // Pasien Poliklinik Rawat Jalan / IGD TIDAK PERNAH berstatus Bayi Sehat (Bayi Sehat gabung klaim Ibu khusus Rawat Inap baru lahir tanpa SEP mandiri)
+    const jRaw = String(jenisRawat || '').trim().toLowerCase();
+    if (jRaw && jRaw !== 'rawat inap' && jRaw !== 'ranap' && jRaw !== 'rawat_inap' && jRaw !== 'inap') {
+      return false;
+    }
     if (s.startsWith('BAYI-') || s.startsWith('BAYI_') || s.startsWith('BY-') || s.startsWith('BY_')) {
       return true;
     }
@@ -15725,6 +15736,20 @@
     }
     if (!isBayiNameUI(namaPasien)) return false;
     return !s || s === '-' || s.startsWith('RB_');
+  }
+
+  function isRowBayiSehatUI_(d) {
+    if (!d) return false;
+    const rawSep = String(d.no_sep || '').trim().toUpperCase();
+    if (rawSep.startsWith('KONSUL_')) return false;
+    if (typeof extractCanonicalBpjsSepUI === 'function' && extractCanonicalBpjsSepUI(rawSep)) {
+      return false;
+    }
+    const jRaw = String(d.jenis_rawat || '').trim().toLowerCase();
+    if (jRaw && jRaw !== 'rawat inap' && jRaw !== 'ranap' && jRaw !== 'rawat_inap' && jRaw !== 'inap') {
+      return false;
+    }
+    return Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut, d.jenis_rawat);
   }
 
   function isPdfContentVerifiedUI(dOrStr) {
@@ -15748,7 +15773,7 @@
 
   function getPdfVerificationCategoryUI(d) {
     if (!d) return 'TANPA_PDF';
-    const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut);
+    const isBayi = isRowBayiSehatUI_(d);
     const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
     if (isBayi || isKonsul) return 'TIDAK_PERLU';
     const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
@@ -15794,8 +15819,8 @@
     if (!d) return [];
     const noSepStr = String(d.no_sep || '').trim();
     const namaStr = String(d.nama_pasien || '').trim();
-    const isBayiSehat = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(noSepStr, namaStr);
-    const isKonsul = !isBayiSehat && isKonsulRow(noSepStr, namaStr);
+    const isBayiSehat = isRowBayiSehatUI_(d);
+    const isKonsul = !isBayiSehat && isKonsulRow(noSepStr, namaStr, d.jenis_rawat);
 
     const icd10Str = String(d.icd_10 || '').trim();
     const icd9Str = String(d.icd_9 || '').trim();
@@ -15960,11 +15985,18 @@
         }
       }
       const effectiveSepCheck = String(r.no_sep || '').trim().toUpperCase();
-      if (effectiveSepCheck.startsWith('KONSUL_')) {
-        r.is_bayi_sehat = false;
+      const hasValidCanonSepCheck = Boolean(!effectiveSepCheck.startsWith('KONSUL_') && extractCanonicalBpjsSepUI(effectiveSepCheck));
+      const isNonRanapRowCheck = String(r.jenis_rawat || '').trim() !== 'Rawat Inap';
+      if (effectiveSepCheck.startsWith('KONSUL_') || hasValidCanonSepCheck || isNonRanapRowCheck) {
+        if (r.is_bayi_sehat) {
+          r.is_bayi_sehat = false;
+          if (/^pulang\s*\(\s*bayi\s*sehat\s*\)$/i.test(String(r.tindak_lanjut || '').trim())) {
+            r.tindak_lanjut = 'Pulang';
+          }
+        }
       }
-      // Deteksi otomatis Pasien Bayi Sehat (status is_bayi_sehat, awalan BAYI-/BY-, tindak lanjut Bayi Sehat, atau indikasi nama "BY"/"BAYI" tanpa SEP mandiri)
-      if (!effectiveSepCheck.startsWith('KONSUL_') && (Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien, r.tindak_lanjut))) {
+      // Deteksi otomatis Pasien Bayi Sehat KHUSUS Rawat Inap tanpa Nomor SEP BPJS 19 digit valid
+      if (!effectiveSepCheck.startsWith('KONSUL_') && !hasValidCanonSepCheck && !isNonRanapRowCheck && (Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien, r.tindak_lanjut, r.jenis_rawat))) {
         r.is_bayi_sehat = true;
         if (!effectiveSepCheck || effectiveSepCheck === '-' || effectiveSepCheck.startsWith('RB_')) {
           r.no_sep = '-';
@@ -15990,7 +16022,7 @@
         r.pdf_verified_berkas = true;
       }
       if (Boolean(r.is_pending_sheet) || r.sheetTarget === 'Klaim_Pending') {
-        const isBayiPendUI = Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien, r.tindak_lanjut);
+        const isBayiPendUI = isRowBayiSehatUI_(r);
         const isKonsulPendUI = !isBayiPendUI && isKonsulRow(r.no_sep, r.nama_pasien, r.jenis_rawat);
         const hasPdfPendUI = Boolean(r.link && String(r.link).trim() !== '' && String(r.link).trim() !== '-');
         const hasCodingPendUI = (r.koding === 'Sudah') || (r.icd_10 && r.icd_10 !== '-') || ((isKonsulPendUI || isBayiPendUI) && r.icd_9 && r.icd_9 !== '-');
@@ -16019,7 +16051,7 @@
           }
         }
       } else if (r.status_pending !== 'Ya') {
-        const isBayiRegUI = Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien, r.tindak_lanjut);
+        const isBayiRegUI = isRowBayiSehatUI_(r);
         const isKonsulRegUI = !isBayiRegUI && isKonsulRow(r.no_sep, r.nama_pasien, r.jenis_rawat);
         const hasPdfRegUI = Boolean(r.link && String(r.link).trim() !== '' && String(r.link).trim() !== '-');
         const hasCodingRegUI = (r.koding === 'Sudah') || (r.icd_10 && r.icd_10 !== '-') || ((isKonsulRegUI || isBayiRegUI) && r.icd_9 && r.icd_9 !== '-');
@@ -16042,7 +16074,7 @@
       const isKonsulRowFlag = (r.jenis_rawat === 'Rawat Jalan') && isKonsulRow(rawSepUpper, r.nama_pasien, r.jenis_rawat);
       const isRealSep = Boolean(canonicalSep && !isKonsulRowFlag && !r.is_bayi_sehat);
       const rmNorm = normalizeRmKeyUI(r.no_rm);
-      const isBayi = Boolean(!isKonsulRowFlag && (r.is_bayi_sehat || isBayiNameUI(r.nama_pasien)));
+      const isBayi = Boolean(!isKonsulRowFlag && isRowBayiSehatUI_(r));
       const rowCatTag = isKonsulRowFlag ? 'KONSUL' : (isBayi ? 'BY' : 'REG');
       const dateKey = r.jenis_rawat === 'Rawat Inap'
         ? String(r.tgl_pulang || r.tgl_acuan || r.tgl_registrasi || '').trim()
@@ -16102,7 +16134,7 @@
           existing.rujuk_eksternal = 'Ya';
         }
         if (existing.status_pending !== 'Ya') {
-          const exIsBayi = Boolean(existing.is_bayi_sehat) || isBayiSehatBySepAndNameUI(existing.no_sep, existing.nama_pasien, existing.tindak_lanjut);
+          const exIsBayi = isRowBayiSehatUI_(existing);
           const exIsKonsul = !exIsBayi && isKonsulRow(existing.no_sep, existing.nama_pasien, existing.jenis_rawat);
           const exHasPdf = Boolean(existing.link && String(existing.link).trim() !== '' && String(existing.link).trim() !== '-');
           const exHasCoding = (existing.koding === 'Sudah') || (existing.icd_10 && existing.icd_10 !== '-') || ((exIsKonsul || exIsBayi) && existing.icd_9 && existing.icd_9 !== '-');
@@ -16749,7 +16781,9 @@
     const noSepVal = document.getElementById("no_sep") ? document.getElementById("no_sep").value : "";
     const namaVal = document.getElementById("nama_pasien") ? document.getElementById("nama_pasien").value : "";
     const katModal = document.getElementById("kategori_baris_modal") ? document.getElementById("kategori_baris_modal").value : "AUTO";
-    const isKonsulOrBayi = (katModal === "KONSUL" || katModal === "BAYI_SEHAT") || isKonsulRow(noSepVal, namaVal) || isBayiSehatBySepAndNameUI(noSepVal, namaVal);
+    const jenisModalVal = document.getElementById("jenis_rawat") ? document.getElementById("jenis_rawat").value : "Rawat Jalan";
+    const tlModalVal = document.getElementById("tindak_lanjut") ? document.getElementById("tindak_lanjut").value : "";
+    const isKonsulOrBayi = (katModal === "KONSUL" || katModal === "BAYI_SEHAT") || isKonsulRow(noSepVal, namaVal, jenisModalVal) || (katModal !== "REGULER" && isBayiSehatBySepAndNameUI(noSepVal, namaVal, tlModalVal, jenisModalVal));
     if ((icd10 !== "" && icd10 !== "-") || (isKonsulOrBayi && icd9 !== "" && icd9 !== "-")) {
       document.getElementById("koding").value = "Sudah";
     }
@@ -17665,7 +17699,7 @@
       return;
     }
     if (initialClaimObj) {
-      const isInitBayi = Boolean(initialClaimObj.is_bayi_sehat) || isBayiSehatBySepAndNameUI(initialClaimObj.no_sep, initialClaimObj.nama_pasien, initialClaimObj.tindak_lanjut);
+      const isInitBayi = isRowBayiSehatUI_(initialClaimObj);
       const isInitKonsul = !isInitBayi && isKonsulRow(initialClaimObj.no_sep, initialClaimObj.nama_pasien, initialClaimObj.jenis_rawat);
       if (isInitKonsul) {
         showInfoDialog('Baris Konsul Internal tidak memerlukan validasi berkas PDF terpisah karena menginduk pada SEP Utama.', 'Tidak Perlu Validasi Berkas');
@@ -17729,7 +17763,7 @@
 
     const periodPool = basePool.filter(function(d) {
       if (!d) return false;
-      const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien, d.tindak_lanjut);
+      const isBayi = isRowBayiSehatUI_(d);
       const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       if (isBayi || isKonsul) return false;
 
@@ -18053,7 +18087,7 @@
 
   function isEligibleForBulkPdfVerifyUI_(d) {
     if (!d) return false;
-    const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
+    const isBayi = isRowBayiSehatUI_(d);
     const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
     if (isBayi || isKonsul) return false;
     const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
@@ -18942,7 +18976,7 @@
     // Jika baris memiliki Nomor SEP BPJS 19 digit valid (bukan diawali KONSUL_/RB_), maka pada mode AUTO baris tersebut adalah ACUAN SEP UTAMA (walaupun tindak lanjutnya Konsul Internal / Rujuk Internal)
     const hasValidOwnBpjsSep = !isKonsulRow(noSepVal, namaVal, jenisVal) && Boolean(extractCanonicalBpjsSepUI(noSepVal));
     const isExplicitKonsul = !isNonRajalKonsulModal && ((katModal === 'KONSUL') || noSepVal.toUpperCase().startsWith('KONSUL_'));
-    const isBayiSehat = !isExplicitKonsul && ((katModal === 'BAYI_SEHAT') || (katModal !== 'REGULER' && isBayiSehatBySepAndNameUI(noSepVal, namaVal)));
+    const isBayiSehat = !isExplicitKonsul && ((katModal === 'BAYI_SEHAT') || (katModal !== 'REGULER' && isBayiSehatBySepAndNameUI(noSepVal, namaVal, tl, jenisVal)));
 
     if (bannerBayi) {
       if (isBayiSehat) bannerBayi.classList.remove('d-none');
@@ -20171,7 +20205,7 @@
       if (layanan !== 'ALL' && d.jenis_rawat !== layanan) continue;
 
       filteredByPeriod.push(d);
-      const isBayiSehat = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
+      const isBayiSehat = isRowBayiSehatUI_(d);
       const isKonsul = !isBayiSehat && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       const isCoded = (d.koding === 'Sudah');
       const tarifVal = parseFloat(d.tarif) || 0;
@@ -20518,7 +20552,7 @@
     const selAlasan = document.getElementById('filterAlasanPending');
     const allReasonsMap = {};
     allData.forEach(d => {
-      const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
+      const isBayi = isRowBayiSehatUI_(d);
       const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       if (!isKonsul && (d.status_akhir === 'PENDING' || d.status_pending === 'Ya')) {
         const label = cleanAlasanPendingDisplayUI(d.alasan_pending);
@@ -20575,7 +20609,7 @@
     for (let i = 0; i < arr.length; i++) {
       const r = arr[i];
       if (!r || String(r.jenis_rawat || '').trim() !== 'Rawat Inap') continue;
-      if (Boolean(r.is_bayi_sehat) || isBayiSehatBySepAndNameUI(r.no_sep, r.nama_pasien)) continue;
+      if (isRowBayiSehatUI_(r)) continue;
       const normRm = normalizeRmClientKey(r.no_rm);
       const coreNama = normalizeCoreNameClientKey(r.nama_pasien);
       if (normRm) {
@@ -20698,7 +20732,7 @@
 
   function renderRekapAlasanPending() {
     const pendingRows = filteredByPeriod.filter(d => {
-      const isBayi = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
+      const isBayi = isRowBayiSehatUI_(d);
       const isKonsul = !isBayi && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       return !isKonsul && (d.status_akhir === 'PENDING' || d.status_pending === 'Ya');
     });
@@ -21095,8 +21129,8 @@
       const rmStr = String(d.no_rm || "");
       const dpjpStr = String(d.dpjp || "");
 
-      const isBayiSehat = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(noSepStr, namaStr);
-      const isKonsul = !isBayiSehat && isKonsulRow(noSepStr, namaStr);
+      const isBayiSehat = isRowBayiSehatUI_(d);
+      const isKonsul = !isBayiSehat && isKonsulRow(noSepStr, namaStr, d.jenis_rawat);
       const isPendingSheetRow = (d.sheetTarget === "Klaim_Pending" || Boolean(d.is_pending_sheet));
       const isRevisedPendingRow = isPendingSheetRow && d.status_pending !== "Ya";
       const matchTipe =
@@ -21184,7 +21218,7 @@
       const filteredIdx = startIdx + localIdx;
       const rowBulkKey = getRowUniqueBulkKey_(d);
       const isRowChecked = canBulkSelect && Boolean(selectedBulkRowKeys[rowBulkKey]);
-      const isBayiSehat = Boolean(d.is_bayi_sehat) || isBayiSehatBySepAndNameUI(d.no_sep, d.nama_pasien);
+      const isBayiSehat = isRowBayiSehatUI_(d);
       const isKonsul = !isBayiSehat && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       const isPendingSheetRow = (d.sheetTarget === "Klaim_Pending" || Boolean(d.is_pending_sheet));
       const isRevisedPendingRow = isPendingSheetRow && d.status_pending !== "Ya";
@@ -21569,8 +21603,8 @@
       banner.classList.add('d-none');
     }
 
-    const isItemKonsul = isKonsulRow(item.no_sep, item.nama_pasien);
-    const isItemBayiSehat = !isItemKonsul && (Boolean(item.is_bayi_sehat) || isBayiSehatBySepAndNameUI(item.no_sep, item.nama_pasien));
+    const isItemKonsul = isKonsulRow(item.no_sep, item.nama_pasien, item.jenis_rawat);
+    const isItemBayiSehat = !isItemKonsul && isRowBayiSehatUI_(item);
     if (document.getElementById('kategori_baris_modal')) {
       document.getElementById('kategori_baris_modal').value = isItemKonsul
         ? 'KONSUL'
@@ -22123,7 +22157,10 @@
       isKonsulRow(noSepFormVal, namaFormVal, jenisRawatFormVal) ||
       isAutoUnsepedKonsulForm
     );
-    const isBayiForm = !isKonsulForm && ((kategoriBarisVal === 'BAYI_SEHAT') || isBayiSehatBySepAndNameUI(noSepFormVal, namaFormVal));
+    const isBayiForm = !isKonsulForm && (
+      (kategoriBarisVal === 'BAYI_SEHAT') ||
+      (kategoriBarisVal !== 'REGULER' && isBayiSehatBySepAndNameUI(noSepFormVal, namaFormVal, tlFormEarly, jenisRawatFormVal))
+    );
 
     const origSheetVal = document.getElementById('original_sheet_target').value;
     const isPendingTargetSave = Boolean(isPendingRev || statusPendingVal === 'Ya' || statusPendingVal === 'Selesai_Revisi' || origSheetVal === 'Klaim_Pending');
@@ -22148,13 +22185,14 @@
     const combinedDpjp = document.getElementById('dpjp').value.trim();
     const rawRsRujukanInput = document.getElementById('rs_rujukan') ? document.getElementById('rs_rujukan').value.trim() : '';
     const rsRujukanVal = sanitizeManualRsRujukanInputUI(rawRsRujukanInput, namaFormVal);
-    const tlFormVal = document.getElementById('tindak_lanjut') ? document.getElementById('tindak_lanjut').value.trim() : '';
+    const rawTlFormVal = document.getElementById('tindak_lanjut') ? document.getElementById('tindak_lanjut').value.trim() : '';
+    const tlFormVal = (!isBayiForm && /^pulang\s*\(\s*bayi\s*sehat\s*\)$/i.test(rawTlFormVal)) ? 'Pulang' : rawTlFormVal;
     const rujukEksternalVal = Boolean(rsRujukanVal)
       ? 'Ya'
       : (isRujukPrbOrInternalUI(tlFormVal) ? 'Tidak' : document.getElementById('rujuk_eksternal').value);
     const tlFinalOptimistic = (rujukEksternalVal === 'Ya' && (!tlFormVal || tlFormVal.toLowerCase() === 'pulang'))
       ? 'Rujuk Eksternal'
-      : (tlFormVal || (rujukEksternalVal === 'Ya' ? 'Rujuk Eksternal' : (isKonsulForm ? 'Konsul Internal' : 'Pulang')));
+      : (tlFormVal || (rujukEksternalVal === 'Ya' ? 'Rujuk Eksternal' : (isKonsulForm ? 'Konsul Internal' : (isBayiForm ? 'Pulang (Bayi Sehat)' : 'Pulang'))));
 
     const kirimKeServer = function(base64Data, fileName, mimeType) {
       const origRowVal = document.getElementById('original_row_number').value;
@@ -22318,6 +22356,7 @@
           rowNumber: (origRowVal && (!origSheetVal || origSheetVal === targetSheetOpt)) ? Number(origRowVal) : 0,
           sheetTarget: targetSheetOpt,
           is_pending_sheet: targetSheetOpt === 'Klaim_Pending',
+          is_bayi_sehat: Boolean(isBayiForm),
           no_sep: noSepOpt,
           parent_sep: resolvedParentCanonSepForKonsul || undefined,
           nama_pasien: (payload.nama_pasien || '').trim(),
