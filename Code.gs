@@ -16468,7 +16468,328 @@ function isRawRecordingOrTranscriptFilename_(str) {
     /\b(?:on[\s_\-]+iphone|transcript[\s_\-]+[a-z0-9]{3,}|voice[\s_\-]*memo|\d{1,2}[\s_.:]\d{2}[\s_]*(?:am|pm))\b/i.test(s);
 }
 
-function buildStructuredNotulensiFromText_(rawText, judulHint) {
+function extractYoutubeVideoIdGAS_(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  const patterns = [
+    /(?:youtube\.com\/watch\?[^#\s]*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/live\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/i,
+    /^([A-Za-z0-9_-]{11})$/
+  ];
+  for (let i = 0; i < patterns.length; i++) {
+    const m = s.match(patterns[i]);
+    if (m && m[1]) return m[1];
+  }
+  return '';
+}
+
+function decodeHtmlEntitiesGAS_(text) {
+  return String(text || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, function(_m, n) { return String.fromCharCode(Number(n)); })
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function fetchYoutubeOEmbedGAS_(canonicalUrl) {
+  try {
+    const res = UrlFetchApp.fetch(
+      'https://www.youtube.com/oembed?url=' + encodeURIComponent(canonicalUrl) + '&format=json',
+      { muteHttpExceptions: true }
+    );
+    if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
+      const parsed = JSON.parse(res.getContentText() || '{}');
+      return {
+        title: String(parsed.title || '').trim(),
+        author: String(parsed.author_name || '').trim()
+      };
+    }
+  } catch (eOEmbed) {}
+  return { title: '', author: '' };
+}
+
+function fetchYoutubeCaptionsGAS_(videoId) {
+  try {
+    const watchRes = UrlFetchApp.fetch('https://www.youtube.com/watch?v=' + encodeURIComponent(videoId) + '&hl=id', {
+      muteHttpExceptions: true,
+      headers: {
+        'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7'
+      }
+    });
+    if (watchRes.getResponseCode() < 200 || watchRes.getResponseCode() >= 300) return '';
+    const html = watchRes.getContentText() || '';
+    const m1 = html.match(/"captionTracks"\s*:\s*(\[[\s\S]*?\])\s*,\s*"audioTracks"/);
+    const m2 = !m1 ? html.match(/"captionTracks"\s*:\s*(\[[\s\S]*?\])/) : null;
+    const rawTracks = (m1 && m1[1]) || (m2 && m2[1]);
+    if (!rawTracks) return '';
+    const tracks = JSON.parse(rawTracks);
+    if (!Array.isArray(tracks) || tracks.length === 0) return '';
+
+    let chosen = null;
+    for (let i = 0; i < tracks.length; i++) {
+      if (/^id\b/i.test(String(tracks[i].languageCode || ''))) { chosen = tracks[i]; break; }
+    }
+    if (!chosen) {
+      for (let i = 0; i < tracks.length; i++) {
+        if (/^en\b/i.test(String(tracks[i].languageCode || ''))) { chosen = tracks[i]; break; }
+      }
+    }
+    if (!chosen) chosen = tracks[0];
+    if (!chosen || !chosen.baseUrl) return '';
+
+    const capRes = UrlFetchApp.fetch(chosen.baseUrl, { muteHttpExceptions: true });
+    if (capRes.getResponseCode() < 200 || capRes.getResponseCode() >= 300) return '';
+    const xml = capRes.getContentText() || '';
+    const segments = [];
+    const textRe = /<text[^>]*>([\s\S]*?)<\/text>/gi;
+    let m;
+    while ((m = textRe.exec(xml)) !== null) {
+      const cleaned = decodeHtmlEntitiesGAS_(m[1].replace(/<[^>]+>/g, ' '));
+      if (cleaned) segments.push(cleaned);
+    }
+    return segments.join(' ').trim();
+  } catch (eCap) {
+    return '';
+  }
+}
+
+function formalizeRawNoteSentenceGAS_(text, styleMode) {
+  let s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (styleMode === 'formal') {
+    s = s
+      .replace(/\byg\b/gi, 'yang')
+      .replace(/\bdgn\b|\bdg\b/gi, 'dengan')
+      .replace(/\butk\b|\buntk\b/gi, 'untuk')
+      .replace(/\btdk\b|\btak\b|\bgak\b|\bga\b/gi, 'tidak')
+      .replace(/\bsdh\b|\budh\b/gi, 'sudah')
+      .replace(/\bblm\b/gi, 'belum')
+      .replace(/\btsb\b/gi, 'tersebut')
+      .replace(/\bkrn\b/gi, 'karena')
+      .replace(/\bdlm\b/gi, 'dalam')
+      .replace(/\btgl\b/gi, 'tanggal')
+      .replace(/\bpx\b/gi, 'pasien')
+      .replace(/\branap\b/gi, 'Rawat Inap')
+      .replace(/\brajal\b/gi, 'Rawat Jalan')
+      .replace(/\bjd\b/gi, 'menjadi')
+      .replace(/\bbgt\b/gi, 'sangat')
+      .replace(/\bskrg\b/gi, 'saat ini')
+      .replace(/\bkmrn\b/gi, 'kemarin')
+      .replace(/\bhrs\b/gi, 'harus')
+      .replace(/\bspy\b/gi, 'agar')
+      .replace(/\bttg\b/gi, 'mengenai')
+      .replace(/\bsbg\b/gi, 'sebagai')
+      .replace(/\bmsh\b/gi, 'masih')
+      .replace(/\bbyk\b/gi, 'banyak')
+      .replace(/\bsblm\b/gi, 'sebelum')
+      .replace(/\bttd\b/gi, 'tanda tangan');
+  }
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  if (!/[.!?]$/.test(s)) s += '.';
+  return s;
+}
+
+function buildStructuredNotulensiFromRawPointsGAS_(cleanText, cleanHint, styleMode) {
+  const mode = styleMode === 'tidy' ? 'tidy' : 'formal';
+  const rawLines = cleanText.split('\n');
+  let detectedJudul = cleanHint;
+  const chapters = [];
+  let currentChapter = null;
+  let activeSection = 'pembahasan'; // 'pembahasan' | 'keputusan' | 'tindak_lanjut'
+  const decisionList = [];
+  const actionList = [];
+  const allItems = [];
+
+  const ensureChapter = function(title) {
+    const cleanTitle = String(title || '').replace(/^[\d.\-#*•\s]+/, '').replace(/[:\s]+$/, '').trim();
+    const chap = { title: cleanTitle || 'Pokok Pembahasan Rapat', items: [] };
+    chapters.push(chap);
+    currentChapter = chap;
+    return chap;
+  };
+
+  const decisionKw = /\b(?:sepakat|disepakati|diputuskan|keputusan|ditetapkan|menetapkan|disetujui|wajib|harus|kebijakan|aturan|ketentuan|standar|diberlakukan|mulai\s+berlaku)\b/i;
+  const actionKw = /\b(?:tindak\s*lanjut|action\s*item|rtl|pic|target|deadline|tenggat|segera|maksimal|ditugaskan|koordinator|koordinasi|menyiapkan|menyelesaikan|verifikasi|revisi|cek|mengecek|evaluasi|sosialisasi|distribusi|jadwalkan|penjadwalan|perbaikan|pengajuan|akan\s+di)\b/i;
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const raw = rawLines[i].trim();
+    if (!raw) continue;
+
+    // Cek metadata judul rapat
+    const mJudul = raw.match(/^(?:agenda|topik|judul|perihal|kegiatan|rapat)\s*[:\-]\s*(.+)$/i);
+    if (mJudul && mJudul[1]) {
+      if (!detectedJudul) detectedJudul = mJudul[1].trim();
+      continue;
+    }
+    if (/^(?:tanggal|waktu|tempat|peserta|pimpinan|notulis)\s*[:\-]/i.test(raw) && raw.length < 95) {
+      continue;
+    }
+
+    // Cek header seksi khusus (Keputusan / Kesimpulan & Tindak Lanjut)
+    const strippedHeading = raw.replace(/^#+\s*/, '').replace(/^\*+|\*+$/g, '').replace(/[:\-]+$/, '').trim();
+    if (/^(?:keputusan|poin\s+keputusan|hasil\s+keputusan|kesepakatan)$/i.test(strippedHeading)) {
+      activeSection = 'keputusan';
+      continue;
+    }
+    if (/^(?:kesimpulan|tindak\s*lanjut|kesimpulan\s*(?:&|dan)\s*tindak\s*lanjut|action\s*item|rtl|rencana\s+tindak\s+lanjut)$/i.test(strippedHeading)) {
+      activeSection = 'tindak_lanjut';
+      continue;
+    }
+    if (/^(?:pembahasan|pokok\s+pembahasan|isi\s+rapat|catatan\s+rapat|poin\s+penting)$/i.test(strippedHeading)) {
+      activeSection = 'pembahasan';
+      continue;
+    }
+
+    // Deteksi heading Bab (diawali #, BAB, diakhiri :, atau huruf kapital semua pendek tanpa bullet)
+    const isBulletLine = /^(?:[\-\*•–—]+|\d+[\.\)]|[a-zA-Z][\.\)])\s+/.test(raw);
+    const isMarkdownHeader = /^#{1,3}\s+/.test(raw);
+    const isColonHeader = !isBulletLine && /:\s*$/.test(raw) && raw.length <= 85 && !/^https?:/i.test(raw);
+    const isBabHeader = /^bab\s+[0-9ivx]+/i.test(raw);
+    const isAllCapsHeader = !isBulletLine && raw.length >= 4 && raw.length <= 65 && raw === raw.toUpperCase() && /[A-Z]/.test(raw);
+
+    if (isMarkdownHeader || isColonHeader || isBabHeader || isAllCapsHeader) {
+      activeSection = 'pembahasan';
+      ensureChapter(strippedHeading);
+      continue;
+    }
+
+    // Bersihkan awalan bullet / nomor
+    const bodyRaw = raw.replace(/^(?:[\-\*•–—]+|\d+[\.\)]|[a-zA-Z][\.\)])\s*/, '').trim();
+    if (!bodyRaw) continue;
+
+    // Deteksi pola inline "Keputusan: ..." atau "TL / Tindak Lanjut: ..."
+    const mInlineDec = bodyRaw.match(/^(?:keputusan|disepakati|sepakat)\s*[:\-]\s*(.+)$/i);
+    if (mInlineDec && mInlineDec[1]) {
+      const decTxt = formalizeRawNoteSentenceGAS_(mInlineDec[1], mode);
+      if (decisionList.indexOf(decTxt) === -1) decisionList.push(decTxt);
+      if (!currentChapter) ensureChapter('Pokok Pembahasan Rapat');
+      currentChapter.items.push({ sub: 'Keputusan Rapat', text: decTxt });
+      allItems.push(decTxt);
+      continue;
+    }
+    const mInlineAct = bodyRaw.match(/^(?:tindak\s*lanjut|tl|action|rtl)\s*[:\-]\s*(.+)$/i);
+    if (mInlineAct && mInlineAct[1]) {
+      const actTxt = formalizeRawNoteSentenceGAS_(mInlineAct[1], mode);
+      if (actionList.indexOf(actTxt) === -1) actionList.push(actTxt);
+      allItems.push(actTxt);
+      continue;
+    }
+
+    if (activeSection === 'keputusan') {
+      const decTxt = formalizeRawNoteSentenceGAS_(bodyRaw, mode);
+      if (decisionList.indexOf(decTxt) === -1) decisionList.push(decTxt);
+      allItems.push(decTxt);
+      continue;
+    }
+    if (activeSection === 'tindak_lanjut') {
+      const actTxt = formalizeRawNoteSentenceGAS_(bodyRaw, mode);
+      if (actionList.indexOf(actTxt) === -1) actionList.push(actTxt);
+      allItems.push(actTxt);
+      continue;
+    }
+
+    // Parse "Sub-Judul: uraian" atau "Sub-Judul - uraian"
+    let subTitle = '';
+    let contentText = bodyRaw;
+    const mColon = bodyRaw.match(/^([^:]{2,55}):\s+(.+)$/);
+    const mDash = !mColon ? bodyRaw.match(/^([^-–—]{2,45})\s+[-–—]\s+(.+)$/) : null;
+    if (mColon && !/^https?$/i.test(mColon[1].trim()) && !/^\d{1,2}$/.test(mColon[1].trim())) {
+      subTitle = mColon[1].replace(/\*\*/g, '').trim();
+      contentText = mColon[2].trim();
+    } else if (mDash && mDash[1].trim().split(/\s+/).length <= 6) {
+      subTitle = mDash[1].replace(/\*\*/g, '').trim();
+      contentText = mDash[2].trim();
+    }
+
+    const formattedContent = formalizeRawNoteSentenceGAS_(contentText, mode);
+    if (!currentChapter) ensureChapter(detectedJudul || 'Pokok Pembahasan Rapat');
+    currentChapter.items.push({ sub: subTitle, text: formattedContent });
+    const fullLine = subTitle ? (subTitle + ': ' + formattedContent) : formattedContent;
+    allItems.push(fullLine);
+
+    if (decisionKw.test(bodyRaw) && decisionList.indexOf(fullLine) === -1) {
+      decisionList.push(fullLine);
+    }
+    if (actionKw.test(bodyRaw) && actionList.indexOf(fullLine) === -1) {
+      actionList.push(fullLine);
+    }
+  }
+
+  // Filter bab kosong
+  const nonEmptyChapters = chapters.filter(function(c) { return c.items && c.items.length > 0; });
+  if (nonEmptyChapters.length === 0 && allItems.length > 0) {
+    nonEmptyChapters.push({
+      title: detectedJudul || 'Pokok Pembahasan Rapat',
+      items: allItems.map(function(txt) { return { sub: '', text: txt }; })
+    });
+  }
+
+  // Jika hanya ada 1 bab tapi itemnya banyak (>= 6) dan user tidak menulis heading bab, kelompokkan otomatis per 3-4 poin
+  const finalChapters = [];
+  if (nonEmptyChapters.length === 1 && nonEmptyChapters[0].items.length >= 6 && nonEmptyChapters[0].title === (detectedJudul || 'Pokok Pembahasan Rapat')) {
+    const items = nonEmptyChapters[0].items;
+    const chunkSize = Math.ceil(items.length / Math.min(3, Math.ceil(items.length / 3)));
+    const defaultNames = [
+      'Pokok Pembahasan & Evaluasi Utama',
+      'Ketentuan Teknis & Koordinasi Unit',
+      'Penanganan Kendala & Rencana Operasional'
+    ];
+    for (let c = 0; c < items.length; c += chunkSize) {
+      const idx = Math.floor(c / chunkSize);
+      finalChapters.push({
+        title: defaultNames[idx] || ('Topik Pembahasan ' + (idx + 1)),
+        items: items.slice(c, c + chunkSize)
+      });
+    }
+  } else {
+    for (let c = 0; c < nonEmptyChapters.length; c++) {
+      finalChapters.push(nonEmptyChapters[c]);
+    }
+  }
+
+  const pembahasanStr = finalChapters.map(function(ch, cIdx) {
+    const bullets = ch.items.map(function(it, bIdx) {
+      let label = it.sub;
+      if (!label) {
+        if (mode === 'formal') {
+          const words = it.text.replace(/[.!?]+$/, '').split(/\s+/).slice(0, 4).join(' ');
+          label = words.length >= 4 && words.length <= 42 ? words : ('Poin Bahasan ' + (bIdx + 1));
+        } else {
+          label = 'Poin ' + (bIdx + 1);
+        }
+      }
+      const skipFormalWrap = /^(?:pic|target|deadline|tenggat|waktu|tempat|lokasi|peserta|notulis)$/i.test(String(it.sub || '').trim());
+      const bodyOut = (mode === 'formal' && it.text.split(/\s+/).length <= 7 && it.sub && !skipFormalWrap)
+        ? ('Terkait ' + it.sub.toLowerCase() + ', disampaikan bahwa ' + it.text.charAt(0).toLowerCase() + it.text.slice(1))
+        : it.text;
+      return '• **' + label + ':** ' + bodyOut;
+    }).join('\n');
+    return (cIdx + 1) + '. ' + ch.title + '\n' + bullets;
+  }).join('\n\n');
+
+  const combinedTl = [];
+  actionList.forEach(function(a) { if (combinedTl.indexOf(a) === -1) combinedTl.push(a); });
+  decisionList.forEach(function(d) { if (combinedTl.indexOf(d) === -1) combinedTl.push(d); });
+  if (combinedTl.length === 0 && allItems.length > 0) {
+    allItems.slice(-Math.min(4, allItems.length)).forEach(function(it) { combinedTl.push(it); });
+  }
+  const finalDec = decisionList.length > 0 ? decisionList : combinedTl.slice(0, 4);
+
+  return {
+    judul_rapat: detectedJudul || 'Rapat Koordinasi & Evaluasi RSUD Rengasdengklok',
+    ringkasan_pembahasan: pembahasanStr,
+    poin_keputusan: finalDec.map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n'),
+    tindak_lanjut: combinedTl.map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n')
+  };
+}
+
+function buildStructuredNotulensiFromText_(rawText, judulHint, options) {
+  const opts = options || {};
+  const inputMode = opts.inputMode || 'transcript';
+  const styleMode = opts.styleMode === 'tidy' ? 'tidy' : 'formal';
   const cleanText = String(rawText || '').replace(/\r\n/g, '\n').trim();
   const cleanHint = isRawRecordingOrTranscriptFilename_(judulHint) ? '' : String(judulHint || '').trim();
   if (!cleanText) {
@@ -16478,6 +16799,10 @@ function buildStructuredNotulensiFromText_(rawText, judulHint) {
       poin_keputusan: '',
       tindak_lanjut: ''
     };
+  }
+
+  if (inputMode === 'raw_points') {
+    return buildStructuredNotulensiFromRawPointsGAS_(cleanText, cleanHint, styleMode);
   }
 
   // Deteksi khusus untuk transkrip Sosialisasi Kasus yang Tidak Dijamin BPJS Kesehatan (atau transkrip serupa)
@@ -16658,11 +16983,38 @@ function buildStructuredNotulensiFromText_(rawText, judulHint) {
   };
 }
 
+function buildNotulensiAiPromptGAS_(inputMode, styleMode, judulHint, sourceText, extraYoutubeNote) {
+  const styleInstruction = styleMode === 'tidy'
+    ? 'GAYA PENYESUAIAN — RAPIKAN FORMAT SAJA:\n- Pertahankan kalimat inti, angka, nama PIC, dan fakta asli pengguna tanpa menambah karangan.\n- Tata ulang menjadi Bab bernomor (1., 2., 3., ...) dan bullet "• **Sub-Judul:** Redaksi poin asli yang dirapikan ejaan & tanda bacanya.".\n- Gunakan judul bab asli dari catatan jika sudah ada.\n'
+    : 'GAYA PENYESUAIAN — KEMBANGKAN BAHASA FORMAL:\n- Kembangkan catatan/sumber menjadi kalimat laporan eksekutif formal, padat, dan sistematis sesuai standar tata naskah NOTULEN RSUD Rengasdengklok.\n- Jangan mengarang fakta/angka di luar sumber.\n- Kelompokkan menjadi 2-5 Bab bernomor (1., 2., 3., ...) dengan bullet "• **Sub-Judul Topik:** Penjelasan kalimat formal, lengkap, dan sistematis.".\n';
+
+  const modeDesc = inputMode === 'raw_points'
+    ? 'Sumber adalah CATATAN POIN-POIN PENTING / DATA MENTAH singkat dari notulis. Pastikan seluruh poin tercakup.'
+    : inputMode === 'youtube'
+      ? 'Sumber adalah VIDEO YOUTUBE (rekaman rapat/sosialisasi/webinar)' + (extraYoutubeNote ? ' disertai catatan tambahan dari notulis RSUD.' : '.')
+      : 'Sumber adalah transkrip rekaman rapat.';
+
+  return (
+    'Anda adalah Notulis Resmi RSUD Rengasdengklok (Pemerintah Kabupaten Karawang - Dinas Kesehatan).\n' +
+    modeDesc + '\n\n' +
+    styleInstruction + '\n' +
+    'Kembalikan HANYA JSON dengan key:\n' +
+    '1. "judul_rapat": string nama kegiatan/agenda rapat yang formal' + (judulHint ? (' (referensi agenda: "' + judulHint + '")') : '') + '.\n' +
+    '2. "ringkasan_pembahasan": string bagian Pembahasan per Bab bernomor (1., 2., ...) dan bullet "• **Sub-Judul Topik:** Uraian...".\n' +
+    '3. "poin_keputusan": array string berisi butir keputusan/kebijakan rapat.\n' +
+    '4. "tindak_lanjut": array string berisi butir KESIMPULAN DAN TINDAK LANJUT.\n\n' +
+    (sourceText ? ('Sumber Catatan / Transkrip:\n' + sourceText) : '')
+  );
+}
+
 function processNotulensiRapatAI(payload) {
   try {
     if (!payload) {
-      return { success: false, ok: false, message: 'Data input audio atau transkrip kosong.' };
+      return { success: false, ok: false, message: 'Data input kosong.' };
     }
+    const inputMode = (payload.inputMode === 'raw_points' || payload.inputMode === 'youtube') ? payload.inputMode : 'transcript';
+    const styleMode = payload.styleMode === 'tidy' ? 'tidy' : 'formal';
+    const youtubeUrl = String(payload.youtubeUrl || '').trim();
     const audioBase64 = String(payload.audioBase64 || '').trim();
     const audioMimeType = String(payload.audioMimeType || 'audio/mp3').trim();
     const audioFileName = String(payload.audioFileName || '').trim();
@@ -16674,7 +17026,152 @@ function processNotulensiRapatAI(payload) {
       geminiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || '';
     } catch (eProp) {}
 
-    // Jika GEMINI_API_KEY tersedia di Script Properties Google Apps Script, gunakan Gemini API untuk transkripsi audio & ringkasan gaya RSUD Rengasdengklok
+    // MODE KHUSUS: LINK YOUTUBE
+    if (inputMode === 'youtube') {
+      const videoId = extractYoutubeVideoIdGAS_(youtubeUrl);
+      if (!videoId) {
+        return {
+          success: false,
+          ok: false,
+          message: 'Link YouTube tidak valid. Gunakan format https://www.youtube.com/watch?v=... atau https://youtu.be/...'
+        };
+      }
+      const canonicalUrl = 'https://www.youtube.com/watch?v=' + videoId;
+      const ytMeta = fetchYoutubeOEmbedGAS_(canonicalUrl);
+      const videoLabel = ytMeta.title ? (ytMeta.title + (ytMeta.author ? (' (' + ytMeta.author + ')') : '')) : canonicalUrl;
+      let archiveText = '[Sumber YouTube]: ' + canonicalUrl +
+        (ytMeta.title ? ('\n[Judul Video]: ' + videoLabel) : '') +
+        (transcriptText ? ('\n\n[Catatan Tambahan Notulis]:\n' + transcriptText) : '');
+
+      // 1) Jika GEMINI_API_KEY aktif, kirim URL YouTube langsung melalui fileData
+      if (geminiKey) {
+        try {
+          const ytApiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(geminiKey);
+          const ytPrompt = buildNotulensiAiPromptGAS_(
+            'youtube',
+            styleMode,
+            judulHint || ytMeta.title,
+            transcriptText ? ('Catatan / Fokus Tambahan Notulis:\n' + transcriptText) : '',
+            !!transcriptText
+          );
+          const ytRes = UrlFetchApp.fetch(ytApiUrl, {
+            method: 'post',
+            contentType: 'application/json',
+            payload: JSON.stringify({
+              contents: [{
+                parts: [
+                  { fileData: { fileUri: canonicalUrl } },
+                  { text: ytPrompt }
+                ]
+              }],
+              generationConfig: { responseMimeType: 'application/json' }
+            }),
+            muteHttpExceptions: true
+          });
+          if (ytRes.getResponseCode() >= 200 && ytRes.getResponseCode() < 300) {
+            const ytJson = JSON.parse(ytRes.getContentText() || '{}');
+            const parts = (((ytJson.candidates || [])[0] || {}).content || {}).parts;
+            if (Array.isArray(parts) && parts[0] && parts[0].text) {
+              const parsed = JSON.parse(parts[0].text);
+              const kepArr = Array.isArray(parsed.poin_keputusan) ? parsed.poin_keputusan : [];
+              const tlArr = Array.isArray(parsed.tindak_lanjut) ? parsed.tindak_lanjut : [];
+              return {
+                success: true,
+                ok: true,
+                usedAI: true,
+                inputMode: 'youtube',
+                styleMode: styleMode,
+                youtubeTitle: ytMeta.title || '',
+                judul_rapat: judulHint || parsed.judul_rapat || ytMeta.title || 'Rapat Koordinasi RSUD Rengasdengklok',
+                transkrip_sumber: archiveText,
+                ringkasan_pembahasan: parsed.ringkasan_pembahasan || '',
+                poin_keputusan: kepArr.map(function(k, idx) { return (idx + 1) + '. ' + String(k).replace(/^\d+[\.\)]\s*/, ''); }).join('\n'),
+                tindak_lanjut: tlArr.map(function(t, idx) {
+                  if (typeof t === 'object' && t !== null) return (idx + 1) + '. ' + (t.tugas || '') + (t.pic ? (' (' + t.pic + ')') : '');
+                  return (idx + 1) + '. ' + String(t).replace(/^\d+[\.\)]\s*/, '');
+                }).join('\n')
+              };
+            }
+          }
+        } catch (eYtAi) {}
+      }
+
+      // 2) Fallback: ambil subtitle/caption YouTube
+      const captions = fetchYoutubeCaptionsGAS_(videoId);
+      if (captions) {
+        archiveText += '\n\n[Transkrip Subtitle YouTube]:\n' + captions;
+        const combinedSource = (transcriptText ? (transcriptText + '\n\n') : '') + captions;
+        if (geminiKey) {
+          try {
+            const capUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(geminiKey);
+            const capRes = UrlFetchApp.fetch(capUrl, {
+              method: 'post',
+              contentType: 'application/json',
+              payload: JSON.stringify({
+                contents: [{
+                  parts: [{ text: buildNotulensiAiPromptGAS_('youtube', styleMode, judulHint || ytMeta.title, combinedSource, !!transcriptText) }]
+                }],
+                generationConfig: { responseMimeType: 'application/json' }
+              }),
+              muteHttpExceptions: true
+            });
+            if (capRes.getResponseCode() >= 200 && capRes.getResponseCode() < 300) {
+              const capJson = JSON.parse(capRes.getContentText() || '{}');
+              const parts = (((capJson.candidates || [])[0] || {}).content || {}).parts;
+              if (Array.isArray(parts) && parts[0] && parts[0].text) {
+                const parsed = JSON.parse(parts[0].text);
+                const kepArr = Array.isArray(parsed.poin_keputusan) ? parsed.poin_keputusan : [];
+                const tlArr = Array.isArray(parsed.tindak_lanjut) ? parsed.tindak_lanjut : [];
+                return {
+                  success: true,
+                  ok: true,
+                  usedAI: true,
+                  inputMode: 'youtube',
+                  styleMode: styleMode,
+                  youtubeTitle: ytMeta.title || '',
+                  judul_rapat: judulHint || parsed.judul_rapat || ytMeta.title || 'Rapat Koordinasi RSUD Rengasdengklok',
+                  transkrip_sumber: archiveText,
+                  ringkasan_pembahasan: parsed.ringkasan_pembahasan || '',
+                  poin_keputusan: kepArr.map(function(k, idx) { return (idx + 1) + '. ' + String(k).replace(/^\d+[\.\)]\s*/, ''); }).join('\n'),
+                  tindak_lanjut: tlArr.map(function(t, idx) {
+                    if (typeof t === 'object' && t !== null) return (idx + 1) + '. ' + (t.tugas || '') + (t.pic ? (' (' + t.pic + ')') : '');
+                    return (idx + 1) + '. ' + String(t).replace(/^\d+[\.\)]\s*/, '');
+                  }).join('\n')
+                };
+              }
+            }
+          } catch (eCapAi) {}
+        }
+
+        const extractedCap = buildStructuredNotulensiFromText_(combinedSource, judulHint || ytMeta.title, {
+          inputMode: 'transcript',
+          styleMode: styleMode
+        });
+        return {
+          success: true,
+          ok: true,
+          inputMode: 'youtube',
+          styleMode: styleMode,
+          youtubeTitle: ytMeta.title || '',
+          judul_rapat: judulHint || ytMeta.title || extractedCap.judul_rapat,
+          transkrip_sumber: archiveText,
+          ringkasan_pembahasan: extractedCap.ringkasan_pembahasan,
+          poin_keputusan: extractedCap.poin_keputusan,
+          tindak_lanjut: extractedCap.tindak_lanjut
+        };
+      }
+
+      // Jika catatan tambahan ada, tetap beri info bahwa subtitle YouTube tidak bisa ditarik
+      return {
+        success: false,
+        ok: false,
+        message: 'Video YouTube tidak memiliki subtitle yang dapat diakses atau bersifat Privat' +
+          (!geminiKey ? ' (dan GEMINI_API_KEY belum diatur di Script Properties Apps Script)' : '') +
+          '. Pastikan video bersifat Publik, atau tempel transkrip/poin intinya pada tab Catatan Poin Mentah.'
+      };
+    }
+
+    // Jika GEMINI_API_KEY tersedia di Script Properties Google Apps Script, gunakan Gemini API
     if (geminiKey) {
       if (audioBase64) {
         const cleanB64 = audioBase64.indexOf(',') !== -1 ? audioBase64.split(',')[1] : audioBase64;
@@ -16711,14 +17208,7 @@ function processNotulensiRapatAI(payload) {
           payload: JSON.stringify({
             contents: [{
               parts: [{
-                text:
-                  'Anda adalah Notulis Resmi RSUD Rengasdengklok (Pemerintah Kabupaten Karawang - Dinas Kesehatan).\n' +
-                  'Olahlah transkrip rapat berikut menjadi JSON dengan key:\n' +
-                  '1. "judul_rapat": string nama kegiatan/agenda rapat yang formal.\n' +
-                  '2. "ringkasan_pembahasan": string bagian Pembahasan yang dibagi menjadi 3-5 Bab bernomor (1., 2., 3., 4.) dan di bawah tiap bab berisi bullet "• **Sub-Judul Topik:** Penjelasan kalimat formal, lengkap, dan sistematis." persis seperti gaya Notulen RSUD Rengasdengklok.\n' +
-                  '3. "poin_keputusan": array string berisi butir keputusan/kebijakan rapat.\n' +
-                  '4. "tindak_lanjut": array string berisi butir KESIMPULAN DAN TINDAK LANJUT dalam kalimat formal yang komprehensif.\n\n' +
-                  'Transkrip:\n' + transcriptText
+                text: buildNotulensiAiPromptGAS_(inputMode, styleMode, judulHint, transcriptText, false)
               }]
             }],
             generationConfig: {
@@ -16738,7 +17228,9 @@ function processNotulensiRapatAI(payload) {
               success: true,
               ok: true,
               usedAI: true,
-              judul_rapat: parsed.judul_rapat || judulHint || 'Rapat Koordinasi RSUD Rengasdengklok',
+              inputMode: inputMode,
+              styleMode: styleMode,
+              judul_rapat: judulHint || parsed.judul_rapat || 'Rapat Koordinasi RSUD Rengasdengklok',
               transkrip_sumber: transcriptText,
               ringkasan_pembahasan: parsed.ringkasan_pembahasan || '',
               poin_keputusan: kepArr.map(function(k, idx) { return (idx + 1) + '. ' + String(k).replace(/^\d+[\.\)]\s*/, ''); }).join('\n'),
@@ -16764,10 +17256,15 @@ function processNotulensiRapatAI(payload) {
         '3. Tindak lanjut: Admin Berkas dan Tim Koding melakukan verifikasi harian berkas yang belum lengkap dan berkoordinasi dengan DPJP terkait sebelum batas waktu pengajuan.';
     }
 
-    const extracted = buildStructuredNotulensiFromText_(transcriptText, judulHint);
+    const extracted = buildStructuredNotulensiFromText_(transcriptText, judulHint, {
+      inputMode: inputMode,
+      styleMode: styleMode
+    });
     return {
       success: true,
       ok: true,
+      inputMode: inputMode,
+      styleMode: styleMode,
       judul_rapat: extracted.judul_rapat,
       transkrip_sumber: transcriptText,
       ringkasan_pembahasan: extracted.ringkasan_pembahasan,

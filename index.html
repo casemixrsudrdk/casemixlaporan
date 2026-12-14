@@ -6771,56 +6771,155 @@
                 </div>
               </div>
 
-              <!-- STEP 2: UPLOAD AUDIO & UPLOAD TRANSKRIP -->
-              <div class="row g-3 mb-3">
-                <div class="col-lg-5">
-                  <div class="p-3 bg-white rounded-3 border h-100 d-flex flex-column justify-content-between">
-                    <div>
-                      <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="form-label small fw-bold mb-0 text-dark">
-                          <i class="fa-solid fa-file-audio text-primary me-1.5"></i>1. Upload File Audio Rapat
-                        </label>
-                        <span class="small text-muted" style="font-size:0.7rem;">MP3, WAV, M4A, OGG, WebM</span>
-                      </div>
-                      <input type="file" id="ntl-audio-input" class="form-control form-control-sm mb-2" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac" onchange="handleNotulensiAudioUpload(event)">
-                      <div id="ntl-audio-preview-wrap" class="d-none p-2 rounded border bg-light mb-2">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                          <span class="small fw-semibold text-truncate" id="ntl-audio-filename-lbl" style="max-width:220px;">audio.mp3</span>
-                          <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" style="font-size:0.72rem;" onclick="hapusAudioNotulensiTerpilih()">Hapus Audio</button>
-                        </div>
-                        <audio id="ntl-audio-player" controls class="w-100" style="height:34px;"></audio>
-                      </div>
-                      <div class="small text-muted" style="font-size:0.72rem;">
-                        Unggah rekaman suara rapat untuk ditranskripsi otomatis menjadi teks dan diringkas menjadi dokumen NOTULEN resmi RSUD Rengasdengklok.
-                      </div>
-                    </div>
-                    <div class="mt-2.5 pt-2 border-top">
-                      <div class="d-flex justify-content-between align-items-center mb-1.5">
-                        <label class="form-label small fw-bold mb-0 text-dark">
-                          <i class="fa-solid fa-file-arrow-up text-success me-1.5"></i>2. Upload File Transkrip Mentah
-                        </label>
-                        <span class="small text-muted" style="font-size:0.7rem;">.MD, .TXT, .DOC, .DOCX, .CSV</span>
-                      </div>
-                      <input type="file" id="ntl-transcript-file-input" class="form-control form-control-sm" accept=".txt,.md,.csv,.json,.doc,.docx,text/plain" onchange="handleNotulensiTranscriptFileUpload(event)">
+              <!-- STEP 2: SUMBER INPUT NOTULENSI (AUDIO/TRANSKRIP, POIN MENTAH, ATAU LINK YOUTUBE) -->
+              <div class="p-3 bg-white rounded-3 border mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2.5 mb-2.5 border-bottom">
+                  <div class="d-flex flex-wrap align-items-center gap-1.5" role="tablist" aria-label="Mode Sumber Notulensi">
+                    <button type="button" id="ntl-tab-transcript" class="btn btn-sm btn-primary py-1 px-2.5 fw-semibold" style="font-size:0.75rem;" onclick="setNotulensiInputMode('transcript')">
+                      <i class="fa-solid fa-microphone-lines me-1"></i>Audio / Transkrip
+                    </button>
+                    <button type="button" id="ntl-tab-raw_points" class="btn btn-sm btn-outline-secondary py-1 px-2.5 fw-semibold" style="font-size:0.75rem;" onclick="setNotulensiInputMode('raw_points')">
+                      <i class="fa-solid fa-list-ul me-1"></i>Catatan Poin / Data Mentah
+                    </button>
+                    <button type="button" id="ntl-tab-youtube" class="btn btn-sm btn-outline-secondary py-1 px-2.5 fw-semibold" style="font-size:0.75rem;" onclick="setNotulensiInputMode('youtube')">
+                      <i class="fa-brands fa-youtube text-danger me-1"></i>Link YouTube
+                    </button>
+                  </div>
+                  <div class="d-flex flex-wrap align-items-center gap-1.5">
+                    <span class="small fw-bold text-secondary" style="font-size:0.7rem;">GAYA PENYESUAIAN:</span>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Gaya Penyesuaian Format">
+                      <button type="button" id="ntl-style-tidy" class="btn btn-outline-secondary py-1 px-2" style="font-size:0.72rem;" onclick="setNotulensiStyleMode('tidy')" title="Pertahankan kalimat asli pengguna, rapikan ke struktur Bab & penomoran RSUD">
+                        <i class="fa-solid fa-align-left me-1"></i>Rapikan Format
+                      </button>
+                      <button type="button" id="ntl-style-formal" class="btn btn-primary py-1 px-2" style="font-size:0.72rem;" onclick="setNotulensiStyleMode('formal')" title="Kembangkan catatan mentah menjadi bahasa laporan formal standar RSUD Rengasdengklok">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Kembangkan Bahasa Formal
+                      </button>
                     </div>
                   </div>
                 </div>
 
-                <div class="col-lg-7">
-                  <div class="p-3 bg-white rounded-3 border h-100 d-flex flex-column">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
-                      <label class="form-label small fw-bold mb-0 text-dark">
-                        <i class="fa-solid fa-align-left text-secondary me-1.5"></i>Teks Transkrip Mentah / Catatan Rekaman Rapat
-                      </label>
-                      <button type="button" id="ntl-btn-process-ai" class="btn-donezo-primary py-1 px-3" style="font-size:0.76rem;" onclick="prosesRingkasNotulensiOtomatis()">
-                        <i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis
-                      </button>
-                    </div>
-                    <textarea id="ntl-transkrip-sumber" class="form-control form-control-sm flex-grow-1" rows="5" placeholder="Unggah file transkrip (.md/.txt) atau tempel transkrip mentah rapat di sini, lalu klik 'Proses & Ringkas Notulensi Otomatis' untuk menyusun Pembahasan per Bab & Kesimpulan Tindak Lanjut..."></textarea>
-                    <div id="ntl-ai-status-bar" class="small text-muted mt-1.5" style="font-size:0.72rem;">
-                      Otomatis menyusun format Notulen RSUD Rengasdengklok: Pembahasan per Bab bernomor + sub-poin cetak tebal serta Kesimpulan dan Tindak Lanjut.
+                <!-- MODE 1: AUDIO / TRANSKRIP REKAMAN -->
+                <div id="ntl-mode-panel-transcript" class="row g-3">
+                  <div class="col-lg-5">
+                    <div class="p-2.5 bg-light rounded-3 border h-100 d-flex flex-column justify-content-between">
+                      <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                          <label class="form-label small fw-bold mb-0 text-dark">
+                            <i class="fa-solid fa-file-audio text-primary me-1.5"></i>1. Upload File Audio Rapat
+                          </label>
+                          <span class="small text-muted" style="font-size:0.7rem;">MP3, WAV, M4A, OGG, WebM</span>
+                        </div>
+                        <input type="file" id="ntl-audio-input" class="form-control form-control-sm mb-2" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac" onchange="handleNotulensiAudioUpload(event)">
+                        <div id="ntl-audio-preview-wrap" class="d-none p-2 rounded border bg-white mb-2">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small fw-semibold text-truncate" id="ntl-audio-filename-lbl" style="max-width:220px;">audio.mp3</span>
+                            <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" style="font-size:0.72rem;" onclick="hapusAudioNotulensiTerpilih()">Hapus Audio</button>
+                          </div>
+                          <audio id="ntl-audio-player" controls class="w-100" style="height:34px;"></audio>
+                        </div>
+                        <div class="small text-muted" style="font-size:0.72rem;">
+                          Unggah rekaman suara rapat untuk ditranskripsi otomatis dan diringkas menjadi dokumen NOTULEN resmi RSUD Rengasdengklok.
+                        </div>
+                      </div>
+                      <div class="mt-2.5 pt-2 border-top">
+                        <div class="d-flex justify-content-between align-items-center mb-1.5">
+                          <label class="form-label small fw-bold mb-0 text-dark">
+                            <i class="fa-solid fa-file-arrow-up text-success me-1.5"></i>2. Upload File Transkrip Mentah
+                          </label>
+                          <span class="small text-muted" style="font-size:0.7rem;">.MD, .TXT, .DOC, .DOCX, .CSV</span>
+                        </div>
+                        <input type="file" id="ntl-transcript-file-input" class="form-control form-control-sm" accept=".txt,.md,.csv,.json,.doc,.docx,text/plain" onchange="handleNotulensiTranscriptFileUpload(event)">
+                      </div>
                     </div>
                   </div>
+                  <div class="col-lg-7">
+                    <div class="h-100 d-flex flex-column">
+                      <label class="form-label small fw-bold mb-1.5 text-dark">
+                        <i class="fa-solid fa-align-left text-secondary me-1.5"></i>Teks Transkrip Mentah / Catatan Rekaman Rapat
+                      </label>
+                      <textarea id="ntl-transkrip-sumber" class="form-control form-control-sm flex-grow-1" rows="6" placeholder="Unggah file transkrip (.md/.txt) atau tempel transkrip mentah rapat di sini, lalu klik tombol proses di bawah..."></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- MODE 2: CATATAN POIN PENTING / DATA MENTAH -->
+                <div id="ntl-mode-panel-raw_points" class="d-none">
+                  <div class="row g-3">
+                    <div class="col-lg-8">
+                      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
+                        <label class="form-label small fw-bold mb-0 text-dark">
+                          <i class="fa-solid fa-pen-to-square text-primary me-1.5"></i>Catatan Poin-Poin Penting / Data Mentah Rapat
+                        </label>
+                        <button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2" style="font-size:0.72rem;" onclick="isiContohPoinMentahNotulensi()">
+                          <i class="fa-regular fa-lightbulb me-1"></i>Muat Contoh Poin Mentah
+                        </button>
+                      </div>
+                      <textarea id="ntl-raw-points-input" class="form-control form-control-sm" rows="7" placeholder="Ketik atau tempel poin-poin singkat rapat di sini (tanpa perlu transkrip panjang)...&#10;Contoh:&#10;# Evaluasi Kelengkapan Berkas Klaim&#10;- Resume medis ranap msh byk blm ttd DPJP&#10;- Penunjang lab &amp; radiologi wajib dilampirkan sblm pengajuan&#10;&#10;Tindak Lanjut:&#10;- Admin berkas cek harian berkas belum lengkap (PIC: Admin Berkas, target setiap Jumat)"></textarea>
+                    </div>
+                    <div class="col-lg-4">
+                      <div class="p-2.5 bg-light rounded-3 border h-100 small text-secondary" style="font-size:0.73rem; line-height:1.5;">
+                        <div class="fw-bold text-dark mb-1.5"><i class="fa-solid fa-circle-info text-primary me-1"></i>Panduan Cepat Format Mentah</div>
+                        <ul class="mb-2 ps-3">
+                          <li>Tulis bebas per baris atau pakai <code>-</code> / <code>•</code> / <code>1.</code></li>
+                          <li>Gunakan <code># Judul Bab</code> atau akhiri baris dengan <code>:</code> untuk membuat <b>Bab Bernomor</b>.</li>
+                          <li>Pola <code>Sub-Topik: uraian</code> otomatis dicetak tebal <b>• Sub-Topik:</b>.</li>
+                          <li>Seksi <code>Keputusan:</code> dan <code>Tindak Lanjut:</code> otomatis masuk ke Bagian B &amp; C.</li>
+                        </ul>
+                        <div class="p-2 rounded bg-white border text-dark" style="font-size:0.7rem;">
+                          <b>Rapikan Format:</b> menjaga kalimat asli Anda.<br>
+                          <b>Kembangkan Bahasa Formal:</b> menyusun redaksi resmi tata naskah RSUD.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- MODE 3: LINK YOUTUBE -->
+                <div id="ntl-mode-panel-youtube" class="d-none">
+                  <div class="row g-3">
+                    <div class="col-lg-7">
+                      <label class="form-label small fw-bold mb-1 text-dark">
+                        <i class="fa-brands fa-youtube text-danger me-1.5"></i>Tautan / Link Video YouTube (Publik) *
+                      </label>
+                      <input type="url" id="ntl-youtube-url-input" class="form-control form-control-sm mb-2" placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..." oninput="handleNotulensiYoutubeInput()">
+                      <div id="ntl-youtube-preview-card" class="d-none p-2 rounded border bg-light mb-2">
+                        <div class="d-flex align-items-center gap-2.5">
+                          <img id="ntl-youtube-thumb" src="" alt="Thumbnail YouTube" style="width:92px; height:52px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;">
+                          <div class="min-w-0 flex-grow-1">
+                            <div class="small fw-bold text-dark text-truncate" id="ntl-youtube-id-lbl">Video YouTube Terdeteksi</div>
+                            <a id="ntl-youtube-open-link" href="#" target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none" style="font-size:0.72rem;">Buka video di tab baru</a>
+                          </div>
+                        </div>
+                      </div>
+                      <label class="form-label small fw-bold mb-1 text-dark">
+                        <i class="fa-solid fa-note-sticky text-secondary me-1.5"></i>Catatan / Fokus Tambahan Internal RSUD (Opsional)
+                      </label>
+                      <textarea id="ntl-youtube-extra-notes" class="form-control form-control-sm" rows="3" placeholder="Opsional: tambahkan poin khusus internal RSUD, arahan pimpinan, atau nama PIC yang ingin ikut dimasukkan ke dalam notulen..."></textarea>
+                    </div>
+                    <div class="col-lg-5">
+                      <div class="p-2.5 bg-light rounded-3 border h-100 small text-secondary" style="font-size:0.73rem; line-height:1.5;">
+                        <div class="fw-bold text-dark mb-1.5"><i class="fa-brands fa-youtube text-danger me-1"></i>Cara Kerja Notulensi dari YouTube</div>
+                        <ul class="mb-2 ps-3">
+                          <li>Cocok untuk rekaman webinar, sosialisasi BPJS/Kemenkes, atau rekaman rapat yang diunggah ke YouTube.</li>
+                          <li>Sistem membaca isi video melalui <b>Gemini AI</b> dan/atau <b>subtitle otomatis YouTube</b> lalu menyusunnya ke format resmi RSUD Rengasdengklok.</li>
+                          <li>Mendukung tautan <code>youtube.com/watch</code>, <code>youtu.be</code>, <code>youtube.com/live</code>, dan <code>shorts</code>.</li>
+                        </ul>
+                        <div class="p-2 rounded bg-white border text-dark" style="font-size:0.7rem;">
+                          <b>Catatan:</b> Video harus bersifat <b>Publik</b> (bukan Privat). Jika video privat, salin poin/transkripnya ke tab <b>Catatan Poin / Data Mentah</b>.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- BAR PROSES & STATUS STEP 2 -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2.5 border-top">
+                  <div id="ntl-ai-status-bar" class="small text-muted flex-grow-1" style="font-size:0.73rem;">
+                    Otomatis menyusun format Notulen RSUD Rengasdengklok: Pembahasan per Bab bernomor + sub-poin cetak tebal serta Kesimpulan dan Tindak Lanjut.
+                  </div>
+                  <button type="button" id="ntl-btn-process-ai" class="btn-donezo-primary py-1.5 px-3" style="font-size:0.78rem;" onclick="prosesRingkasNotulensiOtomatis()">
+                    <i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis
+                  </button>
                 </div>
               </div>
 
@@ -30012,6 +30111,14 @@
     document.getElementById('ntl-notulis-rapat').value = (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.fullName || currentUser.username || 'Tim Casemix') : 'Tim Casemix';
     document.getElementById('ntl-peserta-rapat').value = 'Tim Casemix, Coder, Admin Berkas, & Verifikator';
     document.getElementById('ntl-transkrip-sumber').value = '';
+    const rawPtsEl = document.getElementById('ntl-raw-points-input');
+    if (rawPtsEl) rawPtsEl.value = '';
+    const ytUrlEl = document.getElementById('ntl-youtube-url-input');
+    if (ytUrlEl) ytUrlEl.value = '';
+    const ytNotesEl = document.getElementById('ntl-youtube-extra-notes');
+    if (ytNotesEl) ytNotesEl.value = '';
+    const ytCard = document.getElementById('ntl-youtube-preview-card');
+    if (ytCard) ytCard.classList.add('d-none');
     document.getElementById('ntl-ringkasan-pembahasan').value = '';
     document.getElementById('ntl-poin-keputusan').value = '';
     document.getElementById('ntl-tindak-lanjut').value = '';
@@ -30220,7 +30327,121 @@
     reader.readAsDataURL(file);
   }
 
+  let _notulensiInputMode = 'transcript'; // 'transcript' | 'raw_points' | 'youtube'
+  let _notulensiStyleMode = 'formal'; // 'tidy' | 'formal'
+
+  function getNotulensiProcessButtonHtml_() {
+    if (_notulensiInputMode === 'raw_points') {
+      return _notulensiStyleMode === 'tidy'
+        ? '<i class="fa-solid fa-align-left me-1"></i> Rapikan ke Format Notulen Resmi'
+        : '<i class="fa-solid fa-wand-magic-sparkles me-1"></i> Sesuaikan &amp; Formalkan Notulen';
+    }
+    if (_notulensiInputMode === 'youtube') {
+      return '<i class="fa-brands fa-youtube me-1"></i> Buat Notulen dari Link YouTube';
+    }
+    return '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
+  }
+
+  function setNotulensiInputMode(mode) {
+    _notulensiInputMode = (mode === 'raw_points' || mode === 'youtube') ? mode : 'transcript';
+    const modes = ['transcript', 'raw_points', 'youtube'];
+    modes.forEach(function(m) {
+      const tabBtn = document.getElementById('ntl-tab-' + m);
+      const panel = document.getElementById('ntl-mode-panel-' + m);
+      if (tabBtn) {
+        tabBtn.classList.toggle('btn-primary', m === _notulensiInputMode);
+        tabBtn.classList.toggle('btn-outline-secondary', m !== _notulensiInputMode);
+      }
+      if (panel) {
+        panel.classList.toggle('d-none', m !== _notulensiInputMode);
+      }
+    });
+    const procBtn = document.getElementById('ntl-btn-process-ai');
+    if (procBtn && !procBtn.disabled) {
+      procBtn.innerHTML = getNotulensiProcessButtonHtml_();
+    }
+  }
+
+  function setNotulensiStyleMode(style) {
+    _notulensiStyleMode = style === 'tidy' ? 'tidy' : 'formal';
+    const tidyBtn = document.getElementById('ntl-style-tidy');
+    const formalBtn = document.getElementById('ntl-style-formal');
+    if (tidyBtn) {
+      tidyBtn.classList.toggle('btn-primary', _notulensiStyleMode === 'tidy');
+      tidyBtn.classList.toggle('btn-outline-secondary', _notulensiStyleMode !== 'tidy');
+    }
+    if (formalBtn) {
+      formalBtn.classList.toggle('btn-primary', _notulensiStyleMode === 'formal');
+      formalBtn.classList.toggle('btn-outline-secondary', _notulensiStyleMode !== 'formal');
+    }
+    const procBtn = document.getElementById('ntl-btn-process-ai');
+    if (procBtn && !procBtn.disabled) {
+      procBtn.innerHTML = getNotulensiProcessButtonHtml_();
+    }
+  }
+
+  function extractYoutubeVideoIdClient_(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!s) return '';
+    const patterns = [
+      /(?:youtube\.com\/watch\?[^#\s]*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/live\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/i,
+      /^([A-Za-z0-9_-]{11})$/
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const m = s.match(patterns[i]);
+      if (m && m[1]) return m[1];
+    }
+    return '';
+  }
+
+  function handleNotulensiYoutubeInput() {
+    const inp = document.getElementById('ntl-youtube-url-input');
+    const card = document.getElementById('ntl-youtube-preview-card');
+    const thumb = document.getElementById('ntl-youtube-thumb');
+    const idLbl = document.getElementById('ntl-youtube-id-lbl');
+    const openLink = document.getElementById('ntl-youtube-open-link');
+    const urlVal = inp ? inp.value.trim() : '';
+    const vid = extractYoutubeVideoIdClient_(urlVal);
+    if (!vid) {
+      if (card) card.classList.add('d-none');
+      return;
+    }
+    const canonical = 'https://www.youtube.com/watch?v=' + vid;
+    if (thumb) thumb.src = 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg';
+    if (idLbl) idLbl.innerText = 'Video YouTube Valid (ID: ' + vid + ')';
+    if (openLink) openLink.href = canonical;
+    if (card) card.classList.remove('d-none');
+  }
+
+  function isiContohPoinMentahNotulensi() {
+    setNotulensiInputMode('raw_points');
+    document.getElementById('ntl-judul-rapat').value = 'Evaluasi Kelengkapan Berkas Klaim & Percepatan Pending BPJS';
+    const rawEl = document.getElementById('ntl-raw-points-input');
+    if (rawEl) {
+      rawEl.value =
+        '# Evaluasi Kelengkapan Berkas Rawat Inap & Rawat Jalan\n' +
+        '- Resume Medis: msh ada berkas ranap yg blm ditandatangani DPJP sblm pasien pulang\n' +
+        '- Hasil Penunjang: berkas lab, radiologi, dan laporan operasi wajib terlampir di PDF klaim\n' +
+        '- Konsul Internal: berkas konsul internal menginduk ke PDF SEP utama dan tdk perlu validasi terpisah\n\n' +
+        '# Penanganan Klaim Pending & Revisi Koding\n' +
+        '- Konfirmasi DPJP: tim coder segera koordinasi dgn DPJP bila diagnosa sekunder blm lengkap\n' +
+        '- Folder Revisi: upload file revisi pending wajib masuk ke folder Pending Tahap 1/Tahap 2\n\n' +
+        'Keputusan:\n' +
+        '- Seluruh unit wajib melengkapi berkas maksimal H+2 setelah pasien pulang\n' +
+        '- Validasi berkas harian dilakukan sebelum jam 14.00 WIB\n\n' +
+        'Tindak Lanjut:\n' +
+        '- Admin Berkas rekap daftar berkas belum lengkap setiap sore (PIC: Admin Berkas, target harian)\n' +
+        '- Tim Koding selesaikan revisi klaim pending bulan berjalan paling lambat hari Jumat (PIC: Koordinator Coder)\n' +
+        '- Sosialisasi ulang alur kelengkapan berkas ke perawat ruangan dan poli (PIC: Tim Casemix)';
+    }
+    const statusEl = document.getElementById('ntl-ai-status-bar');
+    if (statusEl) {
+      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-circle-info me-1"></i>Contoh catatan poin mentah dimuat. Pilih gaya <b>Rapikan Format</b> atau <b>Kembangkan Bahasa Formal</b>, lalu klik tombol proses.</span>';
+    }
+  }
+
   function isiContohTranskripRapatCasemix() {
+    setNotulensiInputMode('transcript');
     document.getElementById('ntl-judul-rapat').value = 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
     document.getElementById('ntl-tanggal-rapat').value = '2026-12-03';
     document.getElementById('ntl-waktu-rapat').value = '10.30 - selesai';
@@ -30238,7 +30459,232 @@
     prosesRingkasNotulensiOtomatis();
   }
 
-  function extractStructuredNotulensiClient_(rawText, judulHint) {
+  function formalizeRawNoteSentenceClient_(text, styleMode) {
+    let s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (styleMode === 'formal') {
+      s = s
+        .replace(/\byg\b/gi, 'yang')
+        .replace(/\bdgn\b|\bdg\b/gi, 'dengan')
+        .replace(/\butk\b|\buntk\b/gi, 'untuk')
+        .replace(/\btdk\b|\btak\b|\bgak\b|\bga\b/gi, 'tidak')
+        .replace(/\bsdh\b|\budh\b/gi, 'sudah')
+        .replace(/\bblm\b/gi, 'belum')
+        .replace(/\btsb\b/gi, 'tersebut')
+        .replace(/\bkrn\b/gi, 'karena')
+        .replace(/\bdlm\b/gi, 'dalam')
+        .replace(/\btgl\b/gi, 'tanggal')
+        .replace(/\bpx\b/gi, 'pasien')
+        .replace(/\branap\b/gi, 'Rawat Inap')
+        .replace(/\brajal\b/gi, 'Rawat Jalan')
+        .replace(/\bjd\b/gi, 'menjadi')
+        .replace(/\bbgt\b/gi, 'sangat')
+        .replace(/\bskrg\b/gi, 'saat ini')
+        .replace(/\bkmrn\b/gi, 'kemarin')
+        .replace(/\bhrs\b/gi, 'harus')
+        .replace(/\bspy\b/gi, 'agar')
+        .replace(/\bttg\b/gi, 'mengenai')
+        .replace(/\bsbg\b/gi, 'sebagai')
+        .replace(/\bmsh\b/gi, 'masih')
+        .replace(/\bbyk\b/gi, 'banyak')
+        .replace(/\bsblm\b/gi, 'sebelum')
+        .replace(/\bttd\b/gi, 'tanda tangan');
+    }
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (!/[.!?]$/.test(s)) s += '.';
+    return s;
+  }
+
+  function buildStructuredNotulensiFromRawPointsClient_(cleanText, cleanHint, styleMode) {
+    const mode = styleMode === 'tidy' ? 'tidy' : 'formal';
+    const rawLines = cleanText.split('\n');
+    let detectedJudul = cleanHint;
+    const chapters = [];
+    let currentChapter = null;
+    let activeSection = 'pembahasan';
+    const decisionList = [];
+    const actionList = [];
+    const allItems = [];
+
+    const ensureChapter = function(title) {
+      const cleanTitle = String(title || '').replace(/^[\d.\-#*•\s]+/, '').replace(/[:\s]+$/, '').trim();
+      const chap = { title: cleanTitle || 'Pokok Pembahasan Rapat', items: [] };
+      chapters.push(chap);
+      currentChapter = chap;
+      return chap;
+    };
+
+    const decisionKw = /\b(?:sepakat|disepakati|diputuskan|keputusan|ditetapkan|menetapkan|disetujui|wajib|harus|kebijakan|aturan|ketentuan|standar|diberlakukan|mulai\s+berlaku)\b/i;
+    const actionKw = /\b(?:tindak\s*lanjut|action\s*item|rtl|pic|target|deadline|tenggat|segera|maksimal|ditugaskan|koordinator|koordinasi|menyiapkan|menyelesaikan|verifikasi|revisi|cek|mengecek|evaluasi|sosialisasi|distribusi|jadwalkan|penjadwalan|perbaikan|pengajuan|akan\s+di)\b/i;
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const raw = rawLines[i].trim();
+      if (!raw) continue;
+
+      const mJudul = raw.match(/^(?:agenda|topik|judul|perihal|kegiatan|rapat)\s*[:\-]\s*(.+)$/i);
+      if (mJudul && mJudul[1]) {
+        if (!detectedJudul) detectedJudul = mJudul[1].trim();
+        continue;
+      }
+      if (/^(?:tanggal|waktu|tempat|peserta|pimpinan|notulis)\s*[:\-]/i.test(raw) && raw.length < 95) {
+        continue;
+      }
+
+      const strippedHeading = raw.replace(/^#+\s*/, '').replace(/^\*+|\*+$/g, '').replace(/[:\-]+$/, '').trim();
+      if (/^(?:keputusan|poin\s+keputusan|hasil\s+keputusan|kesepakatan)$/i.test(strippedHeading)) {
+        activeSection = 'keputusan';
+        continue;
+      }
+      if (/^(?:kesimpulan|tindak\s*lanjut|kesimpulan\s*(?:&|dan)\s*tindak\s*lanjut|action\s*item|rtl|rencana\s+tindak\s+lanjut)$/i.test(strippedHeading)) {
+        activeSection = 'tindak_lanjut';
+        continue;
+      }
+      if (/^(?:pembahasan|pokok\s+pembahasan|isi\s+rapat|catatan\s+rapat|poin\s+penting)$/i.test(strippedHeading)) {
+        activeSection = 'pembahasan';
+        continue;
+      }
+
+      const isBulletLine = /^(?:[\-\*•–—]+|\d+[\.\)]|[a-zA-Z][\.\)])\s+/.test(raw);
+      const isMarkdownHeader = /^#{1,3}\s+/.test(raw);
+      const isColonHeader = !isBulletLine && /:\s*$/.test(raw) && raw.length <= 85 && !/^https?:/i.test(raw);
+      const isBabHeader = /^bab\s+[0-9ivx]+/i.test(raw);
+      const isAllCapsHeader = !isBulletLine && raw.length >= 4 && raw.length <= 65 && raw === raw.toUpperCase() && /[A-Z]/.test(raw);
+
+      if (isMarkdownHeader || isColonHeader || isBabHeader || isAllCapsHeader) {
+        activeSection = 'pembahasan';
+        ensureChapter(strippedHeading);
+        continue;
+      }
+
+      const bodyRaw = raw.replace(/^(?:[\-\*•–—]+|\d+[\.\)]|[a-zA-Z][\.\)])\s*/, '').trim();
+      if (!bodyRaw) continue;
+
+      const mInlineDec = bodyRaw.match(/^(?:keputusan|disepakati|sepakat)\s*[:\-]\s*(.+)$/i);
+      if (mInlineDec && mInlineDec[1]) {
+        const decTxt = formalizeRawNoteSentenceClient_(mInlineDec[1], mode);
+        if (decisionList.indexOf(decTxt) === -1) decisionList.push(decTxt);
+        if (!currentChapter) ensureChapter('Pokok Pembahasan Rapat');
+        currentChapter.items.push({ sub: 'Keputusan Rapat', text: decTxt });
+        allItems.push(decTxt);
+        continue;
+      }
+      const mInlineAct = bodyRaw.match(/^(?:tindak\s*lanjut|tl|action|rtl)\s*[:\-]\s*(.+)$/i);
+      if (mInlineAct && mInlineAct[1]) {
+        const actTxt = formalizeRawNoteSentenceClient_(mInlineAct[1], mode);
+        if (actionList.indexOf(actTxt) === -1) actionList.push(actTxt);
+        allItems.push(actTxt);
+        continue;
+      }
+
+      if (activeSection === 'keputusan') {
+        const decTxt = formalizeRawNoteSentenceClient_(bodyRaw, mode);
+        if (decisionList.indexOf(decTxt) === -1) decisionList.push(decTxt);
+        allItems.push(decTxt);
+        continue;
+      }
+      if (activeSection === 'tindak_lanjut') {
+        const actTxt = formalizeRawNoteSentenceClient_(bodyRaw, mode);
+        if (actionList.indexOf(actTxt) === -1) actionList.push(actTxt);
+        allItems.push(actTxt);
+        continue;
+      }
+
+      let subTitle = '';
+      let contentText = bodyRaw;
+      const mColon = bodyRaw.match(/^([^:]{2,55}):\s+(.+)$/);
+      const mDash = !mColon ? bodyRaw.match(/^([^-–—]{2,45})\s+[-–—]\s+(.+)$/) : null;
+      if (mColon && !/^https?$/i.test(mColon[1].trim()) && !/^\d{1,2}$/.test(mColon[1].trim())) {
+        subTitle = mColon[1].replace(/\*\*/g, '').trim();
+        contentText = mColon[2].trim();
+      } else if (mDash && mDash[1].trim().split(/\s+/).length <= 6) {
+        subTitle = mDash[1].replace(/\*\*/g, '').trim();
+        contentText = mDash[2].trim();
+      }
+
+      const formattedContent = formalizeRawNoteSentenceClient_(contentText, mode);
+      if (!currentChapter) ensureChapter(detectedJudul || 'Pokok Pembahasan Rapat');
+      currentChapter.items.push({ sub: subTitle, text: formattedContent });
+      const fullLine = subTitle ? (subTitle + ': ' + formattedContent) : formattedContent;
+      allItems.push(fullLine);
+
+      if (decisionKw.test(bodyRaw) && decisionList.indexOf(fullLine) === -1) {
+        decisionList.push(fullLine);
+      }
+      if (actionKw.test(bodyRaw) && actionList.indexOf(fullLine) === -1) {
+        actionList.push(fullLine);
+      }
+    }
+
+    const nonEmptyChapters = chapters.filter(function(c) { return c.items && c.items.length > 0; });
+    if (nonEmptyChapters.length === 0 && allItems.length > 0) {
+      nonEmptyChapters.push({
+        title: detectedJudul || 'Pokok Pembahasan Rapat',
+        items: allItems.map(function(txt) { return { sub: '', text: txt }; })
+      });
+    }
+
+    const finalChapters = [];
+    if (nonEmptyChapters.length === 1 && nonEmptyChapters[0].items.length >= 6 && nonEmptyChapters[0].title === (detectedJudul || 'Pokok Pembahasan Rapat')) {
+      const items = nonEmptyChapters[0].items;
+      const chunkSize = Math.ceil(items.length / Math.min(3, Math.ceil(items.length / 3)));
+      const defaultNames = [
+        'Pokok Pembahasan & Evaluasi Utama',
+        'Ketentuan Teknis & Koordinasi Unit',
+        'Penanganan Kendala & Rencana Operasional'
+      ];
+      for (let c = 0; c < items.length; c += chunkSize) {
+        const idx = Math.floor(c / chunkSize);
+        finalChapters.push({
+          title: defaultNames[idx] || ('Topik Pembahasan ' + (idx + 1)),
+          items: items.slice(c, c + chunkSize)
+        });
+      }
+    } else {
+      for (let c = 0; c < nonEmptyChapters.length; c++) {
+        finalChapters.push(nonEmptyChapters[c]);
+      }
+    }
+
+    const pembahasanStr = finalChapters.map(function(ch, cIdx) {
+      const bullets = ch.items.map(function(it, bIdx) {
+        let label = it.sub;
+        if (!label) {
+          if (mode === 'formal') {
+            const words = it.text.replace(/[.!?]+$/, '').split(/\s+/).slice(0, 4).join(' ');
+            label = words.length >= 4 && words.length <= 42 ? words : ('Poin Bahasan ' + (bIdx + 1));
+          } else {
+            label = 'Poin ' + (bIdx + 1);
+          }
+        }
+        const skipFormalWrap = /^(?:pic|target|deadline|tenggat|waktu|tempat|lokasi|peserta|notulis)$/i.test(String(it.sub || '').trim());
+        const bodyOut = (mode === 'formal' && it.text.split(/\s+/).length <= 7 && it.sub && !skipFormalWrap)
+          ? ('Terkait ' + it.sub.toLowerCase() + ', disampaikan bahwa ' + it.text.charAt(0).toLowerCase() + it.text.slice(1))
+          : it.text;
+        return '• **' + label + ':** ' + bodyOut;
+      }).join('\n');
+      return (cIdx + 1) + '. ' + ch.title + '\n' + bullets;
+    }).join('\n\n');
+
+    const combinedTl = [];
+    actionList.forEach(function(a) { if (combinedTl.indexOf(a) === -1) combinedTl.push(a); });
+    decisionList.forEach(function(d) { if (combinedTl.indexOf(d) === -1) combinedTl.push(d); });
+    if (combinedTl.length === 0 && allItems.length > 0) {
+      allItems.slice(-Math.min(4, allItems.length)).forEach(function(it) { combinedTl.push(it); });
+    }
+    const finalDec = decisionList.length > 0 ? decisionList : combinedTl.slice(0, 4);
+
+    return {
+      judul_rapat: detectedJudul || 'Rapat Koordinasi & Evaluasi RSUD Rengasdengklok',
+      ringkasan_pembahasan: pembahasanStr,
+      poin_keputusan: finalDec.map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n'),
+      tindak_lanjut: combinedTl.map(function(it, idx) { return (idx + 1) + '. ' + it; }).join('\n')
+    };
+  }
+
+  function extractStructuredNotulensiClient_(rawText, judulHint, options) {
+    const opts = options || {};
+    const inputMode = opts.inputMode || 'transcript';
+    const styleMode = opts.styleMode === 'tidy' ? 'tidy' : 'formal';
     const cleanText = String(rawText || '').replace(/\r\n/g, '\n').trim();
     const cleanHint = isRawRecordingOrTranscriptFilename_(judulHint) ? '' : String(judulHint || '').trim();
     if (!cleanText) {
@@ -30248,6 +30694,10 @@
         poin_keputusan: '',
         tindak_lanjut: ''
       };
+    }
+
+    if (inputMode === 'raw_points') {
+      return buildStructuredNotulensiFromRawPointsClient_(cleanText, cleanHint, styleMode);
     }
 
     const lowerAll = cleanText.toLowerCase();
@@ -30409,10 +30859,12 @@
     if (judulEl) {
       const curVal = judulEl.value.trim();
       const newJudul = String(res.judul_rapat || '').trim();
-      if (newJudul && !isRawRecordingOrTranscriptFilename_(newJudul)) {
-        judulEl.value = newJudul;
-      } else if (!curVal || isRawRecordingOrTranscriptFilename_(curVal)) {
-        judulEl.value = 'Sosialisasi Kasus yang Tidak Dijamin oleh Pihak BPJS Kesehatan';
+      if (!curVal || isRawRecordingOrTranscriptFilename_(curVal)) {
+        if (newJudul && !isRawRecordingOrTranscriptFilename_(newJudul)) {
+          judulEl.value = newJudul;
+        } else {
+          judulEl.value = 'Rapat Koordinasi RSUD Rengasdengklok';
+        }
       }
     }
     if (res.transkrip_sumber) {
@@ -30439,63 +30891,125 @@
   }
 
   function prosesRingkasNotulensiOtomatis() {
-    const trText = document.getElementById('ntl-transkrip-sumber').value.trim();
+    const mode = _notulensiInputMode;
+    const styleMode = _notulensiStyleMode;
     const rawJudulElVal = document.getElementById('ntl-judul-rapat').value.trim();
     const judulHint = isRawRecordingOrTranscriptFilename_(rawJudulElVal) ? '' : rawJudulElVal;
-    if (!trText && !_notulensiAudioBase64) {
-      showInfoDialog('Mohon unggah File Audio rapat atau unggah/tempel Teks Transkrip rapat terlebih dahulu.', 'Input Belum Diisi');
-      return;
+
+    let trText = '';
+    let youtubeUrl = '';
+    if (mode === 'raw_points') {
+      const rawEl = document.getElementById('ntl-raw-points-input');
+      trText = rawEl ? rawEl.value.trim() : '';
+      if (!trText) {
+        showInfoDialog('Mohon ketik atau tempel Catatan Poin Penting / Data Mentah rapat terlebih dahulu.', 'Catatan Mentah Kosong');
+        return;
+      }
+      // Sinkronkan sumber ke kolom arsip transkrip agar tersimpan ke Sheet Notulensi_Rapat
+      const trBox = document.getElementById('ntl-transkrip-sumber');
+      if (trBox) trBox.value = trText;
+    } else if (mode === 'youtube') {
+      const ytEl = document.getElementById('ntl-youtube-url-input');
+      const ytExtraEl = document.getElementById('ntl-youtube-extra-notes');
+      youtubeUrl = ytEl ? ytEl.value.trim() : '';
+      trText = ytExtraEl ? ytExtraEl.value.trim() : '';
+      if (!extractYoutubeVideoIdClient_(youtubeUrl)) {
+        showInfoDialog('Mohon masukkan Link YouTube yang valid (contoh: https://www.youtube.com/watch?v=... atau https://youtu.be/...).', 'Link YouTube Tidak Valid');
+        return;
+      }
+    } else {
+      trText = document.getElementById('ntl-transkrip-sumber').value.trim();
+      if (!trText && !_notulensiAudioBase64) {
+        showInfoDialog('Mohon unggah File Audio rapat atau unggah/tempel Teks Transkrip rapat terlebih dahulu.', 'Input Belum Diisi');
+        return;
+      }
     }
 
     const btn = document.getElementById('ntl-btn-process-ai');
     const statusEl = document.getElementById('ntl-ai-status-bar');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Memproses Ringkasan...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + (mode === 'youtube' ? 'Menganalisis Video YouTube...' : 'Menyesuaikan Format Notulen...');
     }
     if (statusEl) {
-      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>Sedang menyusun Pembahasan per Bab &amp; Kesimpulan Tindak Lanjut sesuai format Notulen RSUD Rengasdengklok...</span>';
+      statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>' +
+        (mode === 'youtube'
+          ? 'Sedang menganalisis isi video YouTube &amp; menyusun Notulen sesuai format RSUD Rengasdengklok...'
+          : mode === 'raw_points'
+            ? (styleMode === 'tidy'
+                ? 'Sedang merapikan catatan poin mentah ke struktur Bab &amp; daftar bernomor RSUD Rengasdengklok...'
+                : 'Sedang menyesuaikan &amp; mengembangkan catatan poin mentah menjadi bahasa formal Notulen RSUD Rengasdengklok...')
+            : 'Sedang menyusun Pembahasan per Bab &amp; Kesimpulan Tindak Lanjut sesuai format Notulen RSUD Rengasdengklok...') +
+        '</span>';
     }
 
     const payload = {
-      audioBase64: _notulensiAudioBase64,
-      audioMimeType: _notulensiAudioMime,
-      audioFileName: _notulensiAudioName,
+      inputMode: mode,
+      styleMode: styleMode,
+      youtubeUrl: youtubeUrl,
+      audioBase64: mode === 'transcript' ? _notulensiAudioBase64 : '',
+      audioMimeType: mode === 'transcript' ? _notulensiAudioMime : '',
+      audioFileName: mode === 'transcript' ? _notulensiAudioName : '',
       transcriptText: trText,
       judulHint: judulHint
     };
 
+    const handleSuccess = function(res) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = getNotulensiProcessButtonHtml_();
+      }
+      if (res && (res.ok || res.success)) {
+        applyExtractedNotulensiToForm_(res);
+        if (statusEl) {
+          const styleLbl = styleMode === 'tidy' ? 'Rapikan Format' : 'Bahasa Formal';
+          statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>' +
+            (mode === 'youtube'
+              ? 'Notulensi dari Link YouTube berhasil disusun (' + styleLbl + ') sesuai format RSUD Rengasdengklok!'
+              : mode === 'raw_points'
+                ? 'Catatan poin mentah berhasil disesuaikan (' + styleLbl + ') ke format resmi RSUD Rengasdengklok!'
+                : 'Notulensi berhasil diringkas otomatis sesuai format RSUD Rengasdengklok!') +
+            '</span>';
+        }
+      } else if (mode === 'youtube') {
+        const errMsg = (res && (res.error || res.message)) || 'Video YouTube tidak dapat diproses. Pastikan video bersifat Publik atau tempel poin intinya di tab Catatan Poin Mentah.';
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + errMsg + '</span>';
+        }
+        showInfoDialog(errMsg, 'Gagal Memproses Link YouTube');
+      } else {
+        const fallback = extractStructuredNotulensiClient_(trText, judulHint, { inputMode: mode, styleMode: styleMode });
+        applyExtractedNotulensiToForm_(fallback);
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disesuaikan ke format resmi RSUD Rengasdengklok.</span>';
+        }
+      }
+    };
+
+    const handleFailure = function(err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = getNotulensiProcessButtonHtml_();
+      }
+      if (mode === 'youtube') {
+        const errMsg = (err && err.message) ? err.message : 'Gagal menghubungi layanan pemrosesan video YouTube. Pastikan video bersifat Publik dan koneksi aktif.';
+        if (statusEl) {
+          statusEl.innerHTML = '<span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + errMsg + '</span>';
+        }
+        showInfoDialog(errMsg, 'Gagal Memproses Link YouTube');
+        return;
+      }
+      const fallback = extractStructuredNotulensiClient_(trText, judulHint, { inputMode: mode, styleMode: styleMode });
+      applyExtractedNotulensiToForm_(fallback);
+      if (statusEl) {
+        statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disesuaikan ke format resmi RSUD Rengasdengklok.</span>';
+      }
+    };
+
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run
-        .withSuccessHandler(function(res) {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
-          }
-          if (res && (res.ok || res.success)) {
-            applyExtractedNotulensiToForm_(res);
-            if (statusEl) {
-              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis sesuai format RSUD Rengasdengklok!</span>';
-            }
-          } else {
-            const fallback = extractStructuredNotulensiClient_(trText, judulHint);
-            applyExtractedNotulensiToForm_(fallback);
-            if (statusEl) {
-              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
-            }
-          }
-        })
-        .withFailureHandler(function() {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
-          }
-          const fallback = extractStructuredNotulensiClient_(trText, judulHint);
-          applyExtractedNotulensiToForm_(fallback);
-          if (statusEl) {
-            statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
-          }
-        })
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
         .processNotulensiRapatAI(payload);
     } else {
       fetch('/api/notulensi/process', {
@@ -30504,35 +31018,8 @@
         body: JSON.stringify(payload)
       })
         .then(function(r) { return r.json(); })
-        .then(function(res) {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
-          }
-          if (res && (res.ok || res.success)) {
-            applyExtractedNotulensiToForm_(res);
-            if (statusEl) {
-              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil diringkas otomatis sesuai format RSUD Rengasdengklok!</span>';
-            }
-          } else {
-            const fallback = extractStructuredNotulensiClient_(trText, judulHint);
-            applyExtractedNotulensiToForm_(fallback);
-            if (statusEl) {
-              statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
-            }
-          }
-        })
-        .catch(function() {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> Proses &amp; Ringkas Notulensi Otomatis';
-          }
-          const fallback = extractStructuredNotulensiClient_(trText, judulHint);
-          applyExtractedNotulensiToForm_(fallback);
-          if (statusEl) {
-            statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi berhasil disusun dari transkrip.</span>';
-          }
-        });
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   }
 
