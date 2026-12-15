@@ -1952,6 +1952,193 @@
       border-color: #1d5cff;
     }
 
+    /* MONITORING BERKAS — 4x2 FILTER GRID & UNIFIED ACTION BAR */
+    .monitoring-filter-panel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.7rem 0.75rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .monitoring-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.55rem;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1199.98px) {
+      .monitoring-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 639.98px) {
+      .monitoring-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .monitoring-filter-select {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      height: 36px;
+      border-radius: 10px !important;
+      border: 1px solid #d7e2ea;
+      background-color: #ffffff;
+      color: #1e293b;
+      font-size: 0.77rem !important;
+      font-weight: 600;
+      padding: 0.32rem 1.85rem 0.32rem 0.72rem !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .monitoring-filter-select:focus {
+      border-color: #256f7b;
+      box-shadow: 0 0 0 3px rgba(37, 111, 123, 0.14);
+    }
+
+    .monitoring-filter-select.filter-select-active {
+      border-color: #256f7b !important;
+      background-color: #eef8fa !important;
+      color: #174c56 !important;
+    }
+
+    .monitoring-filter-reset-btn {
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px dashed #cbd5e1;
+      background: #ffffff;
+      color: #64748b;
+      font-size: 0.77rem;
+      font-weight: 700;
+      padding: 0.32rem 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .monitoring-filter-reset-btn:hover {
+      border-color: #256f7b;
+      color: #256f7b;
+      background: #eef8fa;
+    }
+
+    .monitoring-filter-reset-btn.has-active-filters {
+      border-style: solid;
+      border-color: #f43f5e;
+      background: #fff1f2;
+      color: #be123c;
+    }
+
+    .monitoring-filter-reset-btn.has-active-filters:hover {
+      background: #ffe4e6;
+      border-color: #e11d48;
+      color: #9f1239;
+    }
+
+    .monitoring-filter-count-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #e11d48;
+      color: #ffffff;
+      font-size: 0.68rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .monitoring-action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      padding-bottom: 0.65rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .monitoring-action-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .monitoring-action-group .btn-donezo-soft {
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      height: 36px;
+      padding: 0 0.8rem !important;
+      border-radius: 10px !important;
+      font-size: 0.77rem;
+    }
+
+    .monitoring-export-dropdown {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .monitoring-export-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 215px;
+      background: #ffffff;
+      border: 1px solid #d7e2ea;
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      padding: 0.35rem;
+      z-index: 1080;
+    }
+
+    .monitoring-export-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: #1e293b;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.5rem 0.68rem;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .monitoring-export-item:hover {
+      background: #eef8fa;
+      color: #174c56;
+    }
+
+    .monitoring-export-item small {
+      margin-left: auto;
+      font-size: 0.68rem;
+      color: #64748b;
+      font-weight: 700;
+    }
+
     #monitoring-table-viewport {
       width: 100%;
       overflow-x: auto;
@@ -3115,10 +3302,39 @@
     [data-theme="dark"] .surface-card,
     [data-theme="dark"] .bento-kpi:not(.kpi-hero),
     [data-theme="dark"] .monitoring-size-bar,
+    [data-theme="dark"] .monitoring-filter-panel,
+    [data-theme="dark"] .monitoring-export-menu,
     [data-theme="dark"] .login-card {
       background-color: var(--surface-card) !important;
       border-color: var(--border-subtle) !important;
       color: var(--text-primary) !important;
+    }
+    [data-theme="dark"] .monitoring-filter-select {
+      background-color: var(--surface-soft) !important;
+      border-color: var(--border-subtle) !important;
+      color: var(--text-primary) !important;
+    }
+    [data-theme="dark"] .monitoring-filter-select.filter-select-active {
+      border-color: #7cc0cb !important;
+      background-color: rgba(37, 111, 123, 0.24) !important;
+      color: #e0f7fa !important;
+    }
+    [data-theme="dark"] .monitoring-filter-reset-btn {
+      background-color: var(--surface-soft) !important;
+      border-color: var(--border-subtle) !important;
+      color: #94a3b8 !important;
+    }
+    [data-theme="dark"] .monitoring-filter-reset-btn.has-active-filters {
+      background-color: rgba(225, 29, 72, 0.18) !important;
+      border-color: #fb7185 !important;
+      color: #fecdd3 !important;
+    }
+    [data-theme="dark"] .monitoring-export-item {
+      color: var(--text-primary) !important;
+    }
+    [data-theme="dark"] .monitoring-export-item:hover {
+      background-color: rgba(124, 192, 203, 0.16) !important;
+      color: #e0f7fa !important;
     }
     [data-theme="dark"] .medboard-stat-trio,
     [data-theme="dark"] .medboard-recent-card,
@@ -5286,6 +5502,14 @@
             <span class="sidebar-count-pill" id="side-count-notulensi">0</span>
           </button>
 
+          <button type="button" id="nav-side-arsip-surat" class="sidebar-link kronis-scoped-hidden" title="Arsip Surat Pengajuan Klaim, BAHV, FPK, BAST &amp; Dispute (CBGS, LUPIS, Kronis)" onclick="switchMainPage('ARSIP_SURAT', 'ARSIP_SURAT'); closeMobileSidebar();">
+            <span class="sidebar-link-left">
+              <i class="fa-solid fa-folder-open"></i>
+              <span>Arsip Surat &amp; BAHV</span>
+            </span>
+            <span class="sidebar-count-pill" id="side-count-arsip-surat">0</span>
+          </button>
+
           <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
             <span class="sidebar-link-left">
               <i class="fa-solid fa-code-merge"></i>
@@ -5372,7 +5596,7 @@
         <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end flex-grow-1">
           <div class="donezo-search-box">
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
-            <input type="text" id="topSearchInput" placeholder="Search SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'NOTULENSI'){ const ns=document.getElementById('ntl-search-input'); if(ns){ns.value=this.value;} if(typeof renderNotulensiRapatTableUI === 'function'){ renderNotulensiRapatTableUI(); } return; } if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
+            <input type="text" id="topSearchInput" placeholder="Search SEP, No. RM, Pasien, DPJP, RS Rujukan..." oninput="if(activeMainPage === 'ARSIP_SURAT'){ const as=document.getElementById('arsip-search-input'); if(as){as.value=this.value;} if(typeof renderArsipSuratTableUI === 'function'){ renderArsipSuratTableUI(); } return; } if(activeMainPage === 'NOTULENSI'){ const ns=document.getElementById('ntl-search-input'); if(ns){ns.value=this.value;} if(typeof renderNotulensiRapatTableUI === 'function'){ renderNotulensiRapatTableUI(); } return; } if(activeMainPage === 'KRONIS'){ const ks=document.getElementById('kr-search-input'); if(ks){ks.value=this.value;} applyKronisFilter(true); return; } const s=document.getElementById('searchInput'); if(s){s.value=this.value;} if(this.value.trim().length > 0 && activeMainPage === 'DASHBOARD'){ switchMainPage('MONITORING', 'ALL'); } else { gantiFilterDebounced(); }">
             <span class="donezo-kbd-badge">⌘K</span>
           </div>
 
@@ -7090,6 +7314,362 @@
           </div>
         </div>
 
+        <!-- PANEL KHUSUS: ARSIP SURAT PENGAJUAN KLAIM & BAHV (CBGS, LUPIS, KRONIS) -->
+        <div id="panel-arsip-surat" class="d-none mb-4">
+          <!-- KPI SUMMARY BARIS 1 -->
+          <div class="row g-3 mb-3">
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="text-muted small fw-semibold">Total Dokumen Arsip</div>
+                    <div id="arsip-kpi-total" class="fs-3 fw-bold mono-num text-dark mt-1">0</div>
+                    <div id="arsip-kpi-total-sep" class="small text-secondary mt-1 mono-num">0 Berkas SEP Tercakup</div>
+                  </div>
+                  <span class="kpi-icon-sq" style="background:#dff3f6; color:#256f7b; border-radius:12px;">
+                    <i class="fa-solid fa-folder-open"></i>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="text-muted small fw-semibold">Rekap Jenis Layanan</div>
+                    <div id="arsip-kpi-layanan-summary" class="fw-bold mono-num text-dark mt-2" style="font-size:0.98rem;">
+                      CBGS 0 &middot; LUPIS 0 &middot; Kronis 0
+                    </div>
+                    <div class="small text-secondary mt-1">Klasifikasi: INA-CBGs, Luar Paket, Obat Kronis</div>
+                  </div>
+                  <span class="kpi-icon-sq" style="background:#eff6ff; color:#1d4ed8; border-radius:12px;">
+                    <i class="fa-solid fa-layer-group"></i>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="text-muted small fw-semibold">BAHV Terbit &amp; Selesai Cair</div>
+                    <div id="arsip-kpi-bahv-count" class="fs-3 fw-bold mono-num text-success mt-1">0</div>
+                    <div id="arsip-kpi-dispute-count" class="small text-secondary mt-1 mono-num">0 Dokumen Revisi / Dispute</div>
+                  </div>
+                  <span class="kpi-icon-sq" style="background:#ecfdf5; color:#047857; border-radius:12px;">
+                    <i class="fa-solid fa-file-circle-check"></i>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div class="w-100 pe-2">
+                    <div class="text-muted small fw-semibold">Nominal Pengajuan vs Disetujui</div>
+                    <div id="arsip-kpi-nominal-pengajuan" class="fw-bold mono-num text-dark mt-1" style="font-size:1.05rem;">Rp 0</div>
+                    <div class="d-flex justify-content-between align-items-center mt-1 small">
+                      <span id="arsip-kpi-nominal-disetujui" class="text-success fw-bold mono-num">Disetujui: Rp 0</span>
+                      <span id="arsip-kpi-rasio-persetujuan" class="fw-bold mono-num text-primary">0%</span>
+                    </div>
+                  </div>
+                  <span class="kpi-icon-sq" style="background:#fef3c7; color:#b45309; border-radius:12px;">
+                    <i class="fa-solid fa-rupiah-sign"></i>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FORM TAMBAH / EDIT ARSIP SURAT PENGAJUAN & BAHV -->
+          <div id="arsip-form-card" class="surface-card p-3 mb-3 mutasi-only-control">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="kpi-icon-sq" style="width:36px; height:36px; background:#dff3f6; color:#256f7b; border-radius:10px;">
+                  <i class="fa-solid fa-file-arrow-up"></i>
+                </span>
+                <div>
+                  <h6 id="arsip-form-title" class="fw-bold text-dark mb-0">Upload &amp; Catat Arsip Surat Pengajuan / BAHV</h6>
+                  <div class="small text-muted">PDF tersimpan otomatis ke Google Drive: <code>ARSIP_SURAT_PENGAJUAN / Tahun / Bulan / CBGS|LUPIS|Kronis</code></div>
+                </div>
+              </div>
+              <button type="button" id="btn-toggle-arsip-form" class="btn-donezo-soft fw-bold" onclick="toggleArsipSuratFormCard()">
+                <i class="fa-solid fa-chevron-up" id="icon-toggle-arsip-form"></i>
+                <span id="label-toggle-arsip-form">Sembunyikan Form</span>
+              </button>
+            </div>
+
+            <div id="arsip-form-body" class="mt-3 pt-3 border-top">
+              <input type="hidden" id="arsip-input-id" value="">
+              <input type="hidden" id="arsip-input-existing-file-id" value="">
+              <input type="hidden" id="arsip-input-existing-file-name" value="">
+
+              <div class="row g-2.5">
+                <div class="col-lg-4 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Kategori Dokumen <span class="text-danger">*</span></label>
+                  <select id="arsip-input-kategori" class="form-select form-select-sm monitoring-filter-select">
+                    <option value="Surat Pengajuan Klaim">Surat Pengajuan Klaim</option>
+                    <option value="BAHV (Berita Acara Hasil Verifikasi)">BAHV (Berita Acara Hasil Verifikasi)</option>
+                    <option value="FPK (Formulir Pengajuan Klaim)">FPK (Formulir Pengajuan Klaim)</option>
+                    <option value="BAST (Berita Acara Serah Terima)">BAST (Berita Acara Serah Terima)</option>
+                    <option value="Berita Acara Pending / Dispute">Berita Acara Pending / Dispute</option>
+                    <option value="Surat Balasan / Klarifikasi BPJS">Surat Balasan / Klarifikasi BPJS</option>
+                    <option value="Surat Pengajuan Susulan / Terkoreksi">Surat Pengajuan Susulan / Terkoreksi</option>
+                  </select>
+                </div>
+                <div class="col-lg-2 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Jenis Layanan <span class="text-danger">*</span></label>
+                  <select id="arsip-input-layanan" class="form-select form-select-sm monitoring-filter-select">
+                    <option value="CBGS">CBGS (INA-CBGs)</option>
+                    <option value="LUPIS">LUPIS (Luar Paket)</option>
+                    <option value="Kronis">Kronis (Obat Kronis)</option>
+                  </select>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Nomor Surat <span class="text-danger">*</span></label>
+                  <input type="text" id="arsip-input-nomor" class="form-control form-control-sm" style="height:36px; border-radius:10px;" placeholder="Contoh: 445/128/RSUD-RDK/2026">
+                </div>
+                <div class="col-lg-3 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Tanggal Surat <span class="text-danger">*</span></label>
+                  <input type="date" id="arsip-input-tanggal" class="form-control form-control-sm" style="height:36px; border-radius:10px;">
+                </div>
+
+                <div class="col-lg-2 col-md-4">
+                  <label class="form-label small fw-bold text-secondary mb-1">Periode Bulan</label>
+                  <select id="arsip-input-bulan" class="form-select form-select-sm monitoring-filter-select">
+                    <option value="Januari">Januari</option>
+                    <option value="Februari">Februari</option>
+                    <option value="Maret">Maret</option>
+                    <option value="April">April</option>
+                    <option value="Mei">Mei</option>
+                    <option value="Juni">Juni</option>
+                    <option value="Juli">Juli</option>
+                    <option value="Agustus">Agustus</option>
+                    <option value="September">September</option>
+                    <option value="Oktober">Oktober</option>
+                    <option value="November">November</option>
+                    <option value="Desember">Desember</option>
+                  </select>
+                </div>
+                <div class="col-lg-2 col-md-4">
+                  <label class="form-label small fw-bold text-secondary mb-1">Periode Tahun</label>
+                  <input type="number" id="arsip-input-tahun" class="form-control form-control-sm mono-num" style="height:36px; border-radius:10px;" min="2020" max="2035" value="2026">
+                </div>
+                <div class="col-lg-2 col-md-4">
+                  <label class="form-label small fw-bold text-secondary mb-1">Tahap Pengajuan</label>
+                  <select id="arsip-input-tahap" class="form-select form-select-sm monitoring-filter-select">
+                    <option value="Reguler">Reguler</option>
+                    <option value="Susulan">Susulan</option>
+                    <option value="Pending Tahap 1">Pending Tahap 1</option>
+                    <option value="Pending Tahap 2">Pending Tahap 2</option>
+                    <option value="Dispute">Dispute</option>
+                  </select>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Status Dokumen</label>
+                  <select id="arsip-input-status" class="form-select form-select-sm monitoring-filter-select">
+                    <option value="Draft">Draft</option>
+                    <option value="Diajukan" selected>Diajukan</option>
+                    <option value="BAHV Terbit">BAHV Terbit</option>
+                    <option value="Revisi / Dispute">Revisi / Dispute</option>
+                    <option value="Selesai / Cair">Selesai / Cair</option>
+                  </select>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Jumlah Berkas SEP</label>
+                  <input type="number" id="arsip-input-jumlah-sep" class="form-control form-control-sm mono-num" style="height:36px; border-radius:10px;" min="0" placeholder="0">
+                </div>
+
+                <div class="col-lg-6 col-md-12">
+                  <label class="form-label small fw-bold text-secondary mb-1">Perihal / Judul Dokumen <span class="text-danger">*</span></label>
+                  <input type="text" id="arsip-input-perihal" class="form-control form-control-sm" style="height:36px; border-radius:10px;" placeholder="Contoh: Pengajuan Klaim CBGS Pelayanan Bulan Januari 2026">
+                </div>
+                <div class="col-lg-3 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Total Nominal Pengajuan (Rp)</label>
+                  <input type="number" id="arsip-input-nominal-pengajuan" class="form-control form-control-sm mono-num" style="height:36px; border-radius:10px;" min="0" step="1" placeholder="0">
+                </div>
+                <div class="col-lg-3 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Nominal Disetujui / BAHV (Rp)</label>
+                  <input type="number" id="arsip-input-nominal-disetujui" class="form-control form-control-sm mono-num" style="height:36px; border-radius:10px;" min="0" step="1" placeholder="0">
+                </div>
+
+                <div class="col-lg-5 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Upload File PDF / Scan Surat (Maks. 15 MB)</label>
+                  <input type="file" id="arsip-input-file" class="form-control form-control-sm" style="height:36px; border-radius:10px;" accept="application/pdf,image/png,image/jpeg,image/webp" onchange="onArsipSuratFileSelected(this)">
+                  <div id="arsip-file-selected-info" class="small text-muted mt-1">Belum ada file dipilih (opsional jika menempel Link Drive).</div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">Atau Link Google Drive (Opsional)</label>
+                  <input type="url" id="arsip-input-drive-url" class="form-control form-control-sm" style="height:36px; border-radius:10px;" placeholder="https://drive.google.com/file/d/...">
+                </div>
+                <div class="col-lg-3 col-md-12">
+                  <label class="form-label small fw-bold text-secondary mb-1">Catatan Singkat</label>
+                  <input type="text" id="arsip-input-catatan" class="form-control form-control-sm" style="height:36px; border-radius:10px;" placeholder="Info revisi, nomor BAHV, dll.">
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end align-items-center gap-2 mt-3 pt-2 border-top flex-wrap">
+                <button type="button" class="btn-donezo-soft" onclick="resetArsipSuratFormUI()">
+                  <i class="fa-solid fa-rotate-left"></i> Reset Form
+                </button>
+                <button type="button" id="btn-simpan-arsip-surat" class="btn-donezo-primary" onclick="simpanArsipSuratPengajuan()">
+                  <i class="fa-solid fa-cloud-arrow-up me-1"></i> Simpan Arsip ke Drive &amp; Sheet
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TABEL DAFTAR ARSIP SURAT PENGAJUAN & BAHV -->
+          <div class="surface-card p-3">
+            <!-- Baris Header: Quick Service Filter Tabs (Semua | CBGS | LUPIS | Kronis) & Export -->
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="service-tabs-pill" role="tablist" aria-label="Filter jenis layanan arsip">
+                  <button type="button" id="arsip-tab-all" class="service-tab-btn active" onclick="setArsipLayananTabUI('ALL')">
+                    Semua <span id="arsip-tab-count-all" class="mono-num ms-1">(0)</span>
+                  </button>
+                  <button type="button" id="arsip-tab-cbgs" class="service-tab-btn" onclick="setArsipLayananTabUI('CBGS')">
+                    CBGS <span id="arsip-tab-count-cbgs" class="mono-num ms-1">(0)</span>
+                  </button>
+                  <button type="button" id="arsip-tab-lupis" class="service-tab-btn" onclick="setArsipLayananTabUI('LUPIS')">
+                    LUPIS <span id="arsip-tab-count-lupis" class="mono-num ms-1">(0)</span>
+                  </button>
+                  <button type="button" id="arsip-tab-kronis" class="service-tab-btn" onclick="setArsipLayananTabUI('Kronis')">
+                    Kronis <span id="arsip-tab-count-kronis" class="mono-num ms-1">(0)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="monitoring-action-group">
+                <button type="button" class="btn-donezo-soft fw-bold mutasi-only-control" style="background:#eef8fa; border-color:#7cc0cb; color:#256f7b;" onclick="bukaFormTambahArsipSurat()">
+                  <i class="fa-solid fa-plus"></i> Tambah Dokumen
+                </button>
+                <button type="button" class="btn-donezo-soft" onclick="renderArsipSuratPageUI(true)" title="Muat ulang data dari Sheet Arsip_Surat_Pengajuan">
+                  <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                </button>
+                <div class="monitoring-export-dropdown" id="arsip-export-dropdown">
+                  <button type="button" id="btn-arsip-export-toggle" class="btn-donezo-soft fw-bold" style="background:#eef8fa; border-color:#7cc0cb; color:#256f7b;" onclick="toggleArsipExportMenu(event)" aria-haspopup="true" aria-expanded="false">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Export Rekap</span>
+                    <i class="fa-solid fa-chevron-down" style="font-size:0.65rem;"></i>
+                  </button>
+                  <div id="arsip-export-menu" class="monitoring-export-menu d-none" role="menu">
+                    <button type="button" class="monitoring-export-item" role="menuitem" onclick="closeArsipExportMenu(); exportArsipSuratExcel();">
+                      <i class="fa-solid fa-file-excel text-success"></i>
+                      <span>Export Rekap Excel</span>
+                      <small>.xlsx</small>
+                    </button>
+                    <button type="button" class="monitoring-export-item" role="menuitem" onclick="closeArsipExportMenu(); exportArsipSuratCsv();">
+                      <i class="fa-solid fa-file-csv text-primary"></i>
+                      <span>Export Rekap CSV</span>
+                      <small>.csv</small>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter Grid Rapi -->
+            <div class="monitoring-filter-panel">
+              <div class="monitoring-filter-grid">
+                <select id="arsip-filter-kategori" class="form-select form-select-sm monitoring-filter-select" onchange="renderArsipSuratTableUI()">
+                  <option value="ALL">Semua Kategori Dokumen</option>
+                  <option value="Surat Pengajuan Klaim">Surat Pengajuan Klaim</option>
+                  <option value="BAHV (Berita Acara Hasil Verifikasi)">BAHV (Berita Acara Hasil Verifikasi)</option>
+                  <option value="FPK (Formulir Pengajuan Klaim)">FPK (Formulir Pengajuan Klaim)</option>
+                  <option value="BAST (Berita Acara Serah Terima)">BAST (Berita Acara Serah Terima)</option>
+                  <option value="Berita Acara Pending / Dispute">Berita Acara Pending / Dispute</option>
+                  <option value="Surat Balasan / Klarifikasi BPJS">Surat Balasan / Klarifikasi BPJS</option>
+                  <option value="Surat Pengajuan Susulan / Terkoreksi">Surat Pengajuan Susulan / Terkoreksi</option>
+                </select>
+                <select id="arsip-filter-tahun" class="form-select form-select-sm monitoring-filter-select" onchange="renderArsipSuratTableUI()">
+                  <option value="ALL">Semua Tahun Pelayanan</option>
+                </select>
+                <select id="arsip-filter-bulan" class="form-select form-select-sm monitoring-filter-select" onchange="renderArsipSuratTableUI()">
+                  <option value="ALL">Semua Bulan Pelayanan</option>
+                  <option value="Januari">Januari</option>
+                  <option value="Februari">Februari</option>
+                  <option value="Maret">Maret</option>
+                  <option value="April">April</option>
+                  <option value="Mei">Mei</option>
+                  <option value="Juni">Juni</option>
+                  <option value="Juli">Juli</option>
+                  <option value="Agustus">Agustus</option>
+                  <option value="September">September</option>
+                  <option value="Oktober">Oktober</option>
+                  <option value="November">November</option>
+                  <option value="Desember">Desember</option>
+                </select>
+                <select id="arsip-filter-status" class="form-select form-select-sm monitoring-filter-select" onchange="renderArsipSuratTableUI()">
+                  <option value="ALL">Semua Status Dokumen</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Diajukan">Diajukan</option>
+                  <option value="BAHV Terbit">BAHV Terbit</option>
+                  <option value="Revisi / Dispute">Revisi / Dispute</option>
+                  <option value="Selesai / Cair">Selesai / Cair</option>
+                </select>
+              </div>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+                <div class="donezo-search-box" style="width: 320px; max-width: 100%; height: 34px; padding: 0.25rem 0.75rem; border-radius: 10px;">
+                  <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                  <input type="text" id="arsip-search-input" placeholder="Cari No. Surat, Perihal, Catatan..." oninput="renderArsipSuratTableUI()">
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <span id="arsip-filter-result-info" class="small text-muted mono-num">Menampilkan 0 dokumen</span>
+                  <button type="button" class="btn-donezo-soft" style="height:32px; padding:0 0.7rem; font-size:0.74rem;" onclick="resetArsipSuratFiltersUI()">
+                    <i class="fa-solid fa-rotate-left"></i> Reset Filter
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive" style="border-radius:12px; border:1px solid #e2e8f0;">
+              <table class="table table-hover align-middle mb-0 table-exec">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width:46px;">NO</th>
+                    <th style="width:130px;">TANGGAL &amp; PERIODE</th>
+                    <th style="width:205px;">KATEGORI &amp; LAYANAN</th>
+                    <th>NOMOR SURAT &amp; PERIHAL</th>
+                    <th style="width:225px;">SEP &amp; NOMINAL KLAIM</th>
+                    <th class="text-center" style="width:130px;">STATUS</th>
+                    <th class="text-center" style="width:140px;">LAMPIRAN</th>
+                    <th class="text-center mutasi-only-control" style="width:105px;">AKSI</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-arsip-surat">
+                  <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">Memuat data Arsip Surat Pengajuan &amp; BAHV...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODAL PREVIEW PDF / GAMBAR ARSIP SURAT PENGAJUAN -->
+        <div class="modal fade" id="modal-preview-arsip-surat" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content" style="border-radius:16px; overflow:hidden;">
+              <div class="modal-header py-2.5 px-3">
+                <div>
+                  <h6 id="preview-arsip-title" class="modal-title fw-bold mb-0">Preview Dokumen Arsip</h6>
+                  <div id="preview-arsip-subtitle" class="small text-muted"></div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <a id="preview-arsip-open-drive" href="#" target="_blank" rel="noopener noreferrer" class="btn-donezo-soft fw-bold" style="text-decoration:none;">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka di Drive
+                  </a>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+              </div>
+              <div class="modal-body p-0" style="background:#0f172a; min-height:72vh;">
+                <iframe id="preview-arsip-iframe" src="about:blank" style="width:100%; height:74vh; border:none; display:block;" allow="autoplay"></iframe>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- GRAFIK ANALISA, PRODUKTIVITAS DOKTER, REKAP RUJUK EKSTERNAL & ALASAN PENDING TERBANYAK (2 BARIS LEGA: 3 ATAS + 2 BAWAH) -->
         <div id="panel-analisa-utama" class="row g-3 mb-4">
           <!-- BARIS 1: 3 KARTU ANALISA KLINIS & DPJP -->
@@ -7277,82 +7857,103 @@
             </div>
           </div>
 
-          <!-- SUB-TOOLBAR PENCARIAN, FILTER DETAIL & RESIZE UKURAN TABEL MONITORING -->
-          <div class="d-flex justify-content-between align-items-center pb-3 mb-2 flex-wrap gap-2">
-            <div class="d-flex gap-2 flex-wrap align-items-center">
-              <select id="filterTipeBaris" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="onChangeFilterTipeBaris()">
-                <option value="ALL">Semua Baris (Reguler + Pending + Konsul + Bayi Sehat)</option>
+          <!-- SUB-TOOLBAR FILTER 4x2 RAPI & BARIS AKSI MONITORING -->
+          <div class="monitoring-filter-panel">
+            <div class="monitoring-filter-grid">
+              <select id="filterTipeBaris" class="form-select form-select-sm monitoring-filter-select" title="Filter cakupan baris data" onchange="onChangeFilterTipeBaris()">
+                <option value="ALL">Semua Baris (Reguler + Pending + Konsul)</option>
                 <option value="SEP_UTAMA">Hanya SEP Utama (Acuan Klaim)</option>
-                <option value="REGULER_ONLY">Hanya Sheet Reguler (Rawat_Inap &amp; Rawat_Jalan)</option>
-                <option value="SHEET_PENDING">Khusus Sheet Klaim_Pending (Pending &amp; Terkoreksi)</option>
+                <option value="REGULER_ONLY">Hanya Sheet Reguler (Ranap &amp; Rajal)</option>
+                <option value="SHEET_PENDING">Khusus Sheet Klaim_Pending</option>
                 <option value="KONSUL">Hanya Berkas Konsul Internal</option>
-                <option value="BAYI_SEHAT">Khusus Pasien Bayi Sehat (BY Tanpa SEP)</option>
+                <option value="BAYI_SEHAT">Khusus Bayi Sehat (BY Tanpa SEP)</option>
               </select>
-              <select id="filterKoding" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
+              <select id="filterKoding" class="form-select form-select-sm monitoring-filter-select" title="Filter status koding" onchange="gantiFilter()">
                 <option value="ALL">Semua Koding</option>
                 <option value="Sudah">Sudah Koding</option>
                 <option value="Belum">Belum Koding</option>
               </select>
-              <select id="filterStatus" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
+              <select id="filterStatus" class="form-select form-select-sm monitoring-filter-select" title="Filter status akhir berkas" onchange="gantiFilter()">
                 <option value="ALL">Semua Status Akhir</option>
                 <option value="LENGKAP">Siap Klaim (Lengkap)</option>
                 <option value="BELUM LENGKAP">Belum Lengkap</option>
                 <option value="PENDING">Pending BPJS (Perlu Revisi)</option>
-                <option value="REVISED_PENDING">Eks-Pending (Sudah Dikoreksi di Klaim_Pending)</option>
+                <option value="REVISED_PENDING">Eks-Pending (Sudah Dikoreksi)</option>
               </select>
-              <select id="filterVerifikasiPdf" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
+              <select id="filterVerifikasiPdf" class="form-select form-select-sm monitoring-filter-select" title="Filter status verifikasi berkas PDF" onchange="gantiFilter()">
                 <option value="ALL">Semua Verifikasi Berkas</option>
-                <option value="BELUM_VERIFIKASI">Belum Verifikasi Berkas (Sudah Ada PDF)</option>
+                <option value="BELUM_VERIFIKASI">Belum Verifikasi (Sudah Ada PDF)</option>
                 <option value="SUDAH_VERIFIKASI">Sudah Verifikasi Berkas</option>
-                <option value="PERLU_REVISI">Berkas PDF Tidak Sesuai / Perlu Revisi</option>
+                <option value="PERLU_REVISI">PDF Tidak Sesuai / Perlu Revisi</option>
                 <option value="TANPA_PDF">Belum Upload File PDF</option>
               </select>
-              <select id="filterRsRujukan" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="onChangeFilterRsRujukan()">
+              <select id="filterRsRujukan" class="form-select form-select-sm monitoring-filter-select" title="Filter RS Rujukan eksternal" onchange="onChangeFilterRsRujukan()">
                 <option value="ALL">Semua RS Rujukan</option>
                 <option value="ONLY_RUJUK">Semua Pasien Rujuk Eksternal</option>
               </select>
-              <select id="filterAlasanPending" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="onChangeFilterAlasanPending()">
+              <select id="filterAlasanPending" class="form-select form-select-sm monitoring-filter-select" title="Filter alasan pending BPJS" onchange="onChangeFilterAlasanPending()">
                 <option value="ALL">Semua Alasan Pending</option>
               </select>
-              <select id="filterTindakLanjut" class="form-select form-select-sm fw-semibold" style="width: auto; border-radius: 999px; padding-left: 0.85rem;" onchange="gantiFilter()">
+              <select id="filterTindakLanjut" class="form-select form-select-sm monitoring-filter-select" title="Filter tindak lanjut kunjungan" onchange="gantiFilter()">
                 <option value="ALL">Semua Tindak Lanjut</option>
               </select>
+              <button type="button" id="btn-reset-monitoring-filters" class="monitoring-filter-reset-btn" onclick="resetMonitoringFiltersUI()" title="Kembalikan seluruh filter tabel monitoring ke kondisi default">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>Reset Filter</span>
+                <span id="monitoring-active-filter-count" class="monitoring-filter-count-dot d-none">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="monitoring-action-row">
+            <!-- KONTROL RESIZE UKURAN TABEL MONITORING -->
+            <div class="monitoring-size-bar" title="Atur ukuran & kepadatan Tabel Monitoring atau geser batas judul kolom untuk mengubah lebar kolom">
+              <span class="small fw-bold text-secondary" style="font-size:0.7rem; white-space:nowrap;">
+                <i class="fa-solid fa-up-right-and-down-left-from-center text-primary me-1"></i>Ukuran Tabel:
+              </span>
+              <button type="button" id="btn-tbl-size-75" class="size-preset-btn" onclick="setMonitoringTableScale(75)">75%</button>
+              <button type="button" id="btn-tbl-size-85" class="size-preset-btn active" onclick="setMonitoringTableScale(85)">85% (Pas Layar)</button>
+              <button type="button" id="btn-tbl-size-100" class="size-preset-btn" onclick="setMonitoringTableScale(100)">100%</button>
+              <button type="button" id="btn-tbl-size-110" class="size-preset-btn" onclick="setMonitoringTableScale(110)">110%</button>
+              <input type="range" id="slider-tbl-size" min="65" max="115" step="5" value="85" style="width: 72px; accent-color: #1d5cff; cursor: pointer;" oninput="setMonitoringTableScale(this.value)" title="Geser untuk memperbesar/memperkecil ukuran Tabel Monitoring">
+              <span id="label-tbl-size-val" class="mono-num fw-bold text-primary" style="font-size:0.71rem; min-width:34px;">85%</span>
+              <button type="button" class="size-preset-btn" onclick="resetMonitoringColumnWidths()" title="Reset Lebar Kolom agar Pas 1 Layar">
+                <i class="fa-solid fa-arrows-left-right-to-line"></i> Fit Kolom
+              </button>
             </div>
 
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <!-- KONTROL RESIZE UKURAN TABEL MONITORING -->
-              <div class="monitoring-size-bar" title="Atur ukuran & kepadatan Tabel Monitoring atau geser batas judul kolom untuk mengubah lebar kolom">
-                <span class="small fw-bold text-secondary" style="font-size:0.7rem;">
-                  <i class="fa-solid fa-up-right-and-down-left-from-center text-primary me-1"></i>Ukuran Tabel:
-                </span>
-                <button type="button" id="btn-tbl-size-75" class="size-preset-btn" onclick="setMonitoringTableScale(75)">75%</button>
-                <button type="button" id="btn-tbl-size-85" class="size-preset-btn active" onclick="setMonitoringTableScale(85)">85% (Pas Layar)</button>
-                <button type="button" id="btn-tbl-size-100" class="size-preset-btn" onclick="setMonitoringTableScale(100)">100%</button>
-                <button type="button" id="btn-tbl-size-110" class="size-preset-btn" onclick="setMonitoringTableScale(110)">110%</button>
-                <input type="range" id="slider-tbl-size" min="65" max="115" step="5" value="85" style="width: 75px; accent-color: #1d5cff; cursor: pointer;" oninput="setMonitoringTableScale(this.value)" title="Geser untuk memperbesar/memperkecil ukuran Tabel Monitoring">
-                <span id="label-tbl-size-val" class="mono-num fw-bold text-primary" style="font-size:0.71rem; min-width:34px;">85%</span>
-                <button type="button" class="size-preset-btn" onclick="resetMonitoringColumnWidths()" title="Reset Lebar Kolom agar Pas 1 Layar">
-                  <i class="fa-solid fa-arrows-left-right-to-line"></i> Fit Kolom
-                </button>
-              </div>
-
-              <div class="donezo-search-box" style="max-width: 240px; padding: 0.35rem 0.85rem;">
+            <div class="monitoring-action-group">
+              <div class="donezo-search-box" style="width: 225px; max-width: 100%; height: 36px; padding: 0.3rem 0.78rem; border-radius: 10px;">
                 <i class="fa-solid fa-magnifying-glass text-muted"></i>
-                <input type="text" id="searchInput" placeholder="Cari SEP / RM / Pasien..." oninput="const ts=document.getElementById('topSearchInput'); if(ts){ts.value=this.value;} gantiFilterDebounced();">
+                <input type="text" id="searchInput" placeholder="Cari SEP / RM / Pasien..." oninput="const ts=document.getElementById('topSearchInput'); if(ts){ts.value=this.value;} syncMonitoringFilterActiveStatesUI(); gantiFilterDebounced();">
               </div>
 
-              <button type="button" class="btn-donezo-soft fw-bold berkas-super-only-control d-none" style="background:#ecfdf5; border-color:#6ee7b7; color:#047857; padding:0.38rem 0.85rem;" onclick="bukaModalCekIsiPdf()" title="Panel khusus Admin Berkas & Super Admin untuk mengecek kembali isi PDF klaim secara berurutan">
+              <button type="button" class="btn-donezo-soft fw-bold berkas-super-only-control d-none" style="background:#ecfdf5; border-color:#6ee7b7; color:#047857;" onclick="bukaModalCekIsiPdf()" title="Panel khusus Admin Berkas & Super Admin untuk mengecek kembali isi PDF klaim secara berurutan">
                 <i class="fa-solid fa-file-circle-check text-success"></i> Cek Isi PDF
               </button>
-              <button type="button" class="btn-donezo-soft fw-bold mutasi-only-control" style="background:#fef2f2; border-color:#fecaca; color:#b91c1c; padding:0.38rem 0.85rem;" onclick="bukaModalUploadBanyakPdf()" title="Pilih dan unggah banyak berkas PDF revisi sekaligus berdasarkan No. SEP pada nama file">
+              <button type="button" class="btn-donezo-soft fw-bold mutasi-only-control" style="background:#fef2f2; border-color:#fecaca; color:#b91c1c;" onclick="bukaModalUploadBanyakPdf()" title="Pilih dan unggah banyak berkas PDF revisi sekaligus berdasarkan No. SEP pada nama file">
                 <i class="fa-solid fa-file-arrow-up text-danger"></i> Upload Banyak PDF
               </button>
-              <button type="button" class="btn-donezo-soft fw-bold" style="background:#eef8fa; border-color:#7cc0cb; color:#256f7b; padding:0.38rem 0.85rem;" onclick="exportFilteredExcel('FILTERED')" title="Download data tabel sesuai filter aktif ke file Microsoft Excel (.xlsx)">
-                <i class="fa-solid fa-file-excel text-success"></i> Export Excel
-              </button>
-              <button type="button" class="btn-donezo-soft" style="padding:0.38rem 0.75rem;" onclick="exportFilteredCSV()" title="Download data tabel sesuai filter aktif ke file CSV">
-                <i class="fa-solid fa-file-csv text-primary"></i> Export CSV
-              </button>
+
+              <div class="monitoring-export-dropdown" id="monitoring-export-dropdown">
+                <button type="button" id="btn-monitoring-export-toggle" class="btn-donezo-soft fw-bold" style="background:#eef8fa; border-color:#7cc0cb; color:#256f7b;" onclick="toggleMonitoringExportMenu(event)" aria-haspopup="true" aria-expanded="false" title="Ekspor data tabel sesuai filter aktif ke Excel atau CSV">
+                  <i class="fa-solid fa-download"></i>
+                  <span>Export</span>
+                  <i class="fa-solid fa-chevron-down" style="font-size:0.65rem;"></i>
+                </button>
+                <div id="monitoring-export-menu" class="monitoring-export-menu d-none" role="menu">
+                  <button type="button" class="monitoring-export-item" role="menuitem" onclick="closeMonitoringExportMenu(); exportFilteredExcel('FILTERED');">
+                    <i class="fa-solid fa-file-excel text-success"></i>
+                    <span>Export Excel</span>
+                    <small>.xlsx</small>
+                  </button>
+                  <button type="button" class="monitoring-export-item" role="menuitem" onclick="closeMonitoringExportMenu(); exportFilteredCSV();">
+                    <i class="fa-solid fa-file-csv text-primary"></i>
+                    <span>Export CSV</span>
+                    <small>.csv</small>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -10797,6 +11398,11 @@
     if (navSideNotulensi) {
       if (isKronisOnly || isAdminBerkasOnly) navSideNotulensi.classList.add('d-none');
       else navSideNotulensi.classList.remove('d-none');
+    }
+    const navSideArsipSurat = document.getElementById('nav-side-arsip-surat');
+    if (navSideArsipSurat) {
+      if (isKronisOnly || isNotulenOnly) navSideArsipSurat.classList.add('d-none');
+      else navSideArsipSurat.classList.remove('d-none');
     }
     const tabKronis = document.getElementById('tab-view-kronis');
     if (tabKronis) {
@@ -19505,7 +20111,117 @@
     return cleanAlasanPendingDisplayUI(rawAlasan).toLowerCase();
   }
 
+  function truncateOptionLabelUI_(text, maxLen) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    const limit = maxLen || 56;
+    if (clean.length <= limit) return clean;
+    return clean.slice(0, limit - 1).trimEnd() + '…';
+  }
+
+  function syncMonitoringFilterActiveStatesUI() {
+    const ids = [
+      'filterTipeBaris',
+      'filterKoding',
+      'filterStatus',
+      'filterVerifikasiPdf',
+      'filterRsRujukan',
+      'filterAlasanPending',
+      'filterTindakLanjut'
+    ];
+    let activeCount = 0;
+    ids.forEach(function(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const defaultVal = (id === 'filterTipeBaris' && activeDashboardView === 'SEP_UTAMA')
+        ? 'SEP_UTAMA'
+        : (id === 'filterTipeBaris' && activeDashboardView === 'PENDING')
+          ? 'SHEET_PENDING'
+          : 'ALL';
+      const isNonDefault = String(el.value || 'ALL') !== defaultVal;
+      if (isNonDefault) {
+        el.classList.add('filter-select-active');
+        activeCount++;
+      } else {
+        el.classList.remove('filter-select-active');
+      }
+      const opt = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
+      if (opt) el.title = opt.title || opt.textContent || '';
+    });
+    const searchEl = document.getElementById('searchInput');
+    if (searchEl && String(searchEl.value || '').trim().length > 0) {
+      activeCount++;
+    }
+    const btnReset = document.getElementById('btn-reset-monitoring-filters');
+    const dotCount = document.getElementById('monitoring-active-filter-count');
+    if (btnReset) {
+      btnReset.classList.toggle('has-active-filters', activeCount > 0);
+    }
+    if (dotCount) {
+      dotCount.textContent = String(activeCount);
+      dotCount.classList.toggle('d-none', activeCount === 0);
+    }
+  }
+
+  function resetMonitoringFiltersUI() {
+    const defaultTipe = activeDashboardView === 'SEP_UTAMA'
+      ? 'SEP_UTAMA'
+      : (activeDashboardView === 'PENDING' ? 'SHEET_PENDING' : 'ALL');
+    const mapReset = {
+      filterTipeBaris: defaultTipe,
+      filterKoding: 'ALL',
+      filterStatus: 'ALL',
+      filterVerifikasiPdf: 'ALL',
+      filterRsRujukan: 'ALL',
+      filterAlasanPending: 'ALL',
+      filterTindakLanjut: 'ALL'
+    };
+    Object.keys(mapReset).forEach(function(id) {
+      const el = document.getElementById(id);
+      if (el) el.value = mapReset[id];
+    });
+    filterRujukStatus = 'ALL';
+    filterSelectedRsRujukan = '';
+    filterSelectedAlasanPending = '';
+    const s = document.getElementById('searchInput');
+    if (s) s.value = '';
+    const ts = document.getElementById('topSearchInput');
+    if (ts && activeMainPage === 'MONITORING') ts.value = '';
+    syncMonitoringFilterActiveStatesUI();
+    currentPage = 1;
+    updateDashboard();
+  }
+
+  function toggleMonitoringExportMenu(ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const menu = document.getElementById('monitoring-export-menu');
+    const btn = document.getElementById('btn-monitoring-export-toggle');
+    if (!menu) return;
+    const willOpen = menu.classList.contains('d-none');
+    menu.classList.toggle('d-none', !willOpen);
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
+  function closeMonitoringExportMenu() {
+    const menu = document.getElementById('monitoring-export-menu');
+    const btn = document.getElementById('btn-monitoring-export-toggle');
+    if (menu) menu.classList.add('d-none');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  document.addEventListener('click', function(ev) {
+    const wrap = document.getElementById('monitoring-export-dropdown');
+    if (wrap && !wrap.contains(ev.target)) {
+      closeMonitoringExportMenu();
+    }
+  });
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape') {
+      closeMonitoringExportMenu();
+    }
+  });
+
   function gantiFilter() {
+    syncMonitoringFilterActiveStatesUI();
     currentPage = 1;
     updateDashboard();
   }
@@ -19693,6 +20409,9 @@
     } else if (activeDashboardView === 'NOTULENSI_RAPAT' || activeMainPage === 'NOTULENSI') {
       activeMainPage = 'NOTULENSI';
       activeDashboardView = 'NOTULENSI_RAPAT';
+    } else if (activeDashboardView === 'ARSIP_SURAT' || activeMainPage === 'ARSIP_SURAT') {
+      activeMainPage = 'ARSIP_SURAT';
+      activeDashboardView = 'ARSIP_SURAT';
     } else if (activeDashboardView === 'TIMELINE_KERJA' || activeMainPage === 'TIMELINE') {
       activeMainPage = 'TIMELINE';
       activeDashboardView = 'TIMELINE_KERJA';
@@ -19718,6 +20437,8 @@
       if (typeof renderObatKronisPageUI === 'function') renderObatKronisPageUI(false);
     } else if (activeMainPage === 'NOTULENSI') {
       if (typeof renderNotulensiRapatPageUI === 'function') renderNotulensiRapatPageUI(false);
+    } else if (activeMainPage === 'ARSIP_SURAT') {
+      if (typeof renderArsipSuratPageUI === 'function') renderArsipSuratPageUI(false);
     } else if (activeMainPage === 'TIMELINE') {
       if (typeof renderTimelineKerjaUI === 'function') renderTimelineKerjaUI();
     } else {
@@ -19731,6 +20452,8 @@
       switchMainPage('KRONIS', 'OBAT_KRONIS');
     } else if (mode === 'NOTULENSI_RAPAT' || mode === 'NOTULENSI') {
       switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
+    } else if (mode === 'ARSIP_SURAT') {
+      switchMainPage('ARSIP_SURAT', 'ARSIP_SURAT');
     } else if (mode === 'TIMELINE_KERJA') {
       switchMainPage('TIMELINE', 'TIMELINE_KERJA');
     } else if (mode === 'KONSUL') {
@@ -19760,6 +20483,7 @@
     const navSideTimeline = document.getElementById('nav-side-timeline');
     const navSideKronis = document.getElementById('nav-side-kronis');
     const navSideNotulensi = document.getElementById('nav-side-notulensi');
+    const navSideArsipSurat = document.getElementById('nav-side-arsip-surat');
 
     const headerDashboard = document.getElementById('header-page-dashboard');
     const headerMonitoring = document.getElementById('header-page-monitoring');
@@ -19768,6 +20492,7 @@
     const panelTimeline = document.getElementById('panel-timeline-kerja');
     const panelKronis = document.getElementById('panel-berkas-kronis');
     const panelNotulensi = document.getElementById('panel-notulensi-rapat');
+    const panelArsipSurat = document.getElementById('panel-arsip-surat');
     const panelAnalisa = document.getElementById('panel-analisa-utama');
     const sectionMonitoringTable = document.getElementById('section-monitoring-table');
     const cardMainPeriodFilter = document.getElementById('card-main-period-filter-bar');
@@ -19786,7 +20511,7 @@
         el.className = 'view-tab-btn' + (hideTab ? ' d-none' : '');
       }
     });
-    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideNotulensi].forEach(el => {
+    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideNotulensi, navSideArsipSurat].forEach(el => {
       if (el) {
         const keepHidden =
           (isKronisScoped && el !== navSideKronis) ||
@@ -19804,7 +20529,7 @@
     }
 
     if (cardMainPeriodFilter) {
-      if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI' || isKronisScoped || isNotulenScoped) {
+      if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI' || activeMainPage === 'ARSIP_SURAT' || isKronisScoped || isNotulenScoped) {
         cardMainPeriodFilter.classList.add('d-none');
       } else {
         cardMainPeriodFilter.classList.remove('d-none');
@@ -19812,6 +20537,7 @@
     }
 
     if (panelNotulensi) panelNotulensi.classList.add('d-none');
+    if (panelArsipSurat) panelArsipSurat.classList.add('d-none');
 
     if (activeMainPage === 'KRONIS') {
       if (tabKronis) tabKronis.className = 'view-tab-btn active';
@@ -19844,6 +20570,21 @@
 
       if (monMainTitle) monMainTitle.innerText = 'Notulensi Pertemuan Rapat Unit Casemix';
       if (monSubBadge) monSubBadge.innerText = 'Sheet Notulensi_Rapat · Upload Audio & Transkrip Otomatis + Ekspor PDF & Word';
+    } else if (activeMainPage === 'ARSIP_SURAT') {
+      if (navSideArsipSurat) navSideArsipSurat.classList.add('active');
+
+      if (headerDashboard) headerDashboard.classList.add('d-none');
+      if (headerMonitoring) headerMonitoring.classList.remove('d-none');
+      if (sectionKpiCards) sectionKpiCards.classList.add('d-none');
+      if (panelAnalisa) panelAnalisa.classList.add('d-none');
+      if (panelKonsul) panelKonsul.classList.add('d-none');
+      if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
+      if (panelArsipSurat) panelArsipSurat.classList.remove('d-none');
+      if (sectionMonitoringTable) sectionMonitoringTable.classList.add('d-none');
+
+      if (monMainTitle) monMainTitle.innerText = 'Arsip Surat Pengajuan Klaim & BAHV';
+      if (monSubBadge) monSubBadge.innerText = 'Sheet Arsip_Surat_Pengajuan & Drive · Layanan CBGS, LUPIS & Kronis';
     } else if (activeMainPage === 'DASHBOARD') {
       if (tabDashboard) tabDashboard.className = 'view-tab-btn active';
       if (navSideAll) navSideAll.classList.add('active');
@@ -19942,11 +20683,15 @@
         ? [sectionKpiCards, panelAnalisa]
         : activeMainPage === 'KRONIS'
           ? [panelKronis]
-          : activeMainPage === 'TIMELINE'
-            ? [panelTimeline]
-            : activeMainPage === 'KONSUL'
-              ? [panelKonsul, sectionMonitoringTable]
-              : [sectionMonitoringTable];
+          : activeMainPage === 'NOTULENSI'
+            ? [panelNotulensi]
+            : activeMainPage === 'ARSIP_SURAT'
+              ? [panelArsipSurat]
+              : activeMainPage === 'TIMELINE'
+                ? [panelTimeline]
+                : activeMainPage === 'KONSUL'
+                  ? [panelKonsul, sectionMonitoringTable]
+                  : [sectionMonitoringTable];
     visibleTargets.forEach(el => {
       if (el) {
         el.classList.remove('page-section-enter');
@@ -20665,7 +21410,9 @@
       Array.from(allRsSet).sort().forEach(rs => {
         const opt = document.createElement('option');
         opt.value = rs;
-        opt.textContent = 'RS Tujuan: ' + rs;
+        const fullLabel = 'RS Tujuan: ' + rs;
+        opt.title = fullLabel;
+        opt.textContent = truncateOptionLabelUI_(fullLabel, 54);
         selRs.appendChild(opt);
       });
       if (filterSelectedRsRujukan && allRsSet.has(filterSelectedRsRujukan)) {
@@ -20675,6 +21422,7 @@
       } else {
         selRs.value = 'ALL';
       }
+      syncMonitoringFilterActiveStatesUI();
     }
 
     const badgeActiveRs = document.getElementById('badge-active-rs-rujukan');
@@ -20711,7 +21459,9 @@
       sortedAllReasons.forEach(item => {
         const opt = document.createElement('option');
         opt.value = item.key;
-        opt.textContent = 'Alasan: ' + item.label + ' (' + item.count + ')';
+        const fullLabel = 'Alasan: ' + item.label + ' (' + item.count + ')';
+        opt.title = fullLabel;
+        opt.textContent = truncateOptionLabelUI_(fullLabel, 54);
         selAlasan.appendChild(opt);
       });
       if (filterSelectedAlasanPending && allReasonsMap[filterSelectedAlasanPending]) {
@@ -20719,6 +21469,7 @@
       } else if (!filterSelectedAlasanPending) {
         selAlasan.value = 'ALL';
       }
+      syncMonitoringFilterActiveStatesUI();
     }
 
     const badgeActivePending = document.getElementById('badge-active-alasan-pending');
@@ -20860,7 +21611,9 @@
       sortedTl.forEach(item => {
         const opt = document.createElement('option');
         opt.value = item.key;
-        opt.textContent = 'Tindak Lanjut: ' + item.label + ' (' + item.count + ')';
+        const fullLabel = 'Tindak Lanjut: ' + item.label + ' (' + item.count + ')';
+        opt.title = fullLabel;
+        opt.textContent = truncateOptionLabelUI_(fullLabel, 54);
         selTl.appendChild(opt);
       });
       if (prevVal !== 'ALL' && tlMap[prevVal]) {
@@ -20868,6 +21621,7 @@
       } else {
         selTl.value = 'ALL';
       }
+      syncMonitoringFilterActiveStatesUI();
     } catch (eSyncTl) {
       console.warn('syncTindakLanjutFilterControlsUI warning:', eSyncTl);
     }
@@ -33194,6 +33948,733 @@
         );
       });
   };
+
+  /* ============================================================================
+     MODUL ARSIP SURAT PENGAJUAN KLAIM & BAHV (CBGS, LUPIS, KRONIS)
+     ============================================================================ */
+  const ARSIP_SURAT_LOCAL_STORAGE_KEY = 'casemix_arsip_surat_pengajuan_v1';
+  let arsipSuratDataList = [];
+  let arsipSuratLoadedOnce = false;
+  let arsipSuratActiveLayananTab = 'ALL';
+  let arsipSuratSelectedFilePayload = null;
+  let arsipSuratFormVisible = true;
+
+  function formatRupiahArsipUI_(val) {
+    const n = Number(val) || 0;
+    return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+  }
+
+  function normalizeArsipLayananUI_(val) {
+    const s = String(val || '').trim().toUpperCase();
+    if (s === 'LUPIS' || s.indexOf('LUAR PAKET') !== -1) return 'LUPIS';
+    if (s === 'KRONIS' || s.indexOf('KRONIS') !== -1) return 'Kronis';
+    return 'CBGS';
+  }
+
+  function getArsipLayananBadgeHtmlUI_(layanan) {
+    const norm = normalizeArsipLayananUI_(layanan);
+    if (norm === 'LUPIS') {
+      return '<span class="badge fw-bold" style="background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; font-size:0.68rem;">LUPIS</span>';
+    }
+    if (norm === 'Kronis') {
+      return '<span class="badge fw-bold" style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d; font-size:0.68rem;">Kronis</span>';
+    }
+    return '<span class="badge fw-bold" style="background:#dff3f6; color:#174c56; border:1px solid #7cc0cb; font-size:0.68rem;">CBGS</span>';
+  }
+
+  function getArsipStatusBadgeHtmlUI_(status) {
+    const s = String(status || 'Diajukan').trim();
+    if (s === 'Selesai / Cair') {
+      return '<span class="badge fw-bold" style="background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; font-size:0.7rem;">Selesai / Cair</span>';
+    }
+    if (s === 'BAHV Terbit') {
+      return '<span class="badge fw-bold" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; font-size:0.7rem;">BAHV Terbit</span>';
+    }
+    if (s === 'Revisi / Dispute') {
+      return '<span class="badge fw-bold" style="background:#fff1f2; color:#be123c; border:1px solid #fda4af; font-size:0.7rem;">Revisi / Dispute</span>';
+    }
+    if (s === 'Draft') {
+      return '<span class="badge fw-bold" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:0.7rem;">Draft</span>';
+    }
+    return '<span class="badge fw-bold" style="background:#fef9c3; color:#854d0e; border:1px solid #fde047; font-size:0.7rem;">' + escapeHtmlUI(s) + '</span>';
+  }
+
+  function getDrivePreviewUrlArsipUI_(fileId, fileUrl) {
+    const cleanId = String(fileId || '').trim();
+    if (cleanId) {
+      return 'https://drive.google.com/file/d/' + encodeURIComponent(cleanId) + '/preview';
+    }
+    const rawUrl = String(fileUrl || '').trim();
+    if (!rawUrl) return '';
+    const match = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (match && match[1]) {
+      return 'https://drive.google.com/file/d/' + encodeURIComponent(match[1]) + '/preview';
+    }
+    return rawUrl;
+  }
+
+  function readLocalArsipSuratFallback_() {
+    try {
+      const raw = localStorage.getItem(ARSIP_SURAT_LOCAL_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveLocalArsipSuratFallback_(list) {
+    try {
+      localStorage.setItem(ARSIP_SURAT_LOCAL_STORAGE_KEY, JSON.stringify(list || []));
+    } catch (e) {}
+  }
+
+  function setDefaultArsipFormDateUI_() {
+    const elTgl = document.getElementById('arsip-input-tanggal');
+    const elBulan = document.getElementById('arsip-input-bulan');
+    const elTahun = document.getElementById('arsip-input-tahun');
+    const now = new Date();
+    const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    if (elTgl && !elTgl.value) {
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      elTgl.value = yyyy + '-' + mm + '-' + dd;
+    }
+    if (elBulan && !elBulan.dataset.touched) {
+      elBulan.value = months[now.getMonth()] || 'Januari';
+    }
+    if (elTahun && !elTahun.value) {
+      elTahun.value = String(now.getFullYear());
+    }
+  }
+
+  function toggleArsipSuratFormCard(forceShow) {
+    const body = document.getElementById('arsip-form-body');
+    const icon = document.getElementById('icon-toggle-arsip-form');
+    const label = document.getElementById('label-toggle-arsip-form');
+    if (!body) return;
+    arsipSuratFormVisible = (typeof forceShow === 'boolean') ? forceShow : !arsipSuratFormVisible;
+    body.classList.toggle('d-none', !arsipSuratFormVisible);
+    if (icon) icon.className = arsipSuratFormVisible ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+    if (label) label.textContent = arsipSuratFormVisible ? 'Sembunyikan Form' : 'Tampilkan Form';
+  }
+
+  function bukaFormTambahArsipSurat() {
+    resetArsipSuratFormUI();
+    toggleArsipSuratFormCard(true);
+    const card = document.getElementById('arsip-form-card');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function onArsipSuratFileSelected(inputEl) {
+    const infoEl = document.getElementById('arsip-file-selected-info');
+    arsipSuratSelectedFilePayload = null;
+    if (!inputEl || !inputEl.files || !inputEl.files[0]) {
+      if (infoEl) infoEl.textContent = 'Belum ada file dipilih (opsional jika menempel Link Drive).';
+      return;
+    }
+    const file = inputEl.files[0];
+    if (file.size > 15 * 1024 * 1024) {
+      if (typeof showToast === 'function') showToast('Ukuran file melebihi batas maksimal 15 MB.', 'error');
+      inputEl.value = '';
+      if (infoEl) infoEl.innerHTML = '<span class="text-danger fw-semibold">File terlalu besar (&gt; 15 MB).</span>';
+      return;
+    }
+    if (infoEl) {
+      infoEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Membaca file <b>' + escapeHtmlUI(file.name) + '</b>...';
+    }
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const dataUrl = String(ev.target && ev.target.result || '');
+      const commaIdx = dataUrl.indexOf(',');
+      const base64Data = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+      arsipSuratSelectedFilePayload = {
+        fileName: file.name,
+        mimeType: file.type || 'application/pdf',
+        base64Data: base64Data,
+        dataUrl: dataUrl
+      };
+      const kb = Math.max(1, Math.round(file.size / 1024));
+      if (infoEl) {
+        infoEl.innerHTML = '<i class="fa-solid fa-file-circle-check text-success me-1"></i> Siap diunggah: <b>' + escapeHtmlUI(file.name) + '</b> (' + kb.toLocaleString('id-ID') + ' KB)';
+      }
+    };
+    reader.onerror = function() {
+      arsipSuratSelectedFilePayload = null;
+      if (infoEl) infoEl.innerHTML = '<span class="text-danger">Gagal membaca file lokal.</span>';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetArsipSuratFormUI() {
+    const setVal = function(id, v) { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('arsip-input-id', '');
+    setVal('arsip-input-existing-file-id', '');
+    setVal('arsip-input-existing-file-name', '');
+    setVal('arsip-input-kategori', 'Surat Pengajuan Klaim');
+    setVal('arsip-input-layanan', 'CBGS');
+    setVal('arsip-input-nomor', '');
+    setVal('arsip-input-tanggal', '');
+    setVal('arsip-input-tahap', 'Reguler');
+    setVal('arsip-input-status', 'Diajukan');
+    setVal('arsip-input-jumlah-sep', '');
+    setVal('arsip-input-perihal', '');
+    setVal('arsip-input-nominal-pengajuan', '');
+    setVal('arsip-input-nominal-disetujui', '');
+    setVal('arsip-input-drive-url', '');
+    setVal('arsip-input-catatan', '');
+    const fileInput = document.getElementById('arsip-input-file');
+    if (fileInput) fileInput.value = '';
+    arsipSuratSelectedFilePayload = null;
+    const infoEl = document.getElementById('arsip-file-selected-info');
+    if (infoEl) infoEl.textContent = 'Belum ada file dipilih (opsional jika menempel Link Drive).';
+    const titleEl = document.getElementById('arsip-form-title');
+    if (titleEl) titleEl.textContent = 'Upload & Catat Arsip Surat Pengajuan / BAHV';
+    const btn = document.getElementById('btn-simpan-arsip-surat');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Simpan Arsip ke Drive &amp; Sheet';
+    setDefaultArsipFormDateUI_();
+  }
+
+  function syncArsipSidebarCountBadgeUI_() {
+    const pill = document.getElementById('side-count-arsip-surat');
+    if (pill) pill.textContent = String((arsipSuratDataList || []).length);
+  }
+
+  function renderArsipSuratPageUI(forceReload) {
+    setDefaultArsipFormDateUI_();
+    if (arsipSuratLoadedOnce && !forceReload) {
+      populateArsipTahunFilterUI_();
+      renderArsipSuratTableUI();
+      return;
+    }
+    const tbody = document.getElementById('tbody-arsip-surat');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Memuat Arsip Surat Pengajuan &amp; BAHV...</td></tr>';
+    }
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          arsipSuratLoadedOnce = true;
+          if (res && res.success && Array.isArray(res.data)) {
+            arsipSuratDataList = res.data;
+          } else {
+            arsipSuratDataList = [];
+          }
+          syncArsipSidebarCountBadgeUI_();
+          populateArsipTahunFilterUI_();
+          renderArsipSuratTableUI();
+        })
+        .withFailureHandler(function(err) {
+          arsipSuratLoadedOnce = true;
+          arsipSuratDataList = readLocalArsipSuratFallback_();
+          syncArsipSidebarCountBadgeUI_();
+          populateArsipTahunFilterUI_();
+          renderArsipSuratTableUI();
+          if (typeof showToast === 'function') {
+            showToast('Gagal memuat dari server: ' + (err && err.message ? err.message : String(err)), 'error');
+          }
+        })
+        .getArsipSuratPengajuanData();
+    } else {
+      arsipSuratLoadedOnce = true;
+      arsipSuratDataList = readLocalArsipSuratFallback_();
+      syncArsipSidebarCountBadgeUI_();
+      populateArsipTahunFilterUI_();
+      renderArsipSuratTableUI();
+    }
+  }
+
+  function populateArsipTahunFilterUI_() {
+    const sel = document.getElementById('arsip-filter-tahun');
+    if (!sel) return;
+    const prev = sel.value || 'ALL';
+    const years = new Set();
+    years.add(String(new Date().getFullYear()));
+    (arsipSuratDataList || []).forEach(function(item) {
+      const y = String(item.periode_tahun || '').trim();
+      if (y) years.add(y);
+    });
+    const sorted = Array.from(years).sort().reverse();
+    sel.innerHTML = '<option value="ALL">Semua Tahun Pelayanan</option>';
+    sorted.forEach(function(y) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = 'Tahun ' + y;
+      sel.appendChild(opt);
+    });
+    sel.value = sorted.indexOf(prev) !== -1 ? prev : 'ALL';
+  }
+
+  function setArsipLayananTabUI(layananKey) {
+    arsipSuratActiveLayananTab = layananKey || 'ALL';
+    const map = {
+      ALL: 'arsip-tab-all',
+      CBGS: 'arsip-tab-cbgs',
+      LUPIS: 'arsip-tab-lupis',
+      Kronis: 'arsip-tab-kronis'
+    };
+    Object.keys(map).forEach(function(k) {
+      const btn = document.getElementById(map[k]);
+      if (btn) btn.classList.toggle('active', k === arsipSuratActiveLayananTab);
+    });
+    renderArsipSuratTableUI();
+  }
+
+  function resetArsipSuratFiltersUI() {
+    arsipSuratActiveLayananTab = 'ALL';
+    const setVal = function(id, v) { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('arsip-filter-kategori', 'ALL');
+    setVal('arsip-filter-tahun', 'ALL');
+    setVal('arsip-filter-bulan', 'ALL');
+    setVal('arsip-filter-status', 'ALL');
+    setVal('arsip-search-input', '');
+    setArsipLayananTabUI('ALL');
+  }
+
+  function getFilteredArsipSuratList_() {
+    const kat = (document.getElementById('arsip-filter-kategori') || {}).value || 'ALL';
+    const thn = (document.getElementById('arsip-filter-tahun') || {}).value || 'ALL';
+    const bln = (document.getElementById('arsip-filter-bulan') || {}).value || 'ALL';
+    const st = (document.getElementById('arsip-filter-status') || {}).value || 'ALL';
+    const q = String((document.getElementById('arsip-search-input') || {}).value || '').trim().toLowerCase();
+
+    return (arsipSuratDataList || []).filter(function(item) {
+      const layananNorm = normalizeArsipLayananUI_(item.jenis_layanan);
+      if (arsipSuratActiveLayananTab !== 'ALL' && layananNorm !== arsipSuratActiveLayananTab) return false;
+      if (kat !== 'ALL' && String(item.kategori_dokumen || '') !== kat) return false;
+      if (thn !== 'ALL' && String(item.periode_tahun || '') !== thn) return false;
+      if (bln !== 'ALL' && String(item.periode_bulan || '') !== bln) return false;
+      if (st !== 'ALL' && String(item.status_dokumen || '') !== st) return false;
+      if (q) {
+        const hay = [
+          item.nomor_surat,
+          item.perihal_judul,
+          item.kategori_dokumen,
+          layananNorm,
+          item.tahap_pengajuan,
+          item.periode_bulan,
+          item.periode_tahun,
+          item.catatan,
+          item.nama_file
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderArsipSuratTableUI() {
+    const allList = arsipSuratDataList || [];
+    let cntCbgs = 0, cntLupis = 0, cntKronis = 0;
+    allList.forEach(function(item) {
+      const l = normalizeArsipLayananUI_(item.jenis_layanan);
+      if (l === 'LUPIS') cntLupis++;
+      else if (l === 'Kronis') cntKronis++;
+      else cntCbgs++;
+    });
+
+    const setTxt = function(id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setTxt('arsip-tab-count-all', '(' + allList.length + ')');
+    setTxt('arsip-tab-count-cbgs', '(' + cntCbgs + ')');
+    setTxt('arsip-tab-count-lupis', '(' + cntLupis + ')');
+    setTxt('arsip-tab-count-kronis', '(' + cntKronis + ')');
+    syncArsipSidebarCountBadgeUI_();
+
+    const filtered = getFilteredArsipSuratList_();
+    let totalSep = 0, totalNomPengajuan = 0, totalNomDisetujui = 0, totalBahvSelesai = 0, totalDispute = 0;
+    let fCbgs = 0, fLupis = 0, fKronis = 0;
+    filtered.forEach(function(item) {
+      totalSep += Number(item.jumlah_sep) || 0;
+      totalNomPengajuan += Number(item.nominal_pengajuan) || 0;
+      totalNomDisetujui += Number(item.nominal_disetujui) || 0;
+      const st = String(item.status_dokumen || '');
+      if (st === 'BAHV Terbit' || st === 'Selesai / Cair') totalBahvSelesai++;
+      if (st === 'Revisi / Dispute') totalDispute++;
+      const l = normalizeArsipLayananUI_(item.jenis_layanan);
+      if (l === 'LUPIS') fLupis++;
+      else if (l === 'Kronis') fKronis++;
+      else fCbgs++;
+    });
+
+    const rasio = totalNomPengajuan > 0 ? Math.min(100, (totalNomDisetujui / totalNomPengajuan) * 100) : 0;
+    setTxt('arsip-kpi-total', String(filtered.length));
+    setTxt('arsip-kpi-total-sep', totalSep.toLocaleString('id-ID') + ' Berkas SEP Tercakup');
+    setTxt('arsip-kpi-layanan-summary', 'CBGS ' + fCbgs + ' · LUPIS ' + fLupis + ' · Kronis ' + fKronis);
+    setTxt('arsip-kpi-bahv-count', String(totalBahvSelesai));
+    setTxt('arsip-kpi-dispute-count', totalDispute + ' Dokumen Revisi / Dispute');
+    setTxt('arsip-kpi-nominal-pengajuan', formatRupiahArsipUI_(totalNomPengajuan));
+    setTxt('arsip-kpi-nominal-disetujui', 'Disetujui: ' + formatRupiahArsipUI_(totalNomDisetujui));
+    setTxt('arsip-kpi-rasio-persetujuan', rasio.toFixed(1) + '%');
+    setTxt('arsip-filter-result-info', 'Menampilkan ' + filtered.length + ' dari ' + allList.length + ' dokumen');
+
+    const tbody = document.getElementById('tbody-arsip-surat');
+    if (!tbody) return;
+    const isViewer = (typeof isViewerUser_ === 'function') ? isViewerUser_() : false;
+
+    if (filtered.length === 0) {
+      tbody.innerHTML =
+        '<tr><td colspan="8" class="text-center py-5 text-muted">' +
+        '<i class="fa-regular fa-folder-open fs-3 d-block mb-2 opacity-50"></i>' +
+        '<div class="fw-semibold">Belum ada dokumen arsip surat yang sesuai filter.</div>' +
+        '<div class="small mt-1">Gunakan form di atas untuk mencatat Surat Pengajuan, BAHV, FPK, atau BAST (CBGS / LUPIS / Kronis).</div>' +
+        '</td></tr>';
+      return;
+    }
+
+    const htmlRows = filtered.map(function(item, idx) {
+      const idEsc = escapeHtmlUI(item.id_arsip || '');
+      const nomP = Number(item.nominal_pengajuan) || 0;
+      const nomD = Number(item.nominal_disetujui) || 0;
+      const pct = nomP > 0 ? ((nomD / nomP) * 100).toFixed(1) + '%' : '-';
+      const hasFile = Boolean(item.drive_file_url || item.drive_file_id || item.local_data_url);
+      const lampiranHtml = hasFile
+        ? '<div class="d-flex justify-content-center gap-1">' +
+            '<button type="button" class="btn-donezo-soft" style="height:28px; padding:0 0.55rem; font-size:0.72rem;" onclick="bukaPreviewArsipSuratById(\'' + idEsc + '\')" title="Preview PDF / Scan">' +
+              '<i class="fa-solid fa-eye text-primary"></i> Preview' +
+            '</button>' +
+            (item.drive_file_url
+              ? '<a href="' + escapeHtmlUI(item.drive_file_url) + '" target="_blank" rel="noopener noreferrer" class="btn-donezo-soft" style="height:28px; padding:0 0.5rem; font-size:0.72rem; text-decoration:none;" title="Buka di Google Drive"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>'
+              : '') +
+          '</div>'
+        : '<span class="small text-muted">Belum ada file</span>';
+
+      const aksiHtml = isViewer
+        ? ''
+        : '<td class="text-center mutasi-only-control">' +
+            '<div class="d-flex justify-content-center gap-1">' +
+              '<button type="button" class="btn-donezo-soft" style="height:28px; padding:0 0.5rem; font-size:0.72rem;" onclick="editArsipSuratById(\'' + idEsc + '\')" title="Edit dokumen arsip">' +
+                '<i class="fa-solid fa-pen-to-square text-primary"></i>' +
+              '</button>' +
+              '<button type="button" class="btn-donezo-soft" style="height:28px; padding:0 0.5rem; font-size:0.72rem;" onclick="hapusArsipSuratById(\'' + idEsc + '\')" title="Hapus dokumen arsip">' +
+                '<i class="fa-solid fa-trash-can text-danger"></i>' +
+              '</button>' +
+            '</div>' +
+          '</td>';
+
+      return (
+        '<tr>' +
+          '<td class="text-center mono-num text-muted small">' + (idx + 1) + '</td>' +
+          '<td>' +
+            '<div class="fw-bold mono-num small text-dark">' + escapeHtmlUI(item.tanggal_surat || '-') + '</div>' +
+            '<div class="small text-muted">' + escapeHtmlUI((item.periode_bulan || '-') + ' ' + (item.periode_tahun || '')) + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div class="fw-semibold small text-dark">' + escapeHtmlUI(item.kategori_dokumen || '-') + '</div>' +
+            '<div class="mt-1 d-flex align-items-center gap-1 flex-wrap">' +
+              getArsipLayananBadgeHtmlUI_(item.jenis_layanan) +
+              '<span class="small text-muted">&middot; ' + escapeHtmlUI(item.tahap_pengajuan || 'Reguler') + '</span>' +
+            '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div class="fw-bold small text-dark mono-num">' + escapeHtmlUI(item.nomor_surat || '-') + '</div>' +
+            '<div class="small text-secondary">' + escapeHtmlUI(item.perihal_judul || '-') + '</div>' +
+            (item.catatan ? '<div class="small text-muted fst-italic mt-0.5">' + escapeHtmlUI(item.catatan) + '</div>' : '') +
+          '</td>' +
+          '<td>' +
+            '<div class="small fw-semibold mono-num text-dark">' + (Number(item.jumlah_sep) || 0).toLocaleString('id-ID') + ' SEP</div>' +
+            '<div class="small mono-num text-secondary">Ajuan: ' + formatRupiahArsipUI_(nomP) + '</div>' +
+            '<div class="small mono-num text-success fw-semibold">Setuju: ' + formatRupiahArsipUI_(nomD) + ' (' + pct + ')</div>' +
+          '</td>' +
+          '<td class="text-center">' + getArsipStatusBadgeHtmlUI_(item.status_dokumen) + '</td>' +
+          '<td class="text-center">' + lampiranHtml + '</td>' +
+          aksiHtml +
+        '</tr>'
+      );
+    });
+    tbody.innerHTML = htmlRows.join('');
+  }
+
+  function simpanArsipSuratPengajuan() {
+    if (typeof isViewerUser_ === 'function' && isViewerUser_()) {
+      if (typeof showToast === 'function') showToast('Akun Viewer hanya memiliki akses lihat (read-only).', 'warning');
+      return;
+    }
+    const getV = function(id) { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    const nomorSurat = getV('arsip-input-nomor');
+    const perihal = getV('arsip-input-perihal');
+    const tanggal = getV('arsip-input-tanggal');
+    if (!nomorSurat || !perihal || !tanggal) {
+      if (typeof showToast === 'function') showToast('Mohon lengkapi Nomor Surat, Tanggal Surat, dan Perihal Dokumen.', 'warning');
+      return;
+    }
+
+    const payload = {
+      id_arsip: getV('arsip-input-id'),
+      kategori_dokumen: getV('arsip-input-kategori'),
+      jenis_layanan: normalizeArsipLayananUI_(getV('arsip-input-layanan')),
+      nomor_surat: nomorSurat,
+      tanggal_surat: tanggal,
+      periode_bulan: getV('arsip-input-bulan'),
+      periode_tahun: getV('arsip-input-tahun') || String(new Date().getFullYear()),
+      tahap_pengajuan: getV('arsip-input-tahap') || 'Reguler',
+      status_dokumen: getV('arsip-input-status') || 'Diajukan',
+      perihal_judul: perihal,
+      jumlah_sep: Number(getV('arsip-input-jumlah-sep') || 0),
+      nominal_pengajuan: Number(getV('arsip-input-nominal-pengajuan') || 0),
+      nominal_disetujui: Number(getV('arsip-input-nominal-disetujui') || 0),
+      drive_file_id: getV('arsip-input-existing-file-id'),
+      nama_file: getV('arsip-input-existing-file-name'),
+      drive_file_url: getV('arsip-input-drive-url'),
+      catatan: getV('arsip-input-catatan'),
+      updated_by: (typeof currentUser !== 'undefined' && currentUser && currentUser.nama) ? currentUser.nama : 'Tim Casemix'
+    };
+
+    if (arsipSuratSelectedFilePayload && arsipSuratSelectedFilePayload.base64Data) {
+      payload.fileBase64 = arsipSuratSelectedFilePayload.base64Data;
+      payload.fileName = arsipSuratSelectedFilePayload.fileName;
+      payload.mimeType = arsipSuratSelectedFilePayload.mimeType;
+    }
+
+    const btn = document.getElementById('btn-simpan-arsip-surat');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan Arsip...';
+    }
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Simpan Arsip ke Drive &amp; Sheet';
+          }
+          if (res && res.success) {
+            if (typeof showToast === 'function') showToast(res.message || 'Arsip surat berhasil disimpan.', 'success');
+            resetArsipSuratFormUI();
+            renderArsipSuratPageUI(true);
+          } else {
+            if (typeof showToast === 'function') showToast((res && res.message) || 'Gagal menyimpan arsip surat.', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Simpan Arsip ke Drive &amp; Sheet';
+          }
+          if (typeof showToast === 'function') showToast('Error server: ' + (err && err.message ? err.message : String(err)), 'error');
+        })
+        .saveArsipSuratPengajuan(payload);
+    } else {
+      const localRecord = Object.assign({}, payload, {
+        id_arsip: payload.id_arsip || ('ARSIP_' + Date.now()),
+        nama_file: (arsipSuratSelectedFilePayload && arsipSuratSelectedFilePayload.fileName) || payload.nama_file || '',
+        local_data_url: (arsipSuratSelectedFilePayload && arsipSuratSelectedFilePayload.dataUrl) || '',
+        updated_at: new Date().toISOString().slice(0, 16).replace('T', ' ')
+      });
+      delete localRecord.fileBase64;
+      const idx = arsipSuratDataList.findIndex(function(r) { return r.id_arsip === localRecord.id_arsip; });
+      if (idx >= 0) arsipSuratDataList[idx] = localRecord;
+      else arsipSuratDataList.unshift(localRecord);
+      saveLocalArsipSuratFallback_(arsipSuratDataList);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Simpan Arsip ke Drive &amp; Sheet';
+      }
+      resetArsipSuratFormUI();
+      populateArsipTahunFilterUI_();
+      renderArsipSuratTableUI();
+      if (typeof showToast === 'function') showToast('Arsip surat disimpan (mode lokal).', 'success');
+    }
+  }
+
+  function editArsipSuratById(idArsip) {
+    const item = (arsipSuratDataList || []).find(function(r) { return r.id_arsip === idArsip; });
+    if (!item) return;
+    const setVal = function(id, v) { const el = document.getElementById(id); if (el) el.value = (v === undefined || v === null) ? '' : String(v); };
+    setVal('arsip-input-id', item.id_arsip);
+    setVal('arsip-input-existing-file-id', item.drive_file_id || '');
+    setVal('arsip-input-existing-file-name', item.nama_file || '');
+    setVal('arsip-input-kategori', item.kategori_dokumen || 'Surat Pengajuan Klaim');
+    setVal('arsip-input-layanan', normalizeArsipLayananUI_(item.jenis_layanan));
+    setVal('arsip-input-nomor', item.nomor_surat || '');
+    setVal('arsip-input-tanggal', item.tanggal_surat || '');
+    setVal('arsip-input-bulan', item.periode_bulan || 'Januari');
+    setVal('arsip-input-tahun', item.periode_tahun || String(new Date().getFullYear()));
+    setVal('arsip-input-tahap', item.tahap_pengajuan || 'Reguler');
+    setVal('arsip-input-status', item.status_dokumen || 'Diajukan');
+    setVal('arsip-input-jumlah-sep', item.jumlah_sep || 0);
+    setVal('arsip-input-perihal', item.perihal_judul || '');
+    setVal('arsip-input-nominal-pengajuan', item.nominal_pengajuan || 0);
+    setVal('arsip-input-nominal-disetujui', item.nominal_disetujui || 0);
+    setVal('arsip-input-drive-url', item.drive_file_url || '');
+    setVal('arsip-input-catatan', item.catatan || '');
+    arsipSuratSelectedFilePayload = null;
+    const fileInput = document.getElementById('arsip-input-file');
+    if (fileInput) fileInput.value = '';
+    const infoEl = document.getElementById('arsip-file-selected-info');
+    if (infoEl) {
+      infoEl.innerHTML = item.nama_file
+        ? '<i class="fa-solid fa-paperclip text-primary me-1"></i> File saat ini: <b>' + escapeHtmlUI(item.nama_file) + '</b> (pilih file baru untuk mengganti).'
+        : 'Belum ada file terlampir.';
+    }
+    const titleEl = document.getElementById('arsip-form-title');
+    if (titleEl) titleEl.textContent = 'Edit Arsip Surat: ' + (item.nomor_surat || item.id_arsip);
+    const btn = document.getElementById('btn-simpan-arsip-surat');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Perbarui Arsip Surat';
+    toggleArsipSuratFormCard(true);
+    const card = document.getElementById('arsip-form-card');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function hapusArsipSuratById(idArsip) {
+    if (typeof isViewerUser_ === 'function' && isViewerUser_()) return;
+    const item = (arsipSuratDataList || []).find(function(r) { return r.id_arsip === idArsip; });
+    if (!item) return;
+    const runDelete = function() {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (res && res.success) {
+              if (typeof showToast === 'function') showToast(res.message || 'Arsip surat dihapus.', 'success');
+              renderArsipSuratPageUI(true);
+            } else {
+              if (typeof showToast === 'function') showToast((res && res.message) || 'Gagal menghapus arsip.', 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            if (typeof showToast === 'function') showToast('Gagal menghapus: ' + (err && err.message ? err.message : String(err)), 'error');
+          })
+          .deleteArsipSuratPengajuan({ id_arsip: idArsip });
+      } else {
+        arsipSuratDataList = arsipSuratDataList.filter(function(r) { return r.id_arsip !== idArsip; });
+        saveLocalArsipSuratFallback_(arsipSuratDataList);
+        renderArsipSuratTableUI();
+        if (typeof showToast === 'function') showToast('Arsip surat dihapus.', 'success');
+      }
+    };
+    if (typeof Swal !== 'undefined' && Swal.fire) {
+      Swal.fire({
+        title: 'Hapus Arsip Surat?',
+        text: 'Dokumen "' + (item.nomor_surat || item.perihal_judul || idArsip) + '" akan dihapus dari daftar arsip.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Hapus',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#e11d48'
+      }).then(function(r) { if (r.isConfirmed) runDelete(); });
+    } else {
+      runDelete();
+    }
+  }
+
+  function bukaPreviewArsipSuratById(idArsip) {
+    const item = (arsipSuratDataList || []).find(function(r) { return r.id_arsip === idArsip; });
+    if (!item) return;
+    const previewUrl = item.local_data_url || getDrivePreviewUrlArsipUI_(item.drive_file_id, item.drive_file_url);
+    if (!previewUrl) {
+      if (typeof showToast === 'function') showToast('File lampiran belum tersedia untuk dokumen ini.', 'info');
+      return;
+    }
+    const titleEl = document.getElementById('preview-arsip-title');
+    const subEl = document.getElementById('preview-arsip-subtitle');
+    const openLink = document.getElementById('preview-arsip-open-drive');
+    const iframe = document.getElementById('preview-arsip-iframe');
+    if (titleEl) titleEl.textContent = (item.kategori_dokumen || 'Dokumen') + ' — ' + (item.nomor_surat || '');
+    if (subEl) subEl.textContent = normalizeArsipLayananUI_(item.jenis_layanan) + ' · ' + (item.periode_bulan || '') + ' ' + (item.periode_tahun || '') + ' · ' + (item.perihal_judul || '');
+    if (openLink) {
+      if (item.drive_file_url) {
+        openLink.href = item.drive_file_url;
+        openLink.classList.remove('d-none');
+      } else {
+        openLink.classList.add('d-none');
+      }
+    }
+    if (iframe) iframe.src = previewUrl;
+    const modalEl = document.getElementById('modal-preview-arsip-surat');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      const m = bootstrap.Modal.getOrCreateInstance(modalEl);
+      m.show();
+    }
+  }
+
+  function toggleArsipExportMenu(ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const menu = document.getElementById('arsip-export-menu');
+    const btn = document.getElementById('btn-arsip-export-toggle');
+    if (!menu) return;
+    const willOpen = menu.classList.contains('d-none');
+    menu.classList.toggle('d-none', !willOpen);
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
+  function closeArsipExportMenu() {
+    const menu = document.getElementById('arsip-export-menu');
+    const btn = document.getElementById('btn-arsip-export-toggle');
+    if (menu) menu.classList.add('d-none');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  document.addEventListener('click', function(ev) {
+    const wrap = document.getElementById('arsip-export-dropdown');
+    if (wrap && !wrap.contains(ev.target)) closeArsipExportMenu();
+  });
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape') closeArsipExportMenu();
+  });
+
+  function buildArsipExportRows_() {
+    return getFilteredArsipSuratList_().map(function(item, i) {
+      return {
+        No: i + 1,
+        ID_Arsip: item.id_arsip || '',
+        Kategori_Dokumen: item.kategori_dokumen || '',
+        Jenis_Layanan: normalizeArsipLayananUI_(item.jenis_layanan),
+        Nomor_Surat: item.nomor_surat || '',
+        Tanggal_Surat: item.tanggal_surat || '',
+        Periode_Bulan: item.periode_bulan || '',
+        Periode_Tahun: item.periode_tahun || '',
+        Tahap_Pengajuan: item.tahap_pengajuan || '',
+        Perihal_Judul: item.perihal_judul || '',
+        Jumlah_SEP: Number(item.jumlah_sep) || 0,
+        Nominal_Pengajuan: Number(item.nominal_pengajuan) || 0,
+        Nominal_Disetujui: Number(item.nominal_disetujui) || 0,
+        Status_Dokumen: item.status_dokumen || '',
+        Link_Drive: item.drive_file_url || '',
+        Catatan: item.catatan || ''
+      };
+    });
+  }
+
+  function exportArsipSuratExcel() {
+    const rows = buildArsipExportRows_();
+    if (rows.length === 0) {
+      if (typeof showToast === 'function') showToast('Tidak ada data arsip untuk diekspor.', 'info');
+      return;
+    }
+    if (typeof XLSX !== 'undefined' && XLSX.utils) {
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Arsip_Surat_BAHV');
+      XLSX.writeFile(wb, 'Rekap_Arsip_Surat_Pengajuan_BAHV_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+    } else {
+      exportArsipSuratCsv();
+    }
+  }
+
+  function exportArsipSuratCsv() {
+    const rows = buildArsipExportRows_();
+    if (rows.length === 0) {
+      if (typeof showToast === 'function') showToast('Tidak ada data arsip untuk diekspor.', 'info');
+      return;
+    }
+    const headers = Object.keys(rows[0]);
+    const csvLines = [headers.join(',')].concat(rows.map(function(r) {
+      return headers.map(function(h) {
+        return '"' + String(r[h] === undefined || r[h] === null ? '' : r[h]).replace(/"/g, '""') + '"';
+      }).join(',');
+    }));
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Rekap_Arsip_Surat_Pengajuan_BAHV_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   window.__casemixAppBooted = true;
 </script>

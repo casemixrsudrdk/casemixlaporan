@@ -17468,3 +17468,362 @@ function processNotulensiRapatAI(payload) {
   }
 }
 
+// ============================================================================
+// MODUL ARSIP SURAT PENGAJUAN & BAHV (Sheet: Arsip_Surat_Pengajuan + Google Drive)
+// Pembagian Jenis Layanan: CBGS | LUPIS | Kronis
+// ============================================================================
+
+const SHEET_ARSIP_SURAT = 'Arsip_Surat_Pengajuan';
+const ARSIP_SURAT_HEADERS = [
+  'ID_Arsip',
+  'Kategori_Dokumen',
+  'Nomor_Surat',
+  'Tanggal_Surat',
+  'Periode_Bulan',
+  'Periode_Tahun',
+  'Jenis_Layanan',
+  'Tahap_Pengajuan',
+  'Perihal_Judul',
+  'Jumlah_SEP',
+  'Nominal_Pengajuan',
+  'Nominal_Disetujui',
+  'Status_Dokumen',
+  'Nama_File',
+  'Drive_File_Id',
+  'Drive_File_Url',
+  'Catatan',
+  'Updated_At',
+  'Updated_By'
+];
+
+function ensureArsipSuratSheetExists_(ss) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_ARSIP_SURAT);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_ARSIP_SURAT);
+    sh.getRange(1, 1, 1, ARSIP_SURAT_HEADERS.length).setValues([ARSIP_SURAT_HEADERS]);
+    sh.setFrozenRows(1);
+    try {
+      sh.getRange(1, 1, 1, ARSIP_SURAT_HEADERS.length)
+        .setFontWeight('bold')
+        .setBackground('#0f172a')
+        .setFontColor('#ffffff');
+    } catch (eStyleA) {}
+    return sh;
+  }
+  const lastRow = sh.getLastRow();
+  if (lastRow === 0) {
+    sh.getRange(1, 1, 1, ARSIP_SURAT_HEADERS.length).setValues([ARSIP_SURAT_HEADERS]);
+    sh.setFrozenRows(1);
+  } else {
+    const lastCol = Math.max(sh.getLastColumn(), ARSIP_SURAT_HEADERS.length);
+    const hdr = sh.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+    let mismatch = false;
+    for (let i = 0; i < ARSIP_SURAT_HEADERS.length; i++) {
+      if (String(hdr[i] || '').trim() !== ARSIP_SURAT_HEADERS[i]) {
+        mismatch = true;
+        break;
+      }
+    }
+    if (mismatch) {
+      sh.getRange(1, 1, 1, ARSIP_SURAT_HEADERS.length).setValues([ARSIP_SURAT_HEADERS]);
+    }
+  }
+  return sh;
+}
+
+function getOrCreateSubFolderByNameGAS_(parentFolder, name) {
+  const cleanName = String(name || 'UMUM').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'UMUM';
+  const it = parentFolder.getFoldersByName(cleanName);
+  return it.hasNext() ? it.next() : parentFolder.createFolder(cleanName);
+}
+
+function getOrCreateArsipSuratDriveFolderGAS_(tahunStr, bulanStr, jenisLayanan) {
+  let rootFolder = null;
+  try {
+    const folderIdProp = PropertiesService.getScriptProperties().getProperty('DRIVE_ROOT_FOLDER_ID');
+    if (folderIdProp) rootFolder = DriveApp.getFolderById(folderIdProp);
+  } catch (eRootProp) {}
+  if (!rootFolder) {
+    const dbFolders = DriveApp.getFoldersByName('DATABASE_BERKAS_KLAIM_BPJS');
+    rootFolder = dbFolders.hasNext() ? dbFolders.next() : DriveApp.createFolder('DATABASE_BERKAS_KLAIM_BPJS');
+  }
+  const arsipRoot = getOrCreateSubFolderByNameGAS_(rootFolder, 'ARSIP_SURAT_PENGAJUAN');
+  const yrName = String(tahunStr || new Date().getFullYear()).trim();
+  const yrFolder = getOrCreateSubFolderByNameGAS_(arsipRoot, yrName);
+  const blnMap = {
+    '01': '01_Januari', 'JANUARI': '01_Januari',
+    '02': '02_Februari', 'FEBRUARI': '02_Februari',
+    '03': '03_Maret', 'MARET': '03_Maret',
+    '04': '04_April', 'APRIL': '04_April',
+    '05': '05_Mei', 'MEI': '05_Mei',
+    '06': '06_Juni', 'JUNI': '06_Juni',
+    '07': '07_Juli', 'JULI': '07_Juli',
+    '08': '08_Agustus', 'AGUSTUS': '08_Agustus',
+    '09': '09_September', 'SEPTEMBER': '09_September',
+    '10': '10_Oktober', 'OKTOBER': '10_Oktober',
+    '11': '11_November', 'NOVEMBER': '11_November',
+    '12': '12_Desember', 'DESEMBER': '12_Desember'
+  };
+  const rawBln = String(bulanStr || '').trim();
+  const blnLookup = /^\d{1,2}$/.test(rawBln) ? rawBln.padStart(2, '0') : rawBln.toUpperCase();
+  const blnFolder = getOrCreateSubFolderByNameGAS_(yrFolder, blnMap[blnLookup] || rawBln || 'Umum');
+  const normLayanan = normalizeArsipLayananGAS_(jenisLayanan);
+  return getOrCreateSubFolderByNameGAS_(blnFolder, normLayanan);
+}
+
+function normalizeArsipLayananGAS_(val) {
+  const s = String(val || '').trim().toUpperCase();
+  if (s === 'LUPIS' || s.indexOf('LUAR PAKET') !== -1) return 'LUPIS';
+  if (s === 'KRONIS' || s.indexOf('KRONIS') !== -1) return 'Kronis';
+  return 'CBGS';
+}
+
+function getArsipSuratPengajuanData() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureArsipSuratSheetExists_(ss);
+    const lastRow = sh.getLastRow();
+    const rows = [];
+    if (lastRow > 1) {
+      const width = ARSIP_SURAT_HEADERS.length;
+      const vals = sh.getRange(2, 1, lastRow - 1, width).getValues();
+      const disp = sh.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+      for (let i = 0; i < vals.length; i++) {
+        const r = vals[i];
+        const d = disp[i];
+        const idVal = String(d[0] || '').trim();
+        const noSurat = String(d[2] || '').trim();
+        const perihal = String(d[8] || '').trim();
+        if (!idVal && !noSurat && !perihal) continue;
+
+        let tglStr = String(d[3] || '').trim();
+        if (r[3] instanceof Date && !isNaN(r[3].getTime())) {
+          tglStr = Utilities.formatDate(r[3], Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd');
+        }
+        const numSep = Number(String(r[9] || '0').replace(/[^\d.-]/g, '')) || 0;
+        const nomAjuan = Number(String(r[10] || '0').replace(/[^\d.-]/g, '')) || 0;
+        const nomSetuju = Number(String(r[11] || '0').replace(/[^\d.-]/g, '')) || 0;
+
+        rows.push({
+          rowNumber: i + 2,
+          id_arsip: idVal || ('ARS-' + (i + 2)),
+          kategori_dokumen: String(d[1] || 'Surat Pengajuan Klaim').trim(),
+          nomor_surat: noSurat,
+          tanggal_surat: tglStr,
+          periode_bulan: String(d[4] || '').trim().padStart(2, '0'),
+          periode_tahun: String(d[5] || '').trim(),
+          jenis_layanan: normalizeArsipLayananGAS_(d[6]),
+          tahap_pengajuan: String(d[7] || 'Reguler').trim(),
+          perihal_judul: perihal,
+          jumlah_sep: numSep,
+          nominal_pengajuan: nomAjuan,
+          nominal_disetujui: nomSetuju,
+          status_dokumen: String(d[12] || 'Diajukan').trim(),
+          nama_file: String(d[13] || '').trim(),
+          drive_file_id: String(d[14] || '').trim(),
+          drive_file_url: String(d[15] || '').trim(),
+          catatan: String(d[16] || '').trim(),
+          updated_at: String(d[17] || '').trim(),
+          updated_by: String(d[18] || '').trim()
+        });
+      }
+    }
+    rows.sort(function(a, b) {
+      const cmpTgl = String(b.tanggal_surat || '').localeCompare(String(a.tanggal_surat || ''));
+      if (cmpTgl !== 0) return cmpTgl;
+      return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+    });
+    return {
+      success: true,
+      ok: true,
+      sheetName: SHEET_ARSIP_SURAT,
+      data: rows
+    };
+  } catch (eGetArsip) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal memuat data Arsip Surat Pengajuan: ' + eGetArsip.message,
+      data: []
+    };
+  }
+}
+
+function saveArsipSuratPengajuan(payload) {
+  try {
+    if (!payload) return { success: false, ok: false, message: 'Data arsip kosong.' };
+    const actorRole = String(payload.actorRole || '').trim();
+    if (/viewer/i.test(actorRole)) {
+      return { success: false, ok: false, message: 'Mode Viewer (Read-Only) tidak diizinkan menambah atau mengubah arsip surat.' };
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureArsipSuratSheetExists_(ss);
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
+
+    const kategori = String(payload.kategori_dokumen || 'Surat Pengajuan Klaim').trim();
+    const nomorSurat = String(payload.nomor_surat || '').trim();
+    const tanggalSurat = String(payload.tanggal_surat || Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')).trim();
+    const periodeBulan = String(payload.periode_bulan || tanggalSurat.slice(5, 7) || '01').trim().padStart(2, '0');
+    const periodeTahun = String(payload.periode_tahun || tanggalSurat.slice(0, 4) || new Date().getFullYear()).trim();
+    const jenisLayanan = normalizeArsipLayananGAS_(payload.jenis_layanan);
+    const tahapPengajuan = String(payload.tahap_pengajuan || 'Reguler').trim();
+    const perihalJudul = String(payload.perihal_judul || '').trim() || (kategori + ' ' + jenisLayanan + ' (' + periodeBulan + '/' + periodeTahun + ')');
+    const jumlahSep = Number(String(payload.jumlah_sep || '0').replace(/[^\d]/g, '')) || 0;
+    const nominalPengajuan = Number(String(payload.nominal_pengajuan || '0').replace(/[^\d]/g, '')) || 0;
+    const nominalDisetujui = Number(String(payload.nominal_disetujui || '0').replace(/[^\d]/g, '')) || 0;
+    const statusDokumen = String(payload.status_dokumen || 'Diajukan').trim();
+    const catatan = String(payload.catatan || '').trim();
+    const updatedBy = String(payload.actorUsername || payload.updated_by || 'admin').trim();
+
+    let namaFile = String(payload.nama_file || '').trim();
+    let driveFileId = String(payload.drive_file_id || '').trim();
+    let driveFileUrl = String(payload.drive_file_url || '').trim();
+
+    // Upload file PDF / Gambar ke Google Drive bila ada lampiran baru (base64)
+    const fileBase64 = String(payload.fileBase64 || '').trim();
+    const fileMimeType = String(payload.fileMimeType || 'application/pdf').trim();
+    const uploadedFileName = String(payload.uploadedFileName || '').trim();
+    if (fileBase64) {
+      const cleanB64 = fileBase64.indexOf(',') !== -1 ? fileBase64.split(',')[1] : fileBase64;
+      const bytes = Utilities.base64Decode(cleanB64);
+      const extMatch = uploadedFileName.match(/\.([a-zA-Z0-9]{2,5})$/);
+      const ext = extMatch ? extMatch[1].toLowerCase() : (fileMimeType.indexOf('png') !== -1 ? 'png' : (fileMimeType.indexOf('jpeg') !== -1 || fileMimeType.indexOf('jpg') !== -1 ? 'jpg' : 'pdf'));
+      const safeKat = kategori.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28);
+      const safeNo = (nomorSurat || 'TanpaNomor').replace(/[^a-zA-Z0-9.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32);
+      const finalFileName = safeKat + '_' + jenisLayanan + '_' + periodeTahun + '-' + periodeBulan + '_' + safeNo + '.' + ext;
+
+      const targetFolder = getOrCreateArsipSuratDriveFolderGAS_(periodeTahun, periodeBulan, jenisLayanan);
+      const blob = Utilities.newBlob(bytes, fileMimeType, finalFileName);
+      const oldFileId = driveFileId;
+      const createdFile = targetFolder.createFile(blob);
+      try {
+        createdFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (eShare) {}
+
+      driveFileId = createdFile.getId();
+      driveFileUrl = createdFile.getUrl();
+      namaFile = uploadedFileName || finalFileName;
+
+      if (oldFileId && oldFileId !== driveFileId) {
+        try {
+          DriveApp.getFileById(oldFileId).setTrashed(true);
+        } catch (eTrashOld) {}
+      }
+    }
+
+    let idArsip = String(payload.id_arsip || '').trim();
+    let targetRow = Number(payload.rowNumber) || 0;
+    const lastRow = sh.getLastRow();
+
+    if (idArsip && lastRow > 1) {
+      const idVals = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (let i = 0; i < idVals.length; i++) {
+        if (String(idVals[i][0] || '').trim() === idArsip) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+    if (!idArsip) {
+      const stamp = Utilities.formatDate(new Date(), tz, 'yyyyMMddHHmmss');
+      idArsip = 'ARS-' + jenisLayanan.toUpperCase() + '-' + stamp;
+    }
+
+    const rowValues = [
+      idArsip,
+      kategori,
+      nomorSurat,
+      tanggalSurat,
+      periodeBulan,
+      periodeTahun,
+      jenisLayanan,
+      tahapPengajuan,
+      perihalJudul,
+      jumlahSep,
+      nominalPengajuan,
+      nominalDisetujui,
+      statusDokumen,
+      namaFile,
+      driveFileId,
+      driveFileUrl,
+      catatan,
+      nowStr,
+      updatedBy
+    ];
+
+    if (targetRow >= 2 && targetRow <= lastRow) {
+      sh.getRange(targetRow, 1, 1, ARSIP_SURAT_HEADERS.length).setValues([rowValues]);
+    } else {
+      sh.appendRow(rowValues);
+      targetRow = sh.getLastRow();
+    }
+
+    return {
+      success: true,
+      ok: true,
+      id_arsip: idArsip,
+      rowNumber: targetRow,
+      drive_file_id: driveFileId,
+      drive_file_url: driveFileUrl,
+      nama_file: namaFile,
+      message: 'Arsip "' + kategori + ' (' + jenisLayanan + ')" berhasil disimpan ke Sheet ' + SHEET_ARSIP_SURAT + (fileBase64 ? ' & diunggah ke Google Drive.' : '.')
+    };
+  } catch (eSaveArsip) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal menyimpan Arsip Surat Pengajuan: ' + eSaveArsip.message
+    };
+  }
+}
+
+function deleteArsipSuratPengajuan(payload) {
+  try {
+    if (!payload) return { success: false, ok: false, message: 'Parameter hapus kosong.' };
+    const actorRole = String(payload.actorRole || '').trim();
+    if (/viewer/i.test(actorRole)) {
+      return { success: false, ok: false, message: 'Mode Viewer (Read-Only) tidak diizinkan menghapus arsip surat.' };
+    }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureArsipSuratSheetExists_(ss);
+    const idTarget = String(payload.id_arsip || '').trim();
+    const lastRow = sh.getLastRow();
+    let rowIdx = 0;
+    let driveFileId = '';
+    if (lastRow > 1 && idTarget) {
+      const vals = sh.getRange(2, 1, lastRow - 1, 16).getDisplayValues();
+      for (let i = 0; i < vals.length; i++) {
+        if (String(vals[i][0] || '').trim() === idTarget) {
+          rowIdx = i + 2;
+          driveFileId = String(vals[i][14] || '').trim();
+          break;
+        }
+      }
+    }
+    if (!rowIdx) {
+      return { success: false, ok: false, message: 'Baris arsip tidak ditemukan di Sheet ' + SHEET_ARSIP_SURAT + '.' };
+    }
+    sh.deleteRow(rowIdx);
+    if (driveFileId) {
+      try {
+        DriveApp.getFileById(driveFileId).setTrashed(true);
+      } catch (eTrashDel) {}
+    }
+    return {
+      success: true,
+      ok: true,
+      message: 'Arsip surat berhasil dihapus dari Sheet ' + SHEET_ARSIP_SURAT + '.'
+    };
+  } catch (eDelArsip) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal menghapus arsip surat: ' + eDelArsip.message
+    };
+  }
+}
+
+
