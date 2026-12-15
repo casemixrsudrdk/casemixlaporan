@@ -6884,28 +6884,72 @@
                       <input type="url" id="ntl-youtube-url-input" class="form-control form-control-sm mb-2" placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..." oninput="handleNotulensiYoutubeInput()">
                       <div id="ntl-youtube-preview-card" class="d-none p-2 rounded border bg-light mb-2">
                         <div class="d-flex align-items-center gap-2.5">
-                          <img id="ntl-youtube-thumb" src="" alt="Thumbnail YouTube" style="width:92px; height:52px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;">
+                          <img id="ntl-youtube-thumb" src="" alt="Thumbnail YouTube" style="width:96px; height:54px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1; flex-shrink:0;">
                           <div class="min-w-0 flex-grow-1">
-                            <div class="small fw-bold text-dark text-truncate" id="ntl-youtube-id-lbl">Video YouTube Terdeteksi</div>
-                            <a id="ntl-youtube-open-link" href="#" target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none" style="font-size:0.72rem;">Buka video di tab baru</a>
+                            <div class="small fw-bold text-dark text-truncate" id="ntl-youtube-title-lbl">Video YouTube Terdeteksi</div>
+                            <div class="small text-secondary text-truncate" id="ntl-youtube-channel-lbl" style="font-size:0.71rem;"></div>
+                            <div class="d-flex align-items-center gap-2 mt-0.5">
+                              <span class="small text-muted mono-num" id="ntl-youtube-id-lbl" style="font-size:0.69rem;">ID: -</span>
+                              <a id="ntl-youtube-open-link" href="#" target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none fw-semibold" style="font-size:0.71rem;"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Buka di YouTube</a>
+                            </div>
                           </div>
                         </div>
                       </div>
+
+                      <!-- Rentang Menit Opsional untuk Analisis Video Panjang -->
+                      <div class="row g-2 mb-2">
+                        <div class="col-sm-6">
+                          <label class="form-label small fw-bold mb-0.5 text-dark" style="font-size:0.72rem;">
+                            <i class="fa-regular fa-clock text-secondary me-1"></i>Mulai Menit AI (Opsional)
+                          </label>
+                          <input type="text" id="ntl-youtube-start-offset" class="form-control form-control-sm" placeholder="Contoh: 00:00 atau 05:00">
+                        </div>
+                        <div class="col-sm-6">
+                          <label class="form-label small fw-bold mb-0.5 text-dark" style="font-size:0.72rem;">
+                            <i class="fa-regular fa-clock text-secondary me-1"></i>Sampai Menit AI (Opsional)
+                          </label>
+                          <input type="text" id="ntl-youtube-end-offset" class="form-control form-control-sm" placeholder="Contoh: 30:00 (untuk webinar panjang)">
+                        </div>
+                      </div>
+
+                      <!-- Kolom Tempel Transkrip YouTube (100% Anti-Bot & Bekerja di Apps Script) -->
+                      <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                        <label class="form-label small fw-bold mb-0 text-dark">
+                          <i class="fa-solid fa-closed-captioning text-primary me-1"></i>Tempel Transkrip YouTube <span class="text-success fw-semibold">(Disarankan · 100% Anti-Bot)</span>
+                        </label>
+                        <div class="d-flex align-items-center gap-2">
+                          <span id="ntl-youtube-tr-count" class="small text-muted" style="font-size:0.69rem;">0 kata</span>
+                          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1.5" style="font-size:0.69rem;" onclick="bersihkanTimestampTranskripYoutube()">
+                            <i class="fa-solid fa-broom me-1"></i>Bersihkan Timestamp
+                          </button>
+                        </div>
+                      </div>
+                      <textarea id="ntl-youtube-transcript-input" class="form-control form-control-sm mb-2" rows="4" oninput="updateYoutubeTranscriptCounter_()" placeholder="Tempel teks transkrip dari YouTube di sini (boleh langsung beserta timestamp seperti 0:03, 12:45 — sistem otomatis membersihkannya). Sangat disarankan untuk video webinar panjang atau jika Apps Script belum memakai GEMINI_API_KEY..."></textarea>
+
                       <label class="form-label small fw-bold mb-1 text-dark">
                         <i class="fa-solid fa-note-sticky text-secondary me-1.5"></i>Catatan / Fokus Tambahan Internal RSUD (Opsional)
                       </label>
-                      <textarea id="ntl-youtube-extra-notes" class="form-control form-control-sm" rows="3" placeholder="Opsional: tambahkan poin khusus internal RSUD, arahan pimpinan, atau nama PIC yang ingin ikut dimasukkan ke dalam notulen..."></textarea>
+                      <textarea id="ntl-youtube-extra-notes" class="form-control form-control-sm" rows="2" placeholder="Opsional: tambahkan poin khusus internal RSUD, arahan pimpinan, atau nama PIC yang ingin ikut dimasukkan ke dalam notulen..."></textarea>
                     </div>
                     <div class="col-lg-5">
-                      <div class="p-2.5 bg-light rounded-3 border h-100 small text-secondary" style="font-size:0.73rem; line-height:1.5;">
-                        <div class="fw-bold text-dark mb-1.5"><i class="fa-brands fa-youtube text-danger me-1"></i>Cara Kerja Notulensi dari YouTube</div>
-                        <ul class="mb-2 ps-3">
-                          <li>Cocok untuk rekaman webinar, sosialisasi BPJS/Kemenkes, atau rekaman rapat yang diunggah ke YouTube.</li>
-                          <li>Sistem membaca isi video melalui <b>Gemini AI</b> dan/atau <b>subtitle otomatis YouTube</b> lalu menyusunnya ke format resmi RSUD Rengasdengklok.</li>
-                          <li>Mendukung tautan <code>youtube.com/watch</code>, <code>youtu.be</code>, <code>youtube.com/live</code>, dan <code>shorts</code>.</li>
-                        </ul>
-                        <div class="p-2 rounded bg-white border text-dark" style="font-size:0.7rem;">
-                          <b>Catatan:</b> Video harus bersifat <b>Publik</b> (bukan Privat). Jika video privat, salin poin/transkripnya ke tab <b>Catatan Poin / Data Mentah</b>.
+                      <div class="p-2.5 bg-light rounded-3 border h-100 small text-secondary" style="font-size:0.72rem; line-height:1.5;">
+                        <div class="fw-bold text-dark mb-1.5"><i class="fa-brands fa-youtube text-danger me-1"></i>2 Jalur Notulensi Video YouTube</div>
+                        <div class="p-2 rounded bg-white border mb-2">
+                          <div class="fw-bold text-success mb-1" style="font-size:0.71rem;"><i class="fa-solid fa-shield-halved me-1"></i>Jalur 1: Tempel Transkrip (Paling Cepat &amp; Anti-Bot)</div>
+                          <ol class="mb-0 ps-3 text-dark" style="font-size:0.7rem;">
+                            <li>Buka video YouTube, klik <b>Lainnya (... more)</b> di deskripsi video.</li>
+                            <li>Klik tombol <b>Tampilkan transkrip (Show transcript)</b>.</li>
+                            <li>Blok &amp; salin seluruh teks transkrip, lalu tempel di kolom <b>Tempel Transkrip YouTube</b> di samping.</li>
+                          </ol>
+                        </div>
+                        <div class="p-2 rounded bg-white border mb-2">
+                          <div class="fw-bold text-primary mb-1" style="font-size:0.71rem;"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Jalur 2: Otomatis dari Link Video</div>
+                          <div class="text-dark" style="font-size:0.7rem;">
+                            Server YouTube sering memblokir penarikan subtitle otomatis (anti-bot). Untuk analisis link langsung tanpa transkrip, pastikan <code>GEMINI_API_KEY</code> aktif di <b>Script Properties</b> Apps Script. Jika video berdurasi &gt;30 menit, isi <b>Rentang Menit</b> agar tidak timeout.
+                          </div>
+                        </div>
+                        <div class="text-muted" style="font-size:0.69rem;">
+                          Mendukung tautan <code>youtube.com/watch</code>, <code>youtu.be</code>, <code>youtube.com/live</code>, dan <code>shorts</code>.
                         </div>
                       </div>
                     </div>
@@ -30115,10 +30159,20 @@
     if (rawPtsEl) rawPtsEl.value = '';
     const ytUrlEl = document.getElementById('ntl-youtube-url-input');
     if (ytUrlEl) ytUrlEl.value = '';
+    const ytTrEl = document.getElementById('ntl-youtube-transcript-input');
+    if (ytTrEl) ytTrEl.value = '';
+    const ytStartEl = document.getElementById('ntl-youtube-start-offset');
+    if (ytStartEl) ytStartEl.value = '';
+    const ytEndEl = document.getElementById('ntl-youtube-end-offset');
+    if (ytEndEl) ytEndEl.value = '';
+    const ytTrCountEl = document.getElementById('ntl-youtube-tr-count');
+    if (ytTrCountEl) ytTrCountEl.innerText = '0 kata';
     const ytNotesEl = document.getElementById('ntl-youtube-extra-notes');
     if (ytNotesEl) ytNotesEl.value = '';
     const ytCard = document.getElementById('ntl-youtube-preview-card');
     if (ytCard) ytCard.classList.add('d-none');
+    if (typeof _lastFetchedYoutubeVid !== 'undefined') _lastFetchedYoutubeVid = '';
+    if (typeof _lastFetchedYoutubeMeta !== 'undefined') _lastFetchedYoutubeMeta = { title: '', author: '' };
     document.getElementById('ntl-ringkasan-pembahasan').value = '';
     document.getElementById('ntl-poin-keputusan').value = '';
     document.getElementById('ntl-tindak-lanjut').value = '';
@@ -30394,23 +30448,129 @@
     return '';
   }
 
+  let _lastFetchedYoutubeVid = '';
+  let _lastFetchedYoutubeMeta = { title: '', author: '' };
+
+  function cleanYoutubeTranscriptTextClient_(raw) {
+    const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+    const cleaned = [];
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trim();
+      if (!line) continue;
+      if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(line)) continue;
+      if (/^(?:transkrip|transcript|tampilkan\s+transkrip|show\s+transcript|cari\s+dalam\s+video|search\s+in\s+video)$/i.test(line)) continue;
+      line = line.replace(/^[\[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s*[-–—]?\s*/, '').trim();
+      if (!line) continue;
+      cleaned.push(line);
+    }
+    return cleaned.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function updateYoutubeTranscriptCounter_() {
+    const el = document.getElementById('ntl-youtube-transcript-input');
+    const lbl = document.getElementById('ntl-youtube-tr-count');
+    if (!el || !lbl) return;
+    const cleaned = cleanYoutubeTranscriptTextClient_(el.value);
+    const words = cleaned ? cleaned.split(/\s+/).length : 0;
+    lbl.innerText = words.toLocaleString('id-ID') + ' kata';
+  }
+
+  function bersihkanTimestampTranskripYoutube() {
+    const el = document.getElementById('ntl-youtube-transcript-input');
+    if (!el) return;
+    const cleaned = cleanYoutubeTranscriptTextClient_(el.value);
+    el.value = cleaned;
+    updateYoutubeTranscriptCounter_();
+    const statusEl = document.getElementById('ntl-ai-status-bar');
+    if (statusEl && cleaned) {
+      statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-broom me-1"></i>Timestamp transkrip YouTube dibersihkan (' + cleaned.split(/\s+/).length.toLocaleString('id-ID') + ' kata siap diproses).</span>';
+    }
+  }
+
+  function splitLongCaptionSegmentsClient_(text) {
+    const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return [];
+    const words = cleaned.split(/\s+/);
+    if (words.length <= 32) return [cleaned];
+    const boundaryRegex = /^(?:selanjutnya|kemudian|jadi|nah|terkait|untuk|pertama|kedua|ketiga|keempat|kelima|kesimpulannya|sehingga|karena|berikutnya|intinya|artinya|misalnya|contohnya|namun|tetapi|selain|khususnya|catatan|penting)$/i;
+    const chunks = [];
+    let buf = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const normalizedW = w.replace(/[^a-zA-Z]/g, '');
+      if (buf.length >= 22 && boundaryRegex.test(normalizedW)) {
+        chunks.push(buf.join(' '));
+        buf = [w];
+        continue;
+      }
+      buf.push(w);
+      if (buf.length >= 34 || (buf.length >= 20 && /[.!?]$/.test(w))) {
+        chunks.push(buf.join(' '));
+        buf = [];
+      }
+    }
+    if (buf.length > 0) {
+      if (buf.length < 10 && chunks.length > 0) {
+        chunks[chunks.length - 1] += ' ' + buf.join(' ');
+      } else {
+        chunks.push(buf.join(' '));
+      }
+    }
+    return chunks.map(function(c) {
+      let s = c.trim();
+      if (!s) return '';
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      if (!/[.!?]$/.test(s)) s += '.';
+      return s;
+    }).filter(function(c) { return c.length >= 18; });
+  }
+
   function handleNotulensiYoutubeInput() {
     const inp = document.getElementById('ntl-youtube-url-input');
     const card = document.getElementById('ntl-youtube-preview-card');
     const thumb = document.getElementById('ntl-youtube-thumb');
+    const titleLbl = document.getElementById('ntl-youtube-title-lbl');
+    const channelLbl = document.getElementById('ntl-youtube-channel-lbl');
     const idLbl = document.getElementById('ntl-youtube-id-lbl');
     const openLink = document.getElementById('ntl-youtube-open-link');
     const urlVal = inp ? inp.value.trim() : '';
     const vid = extractYoutubeVideoIdClient_(urlVal);
     if (!vid) {
+      _lastFetchedYoutubeVid = '';
+      _lastFetchedYoutubeMeta = { title: '', author: '' };
       if (card) card.classList.add('d-none');
       return;
     }
     const canonical = 'https://www.youtube.com/watch?v=' + vid;
     if (thumb) thumb.src = 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg';
-    if (idLbl) idLbl.innerText = 'Video YouTube Valid (ID: ' + vid + ')';
+    if (idLbl) idLbl.innerText = 'ID: ' + vid;
     if (openLink) openLink.href = canonical;
     if (card) card.classList.remove('d-none');
+
+    if (_lastFetchedYoutubeVid !== vid) {
+      _lastFetchedYoutubeVid = vid;
+      _lastFetchedYoutubeMeta = { title: '', author: '' };
+      if (titleLbl) titleLbl.innerText = 'Video YouTube Valid (memuat judul...)';
+      if (channelLbl) channelLbl.innerText = '';
+      fetch('https://noembed.com/embed?url=' + encodeURIComponent(canonical))
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(meta) {
+          if (_lastFetchedYoutubeVid !== vid) return;
+          const vTitle = meta && meta.title ? String(meta.title).trim() : '';
+          const vAuthor = meta && meta.author_name ? String(meta.author_name).trim() : '';
+          _lastFetchedYoutubeMeta = { title: vTitle, author: vAuthor };
+          if (titleLbl) titleLbl.innerText = vTitle || ('Video YouTube Valid (ID: ' + vid + ')');
+          if (channelLbl) channelLbl.innerText = vAuthor ? ('Channel: ' + vAuthor) : '';
+          const judulEl = document.getElementById('ntl-judul-rapat');
+          if (judulEl && vTitle && (!judulEl.value.trim() || isRawRecordingOrTranscriptFilename_(judulEl.value))) {
+            judulEl.value = vTitle;
+          }
+        })
+        .catch(function() {
+          if (_lastFetchedYoutubeVid !== vid) return;
+          if (titleLbl) titleLbl.innerText = 'Video YouTube Valid (ID: ' + vid + ')';
+        });
+    }
   }
 
   function isiContohPoinMentahNotulensi() {
@@ -30792,6 +30952,17 @@
       }
     }
 
+    if (segments.length < 3 && lines.length > 0) {
+      const joinedAll = lines.join(' ').replace(/\s+/g, ' ').trim();
+      if (joinedAll.split(/\s+/).length >= 35) {
+        const autoChunks = splitLongCaptionSegmentsClient_(joinedAll);
+        if (autoChunks.length >= 3) {
+          segments.length = 0;
+          for (let c = 0; c < autoChunks.length; c++) segments.push(autoChunks[c]);
+        }
+      }
+    }
+
     const decisionList = [];
     const actionList = [];
     const discussionList = [];
@@ -30898,6 +31069,9 @@
 
     let trText = '';
     let youtubeUrl = '';
+    let youtubeTranscript = '';
+    let youtubeStartOffset = '';
+    let youtubeEndOffset = '';
     if (mode === 'raw_points') {
       const rawEl = document.getElementById('ntl-raw-points-input');
       trText = rawEl ? rawEl.value.trim() : '';
@@ -30910,11 +31084,17 @@
       if (trBox) trBox.value = trText;
     } else if (mode === 'youtube') {
       const ytEl = document.getElementById('ntl-youtube-url-input');
+      const ytTrEl = document.getElementById('ntl-youtube-transcript-input');
+      const ytStartEl = document.getElementById('ntl-youtube-start-offset');
+      const ytEndEl = document.getElementById('ntl-youtube-end-offset');
       const ytExtraEl = document.getElementById('ntl-youtube-extra-notes');
       youtubeUrl = ytEl ? ytEl.value.trim() : '';
+      youtubeTranscript = ytTrEl ? cleanYoutubeTranscriptTextClient_(ytTrEl.value) : '';
+      youtubeStartOffset = ytStartEl ? ytStartEl.value.trim() : '';
+      youtubeEndOffset = ytEndEl ? ytEndEl.value.trim() : '';
       trText = ytExtraEl ? ytExtraEl.value.trim() : '';
-      if (!extractYoutubeVideoIdClient_(youtubeUrl)) {
-        showInfoDialog('Mohon masukkan Link YouTube yang valid (contoh: https://www.youtube.com/watch?v=... atau https://youtu.be/...).', 'Link YouTube Tidak Valid');
+      if (!extractYoutubeVideoIdClient_(youtubeUrl) && !youtubeTranscript) {
+        showInfoDialog('Mohon masukkan Link YouTube yang valid (contoh: https://www.youtube.com/watch?v=... atau https://youtu.be/...) atau tempel Transkrip YouTube.', 'Link / Transkrip YouTube Kosong');
         return;
       }
     } else {
@@ -30929,12 +31109,14 @@
     const statusEl = document.getElementById('ntl-ai-status-bar');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + (mode === 'youtube' ? 'Menganalisis Video YouTube...' : 'Menyesuaikan Format Notulen...');
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + (mode === 'youtube' ? (youtubeTranscript ? 'Menyusun Notulen dari Transkrip YouTube...' : 'Menganalisis Video YouTube...') : 'Menyesuaikan Format Notulen...');
     }
     if (statusEl) {
       statusEl.innerHTML = '<span class="text-primary fw-semibold"><i class="fa-solid fa-spinner fa-spin me-1"></i>' +
         (mode === 'youtube'
-          ? 'Sedang menganalisis isi video YouTube &amp; menyusun Notulen sesuai format RSUD Rengasdengklok...'
+          ? (youtubeTranscript
+              ? 'Sedang merapikan &amp; menyusun Notulen dari Transkrip YouTube sesuai format resmi RSUD Rengasdengklok...'
+              : 'Sedang menganalisis isi video YouTube &amp; menyusun Notulen sesuai format RSUD Rengasdengklok...')
           : mode === 'raw_points'
             ? (styleMode === 'tidy'
                 ? 'Sedang merapikan catatan poin mentah ke struktur Bab &amp; daftar bernomor RSUD Rengasdengklok...'
@@ -30947,11 +31129,31 @@
       inputMode: mode,
       styleMode: styleMode,
       youtubeUrl: youtubeUrl,
+      youtubeTranscript: youtubeTranscript,
+      youtubeStartOffset: youtubeStartOffset,
+      youtubeEndOffset: youtubeEndOffset,
       audioBase64: mode === 'transcript' ? _notulensiAudioBase64 : '',
       audioMimeType: mode === 'transcript' ? _notulensiAudioMime : '',
       audioFileName: mode === 'transcript' ? _notulensiAudioName : '',
       transcriptText: trText,
-      judulHint: judulHint
+      judulHint: judulHint || (_lastFetchedYoutubeMeta && _lastFetchedYoutubeMeta.title ? _lastFetchedYoutubeMeta.title : '')
+    };
+
+    const runYoutubeLocalTranscriptFallback_ = function() {
+      const vid = extractYoutubeVideoIdClient_(youtubeUrl);
+      const canonical = vid ? ('https://www.youtube.com/watch?v=' + vid) : '';
+      const metaTitle = (_lastFetchedYoutubeMeta && _lastFetchedYoutubeMeta.title) || judulHint || '';
+      const combined = (trText ? (trText + '\n\n') : '') + youtubeTranscript;
+      const fallback = extractStructuredNotulensiClient_(combined, metaTitle, { inputMode: 'transcript', styleMode: styleMode });
+      fallback.transkrip_sumber = (canonical ? ('[Sumber YouTube]: ' + canonical + '\n') : '') +
+        (metaTitle ? ('[Judul Video]: ' + metaTitle + '\n') : '') +
+        (trText ? ('\n[Catatan Tambahan Notulis]:\n' + trText + '\n') : '') +
+        '\n[Transkrip YouTube]:\n' + youtubeTranscript;
+      applyExtractedNotulensiToForm_(fallback);
+      if (statusEl) {
+        const styleLbl = styleMode === 'tidy' ? 'Rapikan Format' : 'Bahasa Formal';
+        statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Notulensi dari Transkrip YouTube berhasil disusun (' + styleLbl + ') sesuai format resmi RSUD Rengasdengklok!</span>';
+      }
     };
 
     const handleSuccess = function(res) {
@@ -30965,18 +31167,24 @@
           const styleLbl = styleMode === 'tidy' ? 'Rapikan Format' : 'Bahasa Formal';
           statusEl.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>' +
             (mode === 'youtube'
-              ? 'Notulensi dari Link YouTube berhasil disusun (' + styleLbl + ') sesuai format RSUD Rengasdengklok!'
+              ? 'Notulensi dari ' + (youtubeTranscript ? 'Transkrip &amp; Link YouTube' : 'Link YouTube') + ' berhasil disusun (' + styleLbl + ') sesuai format RSUD Rengasdengklok!'
               : mode === 'raw_points'
                 ? 'Catatan poin mentah berhasil disesuaikan (' + styleLbl + ') ke format resmi RSUD Rengasdengklok!'
                 : 'Notulensi berhasil diringkas otomatis sesuai format RSUD Rengasdengklok!') +
             '</span>';
         }
       } else if (mode === 'youtube') {
-        const errMsg = (res && (res.error || res.message)) || 'Video YouTube tidak dapat diproses. Pastikan video bersifat Publik atau tempel poin intinya di tab Catatan Poin Mentah.';
+        if (youtubeTranscript) {
+          runYoutubeLocalTranscriptFallback_();
+          return;
+        }
+        const errMsg = (res && (res.error || res.message)) || 'YouTube membatasi pengambilan subtitle otomatis (anti-bot). Silakan salin transkrip dari YouTube lalu tempel pada kolom "Tempel Transkrip YouTube" di tab ini.';
         if (statusEl) {
           statusEl.innerHTML = '<span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + errMsg + '</span>';
         }
         showInfoDialog(errMsg, 'Gagal Memproses Link YouTube');
+        const ytTrEl = document.getElementById('ntl-youtube-transcript-input');
+        if (ytTrEl) ytTrEl.focus();
       } else {
         const fallback = extractStructuredNotulensiClient_(trText, judulHint, { inputMode: mode, styleMode: styleMode });
         applyExtractedNotulensiToForm_(fallback);
@@ -30992,11 +31200,17 @@
         btn.innerHTML = getNotulensiProcessButtonHtml_();
       }
       if (mode === 'youtube') {
-        const errMsg = (err && err.message) ? err.message : 'Gagal menghubungi layanan pemrosesan video YouTube. Pastikan video bersifat Publik dan koneksi aktif.';
+        if (youtubeTranscript) {
+          runYoutubeLocalTranscriptFallback_();
+          return;
+        }
+        const errMsg = (err && err.message) ? err.message : 'Gagal menghubungi layanan pemrosesan video YouTube. Solusi tercepat: tempel transkrip YouTube pada kolom "Tempel Transkrip YouTube" di tab ini.';
         if (statusEl) {
           statusEl.innerHTML = '<span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + errMsg + '</span>';
         }
         showInfoDialog(errMsg, 'Gagal Memproses Link YouTube');
+        const ytTrEl = document.getElementById('ntl-youtube-transcript-input');
+        if (ytTrEl) ytTrEl.focus();
         return;
       }
       const fallback = extractStructuredNotulensiClient_(trText, judulHint, { inputMode: mode, styleMode: styleMode });

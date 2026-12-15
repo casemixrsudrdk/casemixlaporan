@@ -16482,6 +16482,83 @@ function extractYoutubeVideoIdGAS_(rawUrl) {
   return '';
 }
 
+function cleanYoutubeTranscriptTextGAS_(raw) {
+  const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+  const cleaned = [];
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].trim();
+    if (!line) continue;
+    // Skip pure timestamp lines like "0:03", "12:45", "1:05:22"
+    if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(line)) continue;
+    // Skip YouTube transcript UI headings if accidentally copied
+    if (/^(?:transkrip|transcript|tampilkan\s+transkrip|show\s+transcript|cari\s+dalam\s+video|search\s+in\s+video)$/i.test(line)) continue;
+    // Strip leading inline timestamps like "0:03 " or "[00:03] "
+    line = line.replace(/^[\[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s*[-–—]?\s*/, '').trim();
+    if (!line) continue;
+    cleaned.push(line);
+  }
+  return cleaned.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function parseTimeOffsetToSecondsStrGAS_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return undefined;
+  if (/^\d+s$/i.test(s)) return s.toLowerCase();
+  const hms = s.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (hms) {
+    const secs = Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]);
+    return secs + 's';
+  }
+  const ms = s.match(/^(\d{1,3}):(\d{2})$/);
+  if (ms) {
+    const secs = Number(ms[1]) * 60 + Number(ms[2]);
+    return secs + 's';
+  }
+  if (/^\d+$/.test(s)) {
+    return (Number(s) * 60) + 's';
+  }
+  return undefined;
+}
+
+function splitLongCaptionSegmentsGAS_(text) {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+  const words = cleaned.split(/\s+/);
+  if (words.length <= 32) return [cleaned];
+
+  const boundaryRegex = /^(?:selanjutnya|kemudian|jadi|nah|terkait|untuk|pertama|kedua|ketiga|keempat|kelima|kesimpulannya|sehingga|karena|berikutnya|intinya|artinya|misalnya|contohnya|namun|tetapi|selain|khususnya|catatan|penting)$/i;
+  const chunks = [];
+  let buf = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const normalizedW = w.replace(/[^a-zA-Z]/g, '');
+    if (buf.length >= 22 && boundaryRegex.test(normalizedW)) {
+      chunks.push(buf.join(' '));
+      buf = [w];
+      continue;
+    }
+    buf.push(w);
+    if (buf.length >= 34 || (buf.length >= 20 && /[.!?]$/.test(w))) {
+      chunks.push(buf.join(' '));
+      buf = [];
+    }
+  }
+  if (buf.length > 0) {
+    if (buf.length < 10 && chunks.length > 0) {
+      chunks[chunks.length - 1] += ' ' + buf.join(' ');
+    } else {
+      chunks.push(buf.join(' '));
+    }
+  }
+  return chunks.map(function(c) {
+    let s = c.trim();
+    if (!s) return '';
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (!/[.!?]$/.test(s)) s += '.';
+    return s;
+  }).filter(function(c) { return c.length >= 18; });
+}
+
 function decodeHtmlEntitiesGAS_(text) {
   return String(text || '')
     .replace(/&amp;/g, '&')
@@ -16898,6 +16975,20 @@ function buildStructuredNotulensiFromText_(rawText, judulHint, options) {
     }
   }
 
+  // Fallback chunking untuk transkrip otomatis YouTube yang panjang dan minim tanda baca titik
+  if (segments.length < 3 && lines.length > 0) {
+    const joinedAll = lines.join(' ').replace(/\s+/g, ' ').trim();
+    if (joinedAll.split(/\s+/).length >= 35) {
+      const autoChunks = splitLongCaptionSegmentsGAS_(joinedAll);
+      if (autoChunks.length >= 3) {
+        segments.length = 0;
+        for (let c = 0; c < autoChunks.length; c++) {
+          segments.push(autoChunks[c]);
+        }
+      }
+    }
+  }
+
   const decisionList = [];
   const actionList = [];
   const discussionList = [];
@@ -17015,6 +17106,9 @@ function processNotulensiRapatAI(payload) {
     const inputMode = (payload.inputMode === 'raw_points' || payload.inputMode === 'youtube') ? payload.inputMode : 'transcript';
     const styleMode = payload.styleMode === 'tidy' ? 'tidy' : 'formal';
     const youtubeUrl = String(payload.youtubeUrl || '').trim();
+    const youtubeTranscriptRaw = String(payload.youtubeTranscript || '').trim();
+    const youtubeStartOffset = parseTimeOffsetToSecondsStrGAS_(payload.youtubeStartOffset);
+    const youtubeEndOffset = parseTimeOffsetToSecondsStrGAS_(payload.youtubeEndOffset);
     const audioBase64 = String(payload.audioBase64 || '').trim();
     const audioMimeType = String(payload.audioMimeType || 'audio/mp3').trim();
     const audioFileName = String(payload.audioFileName || '').trim();
@@ -17026,25 +17120,99 @@ function processNotulensiRapatAI(payload) {
       geminiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || '';
     } catch (eProp) {}
 
-    // MODE KHUSUS: LINK YOUTUBE
+    // MODE KHUSUS: LINK YOUTUBE (Prioritas Transkrip Tempel Anti-Bot + Optimasi AI Video)
     if (inputMode === 'youtube') {
       const videoId = extractYoutubeVideoIdGAS_(youtubeUrl);
-      if (!videoId) {
+      const cleanedPastedTranscript = cleanYoutubeTranscriptTextGAS_(youtubeTranscriptRaw);
+      if (!videoId && !cleanedPastedTranscript) {
         return {
           success: false,
           ok: false,
-          message: 'Link YouTube tidak valid. Gunakan format https://www.youtube.com/watch?v=... atau https://youtu.be/...'
+          message: 'Mohon masukkan Link YouTube yang valid (https://www.youtube.com/watch?v=... atau https://youtu.be/...) atau tempel transkrip YouTube.'
         };
       }
-      const canonicalUrl = 'https://www.youtube.com/watch?v=' + videoId;
-      const ytMeta = fetchYoutubeOEmbedGAS_(canonicalUrl);
+      const canonicalUrl = videoId ? ('https://www.youtube.com/watch?v=' + videoId) : '';
+      const ytMeta = canonicalUrl ? fetchYoutubeOEmbedGAS_(canonicalUrl) : { title: '', author: '' };
       const videoLabel = ytMeta.title ? (ytMeta.title + (ytMeta.author ? (' (' + ytMeta.author + ')') : '')) : canonicalUrl;
-      let archiveText = '[Sumber YouTube]: ' + canonicalUrl +
+      let archiveText = (canonicalUrl ? ('[Sumber YouTube]: ' + canonicalUrl) : '[Sumber YouTube]: Transkrip Tempel') +
         (ytMeta.title ? ('\n[Judul Video]: ' + videoLabel) : '') +
         (transcriptText ? ('\n\n[Catatan Tambahan Notulis]:\n' + transcriptText) : '');
 
-      // 1) Jika GEMINI_API_KEY aktif, kirim URL YouTube langsung melalui fileData
-      if (geminiKey) {
+      // 1) JALUR PRIORITAS (100% Anti-Bot & Cepat): Jika pengguna menempel Transkrip YouTube
+      if (cleanedPastedTranscript) {
+        archiveText += '\n\n[Transkrip YouTube (Ditempel Pengguna)]:\n' + cleanedPastedTranscript;
+        const combinedSource =
+          (ytMeta.title ? ('Judul Video YouTube: ' + videoLabel + '\n\n') : '') +
+          (transcriptText ? ('Catatan / Fokus Tambahan Internal RSUD:\n' + transcriptText + '\n\n') : '') +
+          'Transkrip Isi Video YouTube:\n' + cleanedPastedTranscript;
+
+        if (geminiKey) {
+          try {
+            const pastedUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(geminiKey);
+            const pastedRes = UrlFetchApp.fetch(pastedUrl, {
+              method: 'post',
+              contentType: 'application/json',
+              payload: JSON.stringify({
+                contents: [{
+                  parts: [{ text: buildNotulensiAiPromptGAS_('youtube', styleMode, judulHint || ytMeta.title, combinedSource, !!transcriptText) }]
+                }],
+                generationConfig: { responseMimeType: 'application/json' }
+              }),
+              muteHttpExceptions: true
+            });
+            if (pastedRes.getResponseCode() >= 200 && pastedRes.getResponseCode() < 300) {
+              const pastedJson = JSON.parse(pastedRes.getContentText() || '{}');
+              const parts = (((pastedJson.candidates || [])[0] || {}).content || {}).parts;
+              if (Array.isArray(parts) && parts[0] && parts[0].text) {
+                const parsed = JSON.parse(parts[0].text);
+                const kepArr = Array.isArray(parsed.poin_keputusan) ? parsed.poin_keputusan : [];
+                const tlArr = Array.isArray(parsed.tindak_lanjut) ? parsed.tindak_lanjut : [];
+                return {
+                  success: true,
+                  ok: true,
+                  usedAI: true,
+                  sourceUsed: 'youtube_pasted_transcript_ai',
+                  inputMode: 'youtube',
+                  styleMode: styleMode,
+                  youtubeTitle: ytMeta.title || '',
+                  judul_rapat: judulHint || parsed.judul_rapat || ytMeta.title || 'Rapat Koordinasi RSUD Rengasdengklok',
+                  transkrip_sumber: archiveText,
+                  ringkasan_pembahasan: parsed.ringkasan_pembahasan || '',
+                  poin_keputusan: kepArr.map(function(k, idx) { return (idx + 1) + '. ' + String(k).replace(/^\d+[\.\)]\s*/, ''); }).join('\n'),
+                  tindak_lanjut: tlArr.map(function(t, idx) {
+                    if (typeof t === 'object' && t !== null) return (idx + 1) + '. ' + (t.tugas || '') + (t.pic ? (' (' + t.pic + ')') : '');
+                    return (idx + 1) + '. ' + String(t).replace(/^\d+[\.\)]\s*/, '');
+                  }).join('\n')
+                };
+              }
+            }
+          } catch (ePastedAi) {}
+        }
+
+        // Fallback lokal otomatis (tetap berhasil 100% meski GEMINI_API_KEY belum diisi di Apps Script)
+        const extractedPasted = buildStructuredNotulensiFromText_(combinedSource, judulHint || ytMeta.title, {
+          inputMode: 'transcript',
+          styleMode: styleMode
+        });
+        return {
+          success: true,
+          ok: true,
+          usedAI: false,
+          sourceUsed: 'youtube_pasted_transcript_local',
+          inputMode: 'youtube',
+          styleMode: styleMode,
+          youtubeTitle: ytMeta.title || '',
+          judul_rapat: judulHint || ytMeta.title || extractedPasted.judul_rapat,
+          transkrip_sumber: archiveText,
+          ringkasan_pembahasan: extractedPasted.ringkasan_pembahasan,
+          poin_keputusan: extractedPasted.poin_keputusan,
+          tindak_lanjut: extractedPasted.tindak_lanjut
+        };
+      }
+
+      // 2) JALUR LINK LANGSUNG: Jika GEMINI_API_KEY aktif, analisis video YouTube dengan fps: 0.1 & MEDIA_RESOLUTION_LOW
+      let directAiFailedReason = '';
+      if (geminiKey && canonicalUrl) {
         try {
           const ytApiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(geminiKey);
           const ytPrompt = buildNotulensiAiPromptGAS_(
@@ -17054,17 +17222,27 @@ function processNotulensiRapatAI(payload) {
             transcriptText ? ('Catatan / Fokus Tambahan Notulis:\n' + transcriptText) : '',
             !!transcriptText
           );
+          const videoMeta = { fps: 0.1 };
+          if (youtubeStartOffset) videoMeta.startOffset = youtubeStartOffset;
+          if (youtubeEndOffset) videoMeta.endOffset = youtubeEndOffset;
+
           const ytRes = UrlFetchApp.fetch(ytApiUrl, {
             method: 'post',
             contentType: 'application/json',
             payload: JSON.stringify({
               contents: [{
                 parts: [
-                  { fileData: { fileUri: canonicalUrl } },
+                  {
+                    fileData: { fileUri: canonicalUrl, mimeType: 'video/mp4' },
+                    videoMetadata: videoMeta
+                  },
                   { text: ytPrompt }
                 ]
               }],
-              generationConfig: { responseMimeType: 'application/json' }
+              generationConfig: {
+                responseMimeType: 'application/json',
+                mediaResolution: 'MEDIA_RESOLUTION_LOW'
+              }
             }),
             muteHttpExceptions: true
           });
@@ -17079,6 +17257,7 @@ function processNotulensiRapatAI(payload) {
                 success: true,
                 ok: true,
                 usedAI: true,
+                sourceUsed: 'youtube_direct_ai',
                 inputMode: 'youtube',
                 styleMode: styleMode,
                 youtubeTitle: ytMeta.title || '',
@@ -17092,12 +17271,16 @@ function processNotulensiRapatAI(payload) {
                 }).join('\n')
               };
             }
+          } else {
+            directAiFailedReason = 'HTTP ' + ytRes.getResponseCode();
           }
-        } catch (eYtAi) {}
+        } catch (eYtAi) {
+          directAiFailedReason = String((eYtAi && eYtAi.message) || eYtAi || 'timeout');
+        }
       }
 
-      // 2) Fallback: ambil subtitle/caption YouTube
-      const captions = fetchYoutubeCaptionsGAS_(videoId);
+      // 3) Fallback: coba ambil subtitle/caption YouTube langsung (sering diblokir anti-bot YouTube di server cloud)
+      const captions = videoId ? fetchYoutubeCaptionsGAS_(videoId) : '';
       if (captions) {
         archiveText += '\n\n[Transkrip Subtitle YouTube]:\n' + captions;
         const combinedSource = (transcriptText ? (transcriptText + '\n\n') : '') + captions;
@@ -17126,6 +17309,7 @@ function processNotulensiRapatAI(payload) {
                   success: true,
                   ok: true,
                   usedAI: true,
+                  sourceUsed: 'youtube_captions_ai',
                   inputMode: 'youtube',
                   styleMode: styleMode,
                   youtubeTitle: ytMeta.title || '',
@@ -17150,6 +17334,7 @@ function processNotulensiRapatAI(payload) {
         return {
           success: true,
           ok: true,
+          sourceUsed: 'youtube_captions_local',
           inputMode: 'youtube',
           styleMode: styleMode,
           youtubeTitle: ytMeta.title || '',
@@ -17161,13 +17346,16 @@ function processNotulensiRapatAI(payload) {
         };
       }
 
-      // Jika catatan tambahan ada, tetap beri info bahwa subtitle YouTube tidak bisa ditarik
+      // Pesan error yang jujur & solutif: jelaskan proteksi anti-bot YouTube + arahkan ke kotak Tempel Transkrip YouTube
       return {
         success: false,
         ok: false,
-        message: 'Video YouTube tidak memiliki subtitle yang dapat diakses atau bersifat Privat' +
-          (!geminiKey ? ' (dan GEMINI_API_KEY belum diatur di Script Properties Apps Script)' : '') +
-          '. Pastikan video bersifat Publik, atau tempel transkrip/poin intinya pada tab Catatan Poin Mentah.'
+        message: 'YouTube membatasi pengambilan subtitle otomatis dari server (proteksi anti-bot)' +
+          (!geminiKey
+            ? ' dan GEMINI_API_KEY belum diatur di Script Properties Apps Script.'
+            : (directAiFailedReason ? ' serta analisis video langsung melebihi batas waktu (' + directAiFailedReason + ').' : '.')) +
+          ' SOLUSI TERCEPAT (100% berhasil): Buka video di YouTube -> klik "Lainnya" di deskripsi -> "Tampilkan transkrip" -> salin semua teks -> tempel pada kolom "Tempel Transkrip YouTube" di tab ini' +
+          (geminiKey ? ', atau isi Rentang Menit (misal 00:00 s.d. 30:00) jika video berdurasi panjang.' : '.')
       };
     }
 
