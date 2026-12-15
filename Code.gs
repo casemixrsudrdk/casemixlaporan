@@ -17682,22 +17682,23 @@ function saveArsipSuratPengajuan(payload) {
     let driveFileId = String(payload.drive_file_id || '').trim();
     let driveFileUrl = String(payload.drive_file_url || '').trim();
 
-    // Upload file PDF / Gambar ke Google Drive bila ada lampiran baru (base64)
+    // Upload file PDF / Gambar ke Google Drive bila ada lampiran baru (base64 fast-path <= 4 MB)
     const fileBase64 = String(payload.fileBase64 || '').trim();
-    const fileMimeType = String(payload.fileMimeType || 'application/pdf').trim();
-    const uploadedFileName = String(payload.uploadedFileName || '').trim();
+    const fileMimeType = String(payload.fileMimeType || payload.mimeType || 'application/pdf').trim();
+    const uploadedFileName = String(payload.uploadedFileName || payload.fileName || '').trim();
+    const oldDriveFileIdParam = String(payload.oldDriveFileId || '').trim();
+    const uploadedViaChunked = Boolean(payload.uploadedViaChunked);
     if (fileBase64) {
       const cleanB64 = fileBase64.indexOf(',') !== -1 ? fileBase64.split(',')[1] : fileBase64;
       const bytes = Utilities.base64Decode(cleanB64);
-      const extMatch = uploadedFileName.match(/\.([a-zA-Z0-9]{2,5})$/);
-      const ext = extMatch ? extMatch[1].toLowerCase() : (fileMimeType.indexOf('png') !== -1 ? 'png' : (fileMimeType.indexOf('jpeg') !== -1 || fileMimeType.indexOf('jpg') !== -1 ? 'jpg' : 'pdf'));
-      const safeKat = kategori.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28);
-      const safeNo = (nomorSurat || 'TanpaNomor').replace(/[^a-zA-Z0-9.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32);
-      const finalFileName = safeKat + '_' + jenisLayanan + '_' + periodeTahun + '-' + periodeBulan + '_' + safeNo + '.' + ext;
+      if (bytes.length > 25 * 1024 * 1024) {
+        return { success: false, ok: false, message: 'Ukuran file melebihi batas maksimal 25 MB.' };
+      }
+      const finalFileName = buildArsipSuratFinalFileNameGAS_(kategori, jenisLayanan, periodeTahun, periodeBulan, nomorSurat, uploadedFileName, fileMimeType);
 
       const targetFolder = getOrCreateArsipSuratDriveFolderGAS_(periodeTahun, periodeBulan, jenisLayanan);
       const blob = Utilities.newBlob(bytes, fileMimeType, finalFileName);
-      const oldFileId = driveFileId;
+      const oldFileId = oldDriveFileIdParam || driveFileId;
       const createdFile = targetFolder.createFile(blob);
       try {
         createdFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -17712,6 +17713,10 @@ function saveArsipSuratPengajuan(payload) {
           DriveApp.getFileById(oldFileId).setTrashed(true);
         } catch (eTrashOld) {}
       }
+    } else if (uploadedViaChunked && oldDriveFileIdParam && driveFileId && oldDriveFileIdParam !== driveFileId) {
+      try {
+        DriveApp.getFileById(oldDriveFileIdParam).setTrashed(true);
+      } catch (eTrashOldChunked) {}
     }
 
     let idArsip = String(payload.id_arsip || '').trim();
@@ -17769,13 +17774,169 @@ function saveArsipSuratPengajuan(payload) {
       drive_file_id: driveFileId,
       drive_file_url: driveFileUrl,
       nama_file: namaFile,
-      message: 'Arsip "' + kategori + ' (' + jenisLayanan + ')" berhasil disimpan ke Sheet ' + SHEET_ARSIP_SURAT + (fileBase64 ? ' & diunggah ke Google Drive.' : '.')
+      message: 'Arsip "' + kategori + ' (' + jenisLayanan + ')" berhasil disimpan ke Sheet ' + SHEET_ARSIP_SURAT + ((fileBase64 || uploadedViaChunked) ? ' & diunggah ke Google Drive.' : '.')
     };
   } catch (eSaveArsip) {
     return {
       success: false,
       ok: false,
       message: 'Gagal menyimpan Arsip Surat Pengajuan: ' + eSaveArsip.message
+    };
+  }
+}
+
+function buildArsipSuratFinalFileNameGAS_(kategori, jenisLayanan, periodeTahun, periodeBulan, nomorSurat, uploadedFileName, fileMimeType) {
+  const safeUploaded = String(uploadedFileName || '').trim();
+  const safeMime = String(fileMimeType || 'application/pdf').trim();
+  const extMatch = safeUploaded.match(/\.([a-zA-Z0-9]{2,5})$/);
+  const ext = extMatch
+    ? extMatch[1].toLowerCase()
+    : (safeMime.indexOf('png') !== -1 ? 'png' : (safeMime.indexOf('webp') !== -1 ? 'webp' : ((safeMime.indexOf('jpeg') !== -1 || safeMime.indexOf('jpg') !== -1) ? 'jpg' : 'pdf')));
+  const safeKat = String(kategori || 'Arsip').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28);
+  const safeNo = String(nomorSurat || 'TanpaNomor').replace(/[^a-zA-Z0-9.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32);
+  return safeKat + '_' + normalizeArsipLayananGAS_(jenisLayanan) + '_' + String(periodeTahun || '') + '-' + String(periodeBulan || '') + '_' + safeNo + '.' + ext;
+}
+
+function initArsipSuratDriveUploadSession(payload) {
+  try {
+    if (!payload) return { success: false, ok: false, message: 'Parameter sesi upload kosong.' };
+    const actorRole = String(payload.actorRole || '').trim();
+    if (/viewer/i.test(actorRole)) {
+      return { success: false, ok: false, message: 'Mode Viewer (Read-Only) tidak diizinkan mengunggah dokumen.' };
+    }
+    const totalBytes = Number(payload.totalBytes) || 0;
+    const maxBytes = 25 * 1024 * 1024;
+    if (totalBytes <= 0) {
+      return { success: false, ok: false, message: 'Ukuran file tidak valid.' };
+    }
+    if (totalBytes > maxBytes) {
+      return { success: false, ok: false, message: 'Ukuran file melebihi batas maksimal 25 MB.' };
+    }
+
+    const kategori = String(payload.kategori_dokumen || 'Surat Pengajuan Klaim').trim();
+    const nomorSurat = String(payload.nomor_surat || '').trim();
+    const periodeBulan = String(payload.periode_bulan || 'Januari').trim();
+    const periodeTahun = String(payload.periode_tahun || new Date().getFullYear()).trim();
+    const jenisLayanan = normalizeArsipLayananGAS_(payload.jenis_layanan);
+    const mimeType = String(payload.mimeType || payload.fileMimeType || 'application/pdf').trim();
+    const uploadedFileName = String(payload.fileName || payload.uploadedFileName || 'dokumen.pdf').trim();
+
+    const targetFolder = getOrCreateArsipSuratDriveFolderGAS_(periodeTahun, periodeBulan, jenisLayanan);
+    const finalFileName = buildArsipSuratFinalFileNameGAS_(kategori, jenisLayanan, periodeTahun, periodeBulan, nomorSurat, uploadedFileName, mimeType);
+    const token = ScriptApp.getOAuthToken();
+
+    const initResp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
+      method: 'post',
+      contentType: 'application/json; charset=UTF-8',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Length': String(totalBytes)
+      },
+      payload: JSON.stringify({
+        name: finalFileName,
+        parents: [targetFolder.getId()],
+        mimeType: mimeType
+      }),
+      muteHttpExceptions: true
+    });
+
+    const code = initResp.getResponseCode();
+    const headers = initResp.getAllHeaders ? initResp.getAllHeaders() : initResp.getHeaders();
+    const uploadUrl = headers.Location || headers.location || '';
+    if (code >= 200 && code < 300 && uploadUrl) {
+      return {
+        success: true,
+        ok: true,
+        uploadUrl: String(uploadUrl),
+        finalFileName: finalFileName,
+        folderId: targetFolder.getId(),
+        mimeType: mimeType
+      };
+    }
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal memulai sesi upload Drive (HTTP ' + code + '): ' + String(initResp.getContentText() || '').slice(0, 220)
+    };
+  } catch (eInit) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Error inisialisasi sesi upload Drive: ' + eInit.message
+    };
+  }
+}
+
+function uploadArsipSuratDriveChunk(payload) {
+  try {
+    if (!payload || !payload.uploadUrl || !payload.chunkBase64) {
+      return { success: false, ok: false, message: 'Data potongan upload tidak lengkap.' };
+    }
+    const uploadUrl = String(payload.uploadUrl).trim();
+    const mimeType = String(payload.mimeType || 'application/pdf').trim();
+    const startByte = Number(payload.startByte) || 0;
+    const endByte = Number(payload.endByte) || 0;
+    const totalBytes = Number(payload.totalBytes) || 0;
+    if (totalBytes <= 0 || totalBytes > 25 * 1024 * 1024) {
+      return { success: false, ok: false, message: 'Ukuran total file melebihi batas maksimal 25 MB.' };
+    }
+
+    const bytes = Utilities.base64Decode(String(payload.chunkBase64));
+    const resp = UrlFetchApp.fetch(uploadUrl, {
+      method: 'put',
+      contentType: mimeType,
+      headers: {
+        'Content-Range': 'bytes ' + startByte + '-' + endByte + '/' + totalBytes
+      },
+      payload: bytes,
+      muteHttpExceptions: true
+    });
+
+    const code = resp.getResponseCode();
+    if (code === 308) {
+      return {
+        success: true,
+        ok: true,
+        done: false,
+        uploadedBytes: endByte + 1
+      };
+    }
+    if (code === 200 || code === 201) {
+      let parsed = {};
+      try {
+        parsed = JSON.parse(resp.getContentText() || '{}');
+      } catch (eJson) {}
+      const fileId = String(parsed.id || '').trim();
+      let fileUrl = String(parsed.webViewLink || '').trim();
+      if (fileId) {
+        try {
+          const driveFile = DriveApp.getFileById(fileId);
+          driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          if (!fileUrl) fileUrl = driveFile.getUrl();
+        } catch (eShareChunk) {
+          if (!fileUrl) fileUrl = 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';
+        }
+      }
+      return {
+        success: true,
+        ok: true,
+        done: true,
+        drive_file_id: fileId,
+        drive_file_url: fileUrl,
+        nama_file: String(payload.originalFileName || parsed.name || '').trim()
+      };
+    }
+    return {
+      success: false,
+      ok: false,
+      message: 'Upload potongan gagal (HTTP ' + code + '): ' + String(resp.getContentText() || '').slice(0, 220)
+    };
+  } catch (eChunk) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Error mengirim potongan file: ' + eChunk.message
     };
   }
 }
