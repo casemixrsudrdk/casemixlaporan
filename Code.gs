@@ -17688,6 +17688,7 @@ function saveArsipSuratPengajuan(payload) {
     const uploadedFileName = String(payload.uploadedFileName || payload.fileName || '').trim();
     const oldDriveFileIdParam = String(payload.oldDriveFileId || '').trim();
     const uploadedViaChunked = Boolean(payload.uploadedViaChunked);
+    const uploadedViaDirect = Boolean(payload.uploadedViaDirect);
     if (fileBase64) {
       const cleanB64 = fileBase64.indexOf(',') !== -1 ? fileBase64.split(',')[1] : fileBase64;
       const bytes = Utilities.base64Decode(cleanB64);
@@ -17713,10 +17714,21 @@ function saveArsipSuratPengajuan(payload) {
           DriveApp.getFileById(oldFileId).setTrashed(true);
         } catch (eTrashOld) {}
       }
-    } else if (uploadedViaChunked && oldDriveFileIdParam && driveFileId && oldDriveFileIdParam !== driveFileId) {
-      try {
-        DriveApp.getFileById(oldDriveFileIdParam).setTrashed(true);
-      } catch (eTrashOldChunked) {}
+    } else if ((uploadedViaChunked || uploadedViaDirect) && driveFileId) {
+      if (uploadedViaDirect) {
+        try {
+          const uploadedFile = DriveApp.getFileById(driveFileId);
+          uploadedFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          if (!driveFileUrl) driveFileUrl = uploadedFile.getUrl();
+        } catch (eShareDirect) {
+          if (!driveFileUrl) driveFileUrl = 'https://drive.google.com/file/d/' + encodeURIComponent(driveFileId) + '/view';
+        }
+      }
+      if (oldDriveFileIdParam && oldDriveFileIdParam !== driveFileId) {
+        try {
+          DriveApp.getFileById(oldDriveFileIdParam).setTrashed(true);
+        } catch (eTrashOldDirect) {}
+      }
     }
 
     let idArsip = String(payload.id_arsip || '').trim();
@@ -17774,7 +17786,7 @@ function saveArsipSuratPengajuan(payload) {
       drive_file_id: driveFileId,
       drive_file_url: driveFileUrl,
       nama_file: namaFile,
-      message: 'Arsip "' + kategori + ' (' + jenisLayanan + ')" berhasil disimpan ke Sheet ' + SHEET_ARSIP_SURAT + ((fileBase64 || uploadedViaChunked) ? ' & diunggah ke Google Drive.' : '.')
+      message: 'Arsip "' + kategori + ' (' + jenisLayanan + ')" berhasil disimpan ke Sheet ' + SHEET_ARSIP_SURAT + ((fileBase64 || uploadedViaChunked || uploadedViaDirect) ? ' & diunggah ke Google Drive.' : '.')
     };
   } catch (eSaveArsip) {
     return {
@@ -17824,15 +17836,22 @@ function initArsipSuratDriveUploadSession(payload) {
     const targetFolder = getOrCreateArsipSuratDriveFolderGAS_(periodeTahun, periodeBulan, jenisLayanan);
     const finalFileName = buildArsipSuratFinalFileNameGAS_(kategori, jenisLayanan, periodeTahun, periodeBulan, nomorSurat, uploadedFileName, mimeType);
     const token = ScriptApp.getOAuthToken();
+    const rawOrigin = String(payload.origin || '').trim();
+    const validOrigin = /^https?:\/\/[^\/\s]+$/i.test(rawOrigin) ? rawOrigin : '';
+
+    const reqHeaders = {
+      Authorization: 'Bearer ' + token,
+      'X-Upload-Content-Type': mimeType,
+      'X-Upload-Content-Length': String(totalBytes)
+    };
+    if (validOrigin) {
+      reqHeaders.Origin = validOrigin;
+    }
 
     const initResp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
       method: 'post',
       contentType: 'application/json; charset=UTF-8',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'X-Upload-Content-Type': mimeType,
-        'X-Upload-Content-Length': String(totalBytes)
-      },
+      headers: reqHeaders,
       payload: JSON.stringify({
         name: finalFileName,
         parents: [targetFolder.getId()],
@@ -17851,7 +17870,8 @@ function initArsipSuratDriveUploadSession(payload) {
         uploadUrl: String(uploadUrl),
         finalFileName: finalFileName,
         folderId: targetFolder.getId(),
-        mimeType: mimeType
+        mimeType: mimeType,
+        directSupported: Boolean(validOrigin)
       };
     }
     return {

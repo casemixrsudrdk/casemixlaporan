@@ -34080,16 +34080,27 @@
   }
 
   const ARSIP_SURAT_MAX_BYTES = 25 * 1024 * 1024; // 25 MB (setara lampiran email)
-  const ARSIP_SURAT_DIRECT_THRESHOLD_BYTES = 4 * 1024 * 1024; // <= 4 MB direct fast-path
-  const ARSIP_SURAT_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB per chunk (kelipatan 256 KB Drive API)
+  const ARSIP_SURAT_TINY_BASE64_THRESHOLD_BYTES = 512 * 1024; // <= 512 KB langsung ikut metadata (1 call)
+  const ARSIP_SURAT_FALLBACK_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MB fallback chunk (kelipatan 256 KB Drive API, maks 5 bagian)
   const ARSIP_SURAT_IDB_NAME = 'casemix_arsip_surat_files_idb_v1';
   const ARSIP_SURAT_IDB_STORE = 'files';
   let arsipActivePreviewObjectUrl_ = null;
+  let arsipBgUploadJobs_ = [];
+  let arsipBgDockCollapsed_ = false;
+  let arsipBgBeforeUnloadBound_ = false;
 
   function formatArsipFileSizeUI_(bytes) {
     const n = Number(bytes) || 0;
+    if (n <= 0) return '0 KB';
     if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)).toLocaleString('id-ID') + ' KB';
     return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function formatArsipSpeedUI_(bytesPerSec) {
+    const bps = Number(bytesPerSec) || 0;
+    if (bps <= 0) return '';
+    if (bps >= 1024 * 1024) return (bps / (1024 * 1024)).toFixed(1) + ' MB/s';
+    return Math.max(1, Math.round(bps / 1024)) + ' KB/s';
   }
 
   function setArsipUploadProgressUI_(visible, pct, labelText) {
@@ -34198,13 +34209,12 @@
       mimeType: file.type || 'application/pdf',
       sizeBytes: file.size
     };
-    const isChunked = file.size > ARSIP_SURAT_DIRECT_THRESHOLD_BYTES;
-    const totalParts = Math.ceil(file.size / ARSIP_SURAT_CHUNK_BYTES);
+    const isFastDirect = file.size > ARSIP_SURAT_TINY_BASE64_THRESHOLD_BYTES;
     if (infoEl) {
       infoEl.innerHTML =
         '<i class="fa-solid fa-file-circle-check text-success me-1"></i> Siap diunggah: <b>' +
         escapeHtmlUI(file.name) + '</b> (' + formatArsipFileSizeUI_(file.size) + ')' +
-        (isChunked ? ' &middot; <span class="text-primary fw-semibold">Mode upload bertahap (' + totalParts + ' bagian)</span>' : '');
+        (isFastDirect ? ' &middot; <span class="text-primary fw-semibold">Upload cepat langsung ke Drive (latar belakang)</span>' : '');
     }
   }
 
@@ -34495,6 +34505,498 @@
     });
   }
 
+  function bindArsipBgBeforeUnload_() {
+    if (arsipBgBeforeUnloadBound_) return;
+    arsipBgBeforeUnloadBound_ = true;
+    window.addEventListener('beforeunload', function(e) {
+      const hasActive = arsipBgUploadJobs_.some(function(j) {
+        return j.status === 'queued' || j.status === 'uploading' || j.status === 'finalizing';
+      });
+      if (hasActive) {
+        e.preventDefault();
+        e.returnValue = 'Masih ada unggahan Arsip Surat yang sedang berjalan di latar belakang.';
+        return e.returnValue;
+      }
+    });
+  }
+
+  function ensureArsipBgUploadDockDom_() {
+    let dock = document.getElementById('arsip-bg-upload-dock');
+    if (dock) return dock;
+    if (!document.getElementById('arsip-bg-upload-dock-style')) {
+      const st = document.createElement('style');
+      st.id = 'arsip-bg-upload-dock-style';
+      st.textContent =
+        '#arsip-bg-upload-dock{position:fixed;right:18px;bottom:18px;width:376px;max-width:calc(100vw - 24px);z-index:1080;border-radius:16px;overflow:hidden;box-shadow:0 16px 40px rgba(15,23,42,0.22);border:1px solid var(--donezo-border,#d7e3e6);background:var(--donezo-card,#ffffff);color:var(--donezo-ink-900,#122620);font-size:12px;}' +
+        '#arsip-bg-upload-dock .abg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#0b4127;color:#ffffff;font-weight:700;}' +
+        '#arsip-bg-upload-dock .abg-head-btn{background:rgba(255,255,255,0.14);border:0;color:#ffffff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;}' +
+        '#arsip-bg-upload-dock .abg-head-btn:hover{background:rgba(255,255,255,0.26);}' +
+        '#arsip-bg-upload-dock .abg-body{max-height:310px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--donezo-surface,#f7faf9);}' +
+        '#arsip-bg-upload-dock .abg-item{border-radius:12px;padding:10px 11px;border:1px solid var(--donezo-border,#dce5e7);background:var(--donezo-card,#ffffff);}' +
+        '#arsip-bg-upload-dock .abg-bar-track{height:7px;border-radius:999px;background:rgba(15,118,110,0.14);overflow:hidden;margin-top:6px;}' +
+        '#arsip-bg-upload-dock .abg-bar-fill{height:100%;border-radius:999px;background:#15803d;transition:width 0.16s ease;}' +
+        '#arsip-bg-upload-dock .abg-bar-fill.is-fallback{background:#0284c7;}' +
+        '#arsip-bg-upload-dock .abg-bar-fill.is-error{background:#dc2626;}' +
+        '#arsip-bg-upload-dock .abg-bar-fill.is-done{background:#059669;}' +
+        '#arsip-bg-upload-dock .abg-chip{display:inline-flex;align-items:center;padding:1px 7px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(15,118,110,0.25);background:rgba(15,118,110,0.08);color:#0f766e;}' +
+        '#arsip-bg-upload-dock .abg-chip.mode-fallback{border-color:rgba(2,132,199,0.3);background:rgba(2,132,199,0.1);color:#0369a1;}' +
+        '#arsip-bg-upload-dock .abg-action-btn{border:1px solid var(--donezo-border,#cbd5e1);background:transparent;color:inherit;border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;}' +
+        '#arsip-bg-upload-dock .abg-action-btn:hover{background:rgba(15,23,42,0.06);}' +
+        '#arsip-bg-upload-dock .abg-action-btn.is-danger{color:#dc2626;border-color:rgba(220,38,38,0.35);}' +
+        'body.dark-mode #arsip-bg-upload-dock{background:#111c1a;border-color:#263b36;color:#e6f4ef;}' +
+        'body.dark-mode #arsip-bg-upload-dock .abg-body{background:#0c1513;}' +
+        'body.dark-mode #arsip-bg-upload-dock .abg-item{background:#14221f;border-color:#243a35;}' +
+        'body.dark-mode #arsip-bg-upload-dock .abg-chip{background:rgba(45,212,191,0.12);color:#5eead4;border-color:rgba(45,212,191,0.3);}' +
+        'body.dark-mode #arsip-bg-upload-dock .abg-chip.mode-fallback{background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.3);}';
+      document.head.appendChild(st);
+    }
+    dock = document.createElement('div');
+    dock.id = 'arsip-bg-upload-dock';
+    dock.style.display = 'none';
+    document.body.appendChild(dock);
+    return dock;
+  }
+
+  function renderArsipBgUploadDock_() {
+    const dock = ensureArsipBgUploadDockDom_();
+    if (!arsipBgUploadJobs_.length) {
+      dock.style.display = 'none';
+      dock.innerHTML = '';
+      return;
+    }
+    dock.style.display = 'block';
+    const activeJobs = arsipBgUploadJobs_.filter(function(j) {
+      return j.status === 'queued' || j.status === 'uploading' || j.status === 'finalizing';
+    });
+    const doneJobs = arsipBgUploadJobs_.filter(function(j) {
+      return j.status === 'done' || j.status === 'error' || j.status === 'cancelled';
+    });
+    const headerTitle = activeJobs.length > 0
+      ? '<i class="fa-solid fa-spinner fa-spin me-1"></i> Mengunggah ' + activeJobs.length + ' Arsip di Latar Belakang'
+      : '<i class="fa-solid fa-circle-check me-1"></i> Upload Arsip (' + arsipBgUploadJobs_.length + ')';
+
+    const itemsHtml = arsipBgUploadJobs_.map(function(job) {
+      const modeLabel = job.mode === 'fallback'
+        ? 'Fallback 6 MB'
+        : (job.mode === 'local' ? 'IndexedDB Lokal' : 'Langsung ke Drive');
+      const modeCls = job.mode === 'fallback' ? 'mode-fallback' : '';
+      const barCls = job.status === 'error' || job.status === 'cancelled'
+        ? 'is-error'
+        : (job.status === 'done' ? 'is-done' : (job.mode === 'fallback' ? 'is-fallback' : ''));
+      const isActive = job.status === 'queued' || job.status === 'uploading' || job.status === 'finalizing';
+      const pct = Math.max(0, Math.min(100, Math.round(Number(job.percent) || 0)));
+      const speedTxt = isActive && job.speedBps > 0 ? (' · ' + formatArsipSpeedUI_(job.speedBps)) : '';
+      const subText = job.detailText || (job.totalBytes > 0
+        ? (formatArsipFileSizeUI_(job.loadedBytes) + ' / ' + formatArsipFileSizeUI_(job.totalBytes) + speedTxt)
+        : 'Menyimpan metadata...');
+      const actionsHtml = isActive
+        ? '<button type="button" class="abg-action-btn is-danger" onclick="cancelArsipBgUploadJob(\'' + job.jobId + '\')">Batal</button>'
+        : (job.status === 'done'
+            ? '<button type="button" class="abg-action-btn" onclick="openArsipFromBgDock_()">Lihat Arsip</button> <button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>'
+            : '<button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>');
+
+      return '<div class="abg-item" id="abg-card-' + job.jobId + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtmlUI(job.nomorSurat) + '">' + escapeHtmlUI(job.nomorSurat) + '</div>' +
+            '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;">' +
+              '<span class="abg-chip">' + escapeHtmlUI(job.jenisLayanan) + '</span>' +
+              '<span class="abg-chip ' + modeCls + '">' + modeLabel + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<span id="abg-pct-' + job.jobId + '" class="mono-num" style="font-weight:800;flex-shrink:0;">' + pct + '%</span>' +
+        '</div>' +
+        (job.fileName ? '<div style="font-size:11px;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;" title="' + escapeHtmlUI(job.fileName) + '">' + escapeHtmlUI(job.fileName) + '</div>' : '') +
+        '<div class="abg-bar-track"><div id="abg-bar-' + job.jobId + '" class="abg-bar-fill ' + barCls + '" style="width:' + pct + '%;"></div></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;">' +
+          '<span id="abg-sub-' + job.jobId + '" class="mono-num" style="font-size:11px;opacity:0.85;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtmlUI(subText) + '</span>' +
+          '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' + actionsHtml + '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    dock.innerHTML =
+      '<div class="abg-head">' +
+        '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + headerTitle + '</span>' +
+        '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
+          (doneJobs.length > 0 ? '<button type="button" class="abg-head-btn" onclick="clearDoneArsipBgUploadJobs()">Bersihkan</button>' : '') +
+          '<button type="button" class="abg-head-btn" onclick="toggleArsipBgUploadDock()">' + (arsipBgDockCollapsed_ ? 'Buka' : 'Lipat') + '</button>' +
+        '</div>' +
+      '</div>' +
+      (arsipBgDockCollapsed_ ? '' : '<div class="abg-body">' + itemsHtml + '</div>');
+  }
+
+  function updateArsipBgJobLiveDom_(job) {
+    if (arsipBgDockCollapsed_) return;
+    const pct = Math.max(0, Math.min(100, Math.round(Number(job.percent) || 0)));
+    const pctEl = document.getElementById('abg-pct-' + job.jobId);
+    const barEl = document.getElementById('abg-bar-' + job.jobId);
+    const subEl = document.getElementById('abg-sub-' + job.jobId);
+    if (!pctEl || !barEl || !subEl) {
+      renderArsipBgUploadDock_();
+      return;
+    }
+    pctEl.textContent = pct + '%';
+    barEl.style.width = pct + '%';
+    const speedTxt = job.speedBps > 0 ? (' · ' + formatArsipSpeedUI_(job.speedBps)) : '';
+    subEl.textContent = job.detailText || (formatArsipFileSizeUI_(job.loadedBytes) + ' / ' + formatArsipFileSizeUI_(job.totalBytes) + speedTxt);
+  }
+
+  function toggleArsipBgUploadDock() {
+    arsipBgDockCollapsed_ = !arsipBgDockCollapsed_;
+    renderArsipBgUploadDock_();
+  }
+
+  function openArsipFromBgDock_() {
+    if (typeof switchMainPage === 'function') {
+      switchMainPage('ARSIP_SURAT', 'ARSIP_SURAT');
+    }
+  }
+
+  function cancelArsipBgUploadJob(jobId) {
+    const job = arsipBgUploadJobs_.find(function(j) { return j.jobId === jobId; });
+    if (!job) return;
+    job.cancelled = true;
+    job.status = 'cancelled';
+    job.detailText = 'Upload dibatalkan pengguna.';
+    job.speedBps = 0;
+    if (typeof job.abortFn === 'function') {
+      try { job.abortFn(); } catch (eAbort) {}
+    }
+    renderArsipBgUploadDock_();
+    if (typeof showToast === 'function') showToast('Upload arsip "' + job.nomorSurat + '" dibatalkan.', 'info');
+  }
+
+  function dismissArsipBgUploadJob(jobId) {
+    arsipBgUploadJobs_ = arsipBgUploadJobs_.filter(function(j) { return j.jobId !== jobId; });
+    renderArsipBgUploadDock_();
+  }
+
+  function clearDoneArsipBgUploadJobs() {
+    arsipBgUploadJobs_ = arsipBgUploadJobs_.filter(function(j) {
+      return j.status === 'queued' || j.status === 'uploading' || j.status === 'finalizing';
+    });
+    renderArsipBgUploadDock_();
+  }
+
+  function uploadArsipDirectToDriveXhr_(uploadUrl, fileObj, mimeType, job) {
+    return new Promise(function(resolve, reject) {
+      const xhr = new XMLHttpRequest();
+      const startedAt = Date.now();
+      let lastPaintAt = 0;
+      let lastSampleTime = startedAt;
+      let lastSampleLoaded = 0;
+
+      job.abortFn = function() {
+        try { xhr.abort(); } catch (e) {}
+      };
+
+      xhr.open('PUT', uploadUrl, true);
+      xhr.setRequestHeader('Content-Type', mimeType || 'application/pdf');
+
+      xhr.upload.onprogress = function(ev) {
+        if (job.cancelled) return;
+        const loaded = ev.loaded || 0;
+        const total = (ev.lengthComputable && ev.total > 0) ? ev.total : fileObj.size;
+        const now = Date.now();
+        const dt = (now - lastSampleTime) / 1000;
+        if (dt >= 0.25) {
+          const instSpeed = (loaded - lastSampleLoaded) / dt;
+          job.speedBps = instSpeed > 0 ? instSpeed : ((loaded / Math.max(0.2, (now - startedAt) / 1000)));
+          lastSampleTime = now;
+          lastSampleLoaded = loaded;
+        }
+        job.loadedBytes = loaded;
+        job.totalBytes = total;
+        job.percent = Math.min(92, Math.max(6, Math.round(6 + ((loaded / Math.max(1, total)) * 86))));
+        job.detailText = formatArsipFileSizeUI_(loaded) + ' / ' + formatArsipFileSizeUI_(total) + (job.speedBps > 0 ? (' · ' + formatArsipSpeedUI_(job.speedBps)) : '');
+        if (now - lastPaintAt >= 120 || loaded >= total) {
+          lastPaintAt = now;
+          updateArsipBgJobLiveDom_(job);
+        }
+      };
+
+      xhr.onload = function() {
+        job.abortFn = null;
+        if (job.cancelled) {
+          const eCancel = new Error('UPLOAD_CANCELLED');
+          eCancel.isCancelled = true;
+          reject(eCancel);
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          let parsed = {};
+          try { parsed = JSON.parse(xhr.responseText || '{}'); } catch (eJ) {}
+          const fileId = String(parsed.id || '').trim();
+          if (!fileId) {
+            const eNoId = new Error('Drive tidak mengembalikan ID file.');
+            eNoId.canFallback = true;
+            reject(eNoId);
+            return;
+          }
+          resolve({
+            drive_file_id: fileId,
+            drive_file_url: String(parsed.webViewLink || '').trim(),
+            nama_file: fileObj.name
+          });
+        } else {
+          const eHttp = new Error('Direct upload HTTP ' + xhr.status);
+          eHttp.canFallback = true;
+          reject(eHttp);
+        }
+      };
+
+      xhr.onerror = function() {
+        job.abortFn = null;
+        if (job.cancelled) {
+          const eCancel = new Error('UPLOAD_CANCELLED');
+          eCancel.isCancelled = true;
+          reject(eCancel);
+          return;
+        }
+        const eNet = new Error('Koneksi langsung ke Drive diblokir jaringan/CORS.');
+        eNet.canFallback = true;
+        reject(eNet);
+      };
+
+      xhr.onabort = function() {
+        job.abortFn = null;
+        const eCancel = new Error('UPLOAD_CANCELLED');
+        eCancel.isCancelled = true;
+        reject(eCancel);
+      };
+
+      try {
+        xhr.send(fileObj);
+      } catch (eSend) {
+        job.abortFn = null;
+        eSend.canFallback = true;
+        reject(eSend);
+      }
+    });
+  }
+
+  async function uploadArsipViaServerFallbackChunks_(payload, selectedFile, job) {
+    job.mode = 'fallback';
+    job.percent = 6;
+    job.speedBps = 0;
+    job.detailText = 'Beralih ke mode fallback 6 MB/bagian...';
+    renderArsipBgUploadDock_();
+
+    const initRes = await runGasArsipCall_('initArsipSuratDriveUploadSession', {
+      kategori_dokumen: payload.kategori_dokumen,
+      jenis_layanan: payload.jenis_layanan,
+      nomor_surat: payload.nomor_surat,
+      periode_bulan: payload.periode_bulan,
+      periode_tahun: payload.periode_tahun,
+      fileName: selectedFile.name,
+      mimeType: selectedFile.type || 'application/pdf',
+      totalBytes: selectedFile.size
+    });
+    if (job.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+    if (!initRes || !initRes.success || !initRes.uploadUrl) {
+      throw new Error((initRes && initRes.message) || 'Gagal memulai sesi fallback Drive.');
+    }
+
+    const totalBytes = selectedFile.size;
+    const totalParts = Math.ceil(totalBytes / ARSIP_SURAT_FALLBACK_CHUNK_BYTES);
+    let finalDriveRes = null;
+    const startedAt = Date.now();
+
+    for (let partIdx = 0; partIdx < totalParts; partIdx++) {
+      if (job.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+      const startByte = partIdx * ARSIP_SURAT_FALLBACK_CHUNK_BYTES;
+      const endExclusive = Math.min(totalBytes, startByte + ARSIP_SURAT_FALLBACK_CHUNK_BYTES);
+      job.loadedBytes = startByte;
+      job.percent = Math.round(10 + ((partIdx / totalParts) * 80));
+      job.detailText = 'Fallback bagian ' + (partIdx + 1) + '/' + totalParts + ' (' + formatArsipFileSizeUI_(endExclusive) + ' / ' + formatArsipFileSizeUI_(totalBytes) + ')';
+      updateArsipBgJobLiveDom_(job);
+
+      const chunkB64 = await readBlobSliceAsBase64UI_(selectedFile.slice(startByte, endExclusive));
+      if (job.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+
+      const chunkRes = await runGasArsipCall_('uploadArsipSuratDriveChunk', {
+        uploadUrl: initRes.uploadUrl,
+        chunkBase64: chunkB64,
+        startByte: startByte,
+        endByte: endExclusive - 1,
+        totalBytes: totalBytes,
+        mimeType: initRes.mimeType || selectedFile.type || 'application/pdf',
+        originalFileName: selectedFile.name
+      });
+      if (job.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+      if (!chunkRes || !chunkRes.success) {
+        throw new Error((chunkRes && chunkRes.message) || ('Upload fallback terhenti pada bagian ' + (partIdx + 1) + '/' + totalParts));
+      }
+      const elapsedSec = Math.max(0.3, (Date.now() - startedAt) / 1000);
+      job.loadedBytes = endExclusive;
+      job.speedBps = endExclusive / elapsedSec;
+      job.percent = Math.round(10 + (((partIdx + 1) / totalParts) * 82));
+      updateArsipBgJobLiveDom_(job);
+
+      if (chunkRes.done) finalDriveRes = chunkRes;
+    }
+
+    if (!finalDriveRes || !finalDriveRes.drive_file_id) {
+      throw new Error('File selesai diunggah tetapi ID file Drive tidak diterima.');
+    }
+    return finalDriveRes;
+  }
+
+  async function processArsipBgUploadJob_(job, payload, selectedFile, oldDriveFileId) {
+    try {
+      job.status = 'uploading';
+      renderArsipBgUploadDock_();
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        if (selectedFile) {
+          if (selectedFile.size <= ARSIP_SURAT_TINY_BASE64_THRESHOLD_BYTES) {
+            job.mode = 'direct';
+            job.percent = 35;
+            job.detailText = 'Mengunggah lampiran ringan (' + formatArsipFileSizeUI_(selectedFile.size) + ')...';
+            updateArsipBgJobLiveDom_(job);
+            payload.fileBase64 = await readBlobSliceAsBase64UI_(selectedFile);
+            payload.fileName = selectedFile.name;
+            payload.uploadedFileName = selectedFile.name;
+            payload.mimeType = selectedFile.type || 'application/pdf';
+            payload.fileMimeType = selectedFile.type || 'application/pdf';
+            payload.oldDriveFileId = oldDriveFileId;
+          } else {
+            // Jalur Cepat Utama: Direct Browser-to-Drive Resumable Upload (tanpa Base64 & tanpa proxy GAS)
+            job.mode = 'direct';
+            job.percent = 5;
+            job.detailText = 'Membuka jalur langsung ke Google Drive...';
+            updateArsipBgJobLiveDom_(job);
+
+            const clientOrigin = (typeof window !== 'undefined' && window.location && window.location.origin && /^https?:\/\//i.test(window.location.origin))
+              ? window.location.origin
+              : '';
+            const initRes = await runGasArsipCall_('initArsipSuratDriveUploadSession', {
+              kategori_dokumen: payload.kategori_dokumen,
+              jenis_layanan: payload.jenis_layanan,
+              nomor_surat: payload.nomor_surat,
+              periode_bulan: payload.periode_bulan,
+              periode_tahun: payload.periode_tahun,
+              fileName: selectedFile.name,
+              mimeType: selectedFile.type || 'application/pdf',
+              totalBytes: selectedFile.size,
+              origin: clientOrigin
+            });
+            if (job.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+            if (!initRes || !initRes.success || !initRes.uploadUrl) {
+              throw new Error((initRes && initRes.message) || 'Gagal memulai sesi upload Google Drive.');
+            }
+
+            let uploadedInfo = null;
+            let usedFallback = false;
+            if (initRes.directSupported) {
+              try {
+                uploadedInfo = await uploadArsipDirectToDriveXhr_(
+                  initRes.uploadUrl,
+                  selectedFile,
+                  initRes.mimeType || selectedFile.type || 'application/pdf',
+                  job
+                );
+              } catch (directErr) {
+                if (directErr && directErr.isCancelled) throw directErr;
+                usedFallback = true;
+                uploadedInfo = await uploadArsipViaServerFallbackChunks_(payload, selectedFile, job);
+              }
+            } else {
+              usedFallback = true;
+              uploadedInfo = await uploadArsipViaServerFallbackChunks_(payload, selectedFile, job);
+            }
+
+            if (job.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+            payload.drive_file_id = uploadedInfo.drive_file_id;
+            payload.drive_file_url = uploadedInfo.drive_file_url || '';
+            payload.nama_file = selectedFile.name;
+            payload.oldDriveFileId = oldDriveFileId;
+            if (usedFallback) payload.uploadedViaChunked = true;
+            else payload.uploadedViaDirect = true;
+          }
+        }
+
+        job.status = 'finalizing';
+        job.percent = 95;
+        job.speedBps = 0;
+        job.detailText = 'Menyimpan izin Drive & data ke Sheet...';
+        renderArsipBgUploadDock_();
+
+        const res = await runGasArsipCall_('saveArsipSuratPengajuan', payload);
+        if (!res || !res.success) {
+          throw new Error((res && res.message) || 'Gagal menyimpan metadata ke Sheet.');
+        }
+
+        job.status = 'done';
+        job.percent = 100;
+        job.loadedBytes = job.totalBytes;
+        job.detailText = 'Tersimpan ke Google Drive & Sheet.';
+        renderArsipBgUploadDock_();
+        if (typeof showToast === 'function') {
+          showToast(res.message || ('Arsip "' + job.nomorSurat + '" berhasil disimpan.'), 'success');
+        }
+        renderArsipSuratPageUI(true);
+      } else {
+        // Fallback lokal dengan IndexedDB (stabil hingga 25 MB)
+        job.mode = 'local';
+        const targetId = payload.id_arsip || ('ARSIP_' + Date.now());
+        if (selectedFile) {
+          job.percent = 45;
+          job.detailText = 'Menyimpan lampiran (' + formatArsipFileSizeUI_(selectedFile.size) + ') ke IndexedDB...';
+          renderArsipBgUploadDock_();
+          await saveArsipBlobToIdb_(targetId, selectedFile);
+        }
+        job.status = 'finalizing';
+        job.percent = 95;
+        job.detailText = 'Memperbarui daftar arsip lokal...';
+        renderArsipBgUploadDock_();
+
+        const existingIdx = arsipSuratDataList.findIndex(function(r) { return r.id_arsip === targetId; });
+        const prevItem = existingIdx >= 0 ? arsipSuratDataList[existingIdx] : null;
+        const localRecord = Object.assign({}, payload, {
+          id_arsip: targetId,
+          nama_file: selectedFile ? selectedFile.name : (payload.nama_file || (prevItem && prevItem.nama_file) || ''),
+          has_local_blob: selectedFile ? true : Boolean(prevItem && prevItem.has_local_blob),
+          local_mime_type: selectedFile ? (selectedFile.type || 'application/pdf') : ((prevItem && prevItem.local_mime_type) || ''),
+          updated_at: new Date().toISOString().slice(0, 16).replace('T', ' ')
+        });
+        delete localRecord.fileBase64;
+        delete localRecord.local_data_url;
+        if (existingIdx >= 0) arsipSuratDataList[existingIdx] = localRecord;
+        else arsipSuratDataList.unshift(localRecord);
+        saveLocalArsipSuratFallback_(arsipSuratDataList);
+        populateArsipTahunFilterUI_();
+        renderArsipSuratTableUI();
+        syncArsipSidebarCountBadgeUI_();
+
+        job.status = 'done';
+        job.percent = 100;
+        job.loadedBytes = job.totalBytes;
+        job.detailText = 'Tersimpan di penyimpanan lokal IndexedDB.';
+        renderArsipBgUploadDock_();
+        if (typeof showToast === 'function') {
+          showToast('Arsip "' + job.nomorSurat + '" disimpan (mode lokal IndexedDB).', 'success');
+        }
+      }
+    } catch (errBg) {
+      if (job.cancelled || (errBg && errBg.isCancelled)) {
+        job.status = 'cancelled';
+        job.detailText = 'Upload dibatalkan.';
+        job.speedBps = 0;
+        renderArsipBgUploadDock_();
+        return;
+      }
+      job.status = 'error';
+      job.speedBps = 0;
+      job.detailText = (errBg && errBg.message) ? errBg.message : String(errBg);
+      renderArsipBgUploadDock_();
+      if (typeof showToast === 'function') {
+        showToast('Gagal mengunggah "' + job.nomorSurat + '": ' + job.detailText, 'error');
+      }
+    }
+  }
+
   async function simpanArsipSuratPengajuan() {
     if (typeof isViewerUser_ === 'function' && isViewerUser_()) {
       if (typeof showToast === 'function') showToast('Akun Viewer hanya memiliki akses lihat (read-only).', 'warning');
@@ -34506,6 +35008,12 @@
     const tanggal = getV('arsip-input-tanggal');
     if (!nomorSurat || !perihal || !tanggal) {
       if (typeof showToast === 'function') showToast('Mohon lengkapi Nomor Surat, Tanggal Surat, dan Perihal Dokumen.', 'warning');
+      return;
+    }
+
+    const selectedFile = arsipSuratSelectedFilePayload && arsipSuratSelectedFilePayload.file ? arsipSuratSelectedFilePayload.file : null;
+    if (selectedFile && selectedFile.size > ARSIP_SURAT_MAX_BYTES) {
+      if (typeof showToast === 'function') showToast('Ukuran file melebihi batas maksimal 25 MB.', 'error');
       return;
     }
 
@@ -34531,140 +35039,34 @@
       updated_by: (typeof currentUser !== 'undefined' && currentUser && currentUser.nama) ? currentUser.nama : 'Tim Casemix'
     };
 
-    const btn = document.getElementById('btn-simpan-arsip-surat');
-    const restoreBtn = function() {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = payload.id_arsip
-          ? '<i class="fa-solid fa-floppy-disk me-1"></i> Perbarui Arsip Surat'
-          : '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Simpan Arsip ke Drive &amp; Sheet';
-      }
+    bindArsipBgBeforeUnload_();
+    const job = {
+      jobId: 'BG_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      nomorSurat: payload.nomor_surat,
+      jenisLayanan: payload.jenis_layanan,
+      fileName: selectedFile ? selectedFile.name : (payload.nama_file || ''),
+      totalBytes: selectedFile ? selectedFile.size : 0,
+      loadedBytes: 0,
+      percent: 4,
+      speedBps: 0,
+      mode: selectedFile ? 'direct' : 'direct',
+      status: 'queued',
+      detailText: selectedFile ? 'Menyiapkan upload di latar belakang...' : 'Menyimpan metadata ke Sheet...',
+      cancelled: false,
+      abortFn: null
     };
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Memproses Arsip...';
+
+    arsipBgUploadJobs_.unshift(job);
+    arsipBgDockCollapsed_ = false;
+    renderArsipBgUploadDock_();
+
+    // Form langsung direset agar pengguna bisa langsung input surat lain atau pindah menu
+    resetArsipSuratFormUI();
+    if (typeof showToast === 'function') {
+      showToast('Upload "' + job.nomorSurat + '" berjalan di latar belakang. Anda tetap bisa bekerja di menu lain.', 'info');
     }
 
-    const selectedFile = arsipSuratSelectedFilePayload && arsipSuratSelectedFilePayload.file ? arsipSuratSelectedFilePayload.file : null;
-
-    try {
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        if (selectedFile) {
-          if (selectedFile.size > ARSIP_SURAT_MAX_BYTES) {
-            throw new Error('Ukuran file melebihi batas maksimal 25 MB.');
-          }
-          if (selectedFile.size <= ARSIP_SURAT_DIRECT_THRESHOLD_BYTES) {
-            setArsipUploadProgressUI_(true, 35, 'Mengunggah ' + selectedFile.name + ' ke Google Drive...');
-            payload.fileBase64 = await readBlobSliceAsBase64UI_(selectedFile);
-            payload.fileName = selectedFile.name;
-            payload.uploadedFileName = selectedFile.name;
-            payload.mimeType = selectedFile.type || 'application/pdf';
-            payload.fileMimeType = selectedFile.type || 'application/pdf';
-            payload.oldDriveFileId = oldDriveFileId;
-            setArsipUploadProgressUI_(true, 75, 'Menyimpan metadata ke Sheet Arsip_Surat_Pengajuan...');
-          } else {
-            // Upload bertahap (Resumable Chunked Upload 2 MB per bagian) hingga 25 MB
-            setArsipUploadProgressUI_(true, 5, 'Memulai sesi upload bertahap ke Google Drive...');
-            const initRes = await runGasArsipCall_('initArsipSuratDriveUploadSession', {
-              kategori_dokumen: payload.kategori_dokumen,
-              jenis_layanan: payload.jenis_layanan,
-              nomor_surat: payload.nomor_surat,
-              periode_bulan: payload.periode_bulan,
-              periode_tahun: payload.periode_tahun,
-              fileName: selectedFile.name,
-              mimeType: selectedFile.type || 'application/pdf',
-              totalBytes: selectedFile.size
-            });
-            if (!initRes || !initRes.success || !initRes.uploadUrl) {
-              throw new Error((initRes && initRes.message) || 'Gagal memulai sesi upload Google Drive.');
-            }
-            const totalBytes = selectedFile.size;
-            const totalParts = Math.ceil(totalBytes / ARSIP_SURAT_CHUNK_BYTES);
-            let finalDriveRes = null;
-            for (let partIdx = 0; partIdx < totalParts; partIdx++) {
-              const startByte = partIdx * ARSIP_SURAT_CHUNK_BYTES;
-              const endExclusive = Math.min(totalBytes, startByte + ARSIP_SURAT_CHUNK_BYTES);
-              const pctBefore = Math.round(10 + ((partIdx / totalParts) * 80));
-              setArsipUploadProgressUI_(
-                true,
-                pctBefore,
-                'Mengunggah bagian ' + (partIdx + 1) + ' dari ' + totalParts + ' (' + formatArsipFileSizeUI_(endExclusive) + ' / ' + formatArsipFileSizeUI_(totalBytes) + ')...'
-              );
-              const chunkB64 = await readBlobSliceAsBase64UI_(selectedFile.slice(startByte, endExclusive));
-              const chunkRes = await runGasArsipCall_('uploadArsipSuratDriveChunk', {
-                uploadUrl: initRes.uploadUrl,
-                chunkBase64: chunkB64,
-                startByte: startByte,
-                endByte: endExclusive - 1,
-                totalBytes: totalBytes,
-                mimeType: initRes.mimeType || selectedFile.type || 'application/pdf',
-                originalFileName: selectedFile.name
-              });
-              if (!chunkRes || !chunkRes.success) {
-                throw new Error((chunkRes && chunkRes.message) || ('Upload terhenti pada bagian ' + (partIdx + 1) + '/' + totalParts));
-              }
-              if (chunkRes.done) {
-                finalDriveRes = chunkRes;
-              }
-            }
-            if (!finalDriveRes || !finalDriveRes.drive_file_id) {
-              throw new Error('File selesai diunggah tetapi ID file Drive tidak diterima.');
-            }
-            setArsipUploadProgressUI_(true, 95, 'Menyimpan metadata ke Sheet Arsip_Surat_Pengajuan...');
-            payload.drive_file_id = finalDriveRes.drive_file_id;
-            payload.drive_file_url = finalDriveRes.drive_file_url || '';
-            payload.nama_file = selectedFile.name;
-            payload.oldDriveFileId = oldDriveFileId;
-            payload.uploadedViaChunked = true;
-          }
-        }
-
-        const res = await runGasArsipCall_('saveArsipSuratPengajuan', payload);
-        setArsipUploadProgressUI_(true, 100, 'Selesai!');
-        restoreBtn();
-        if (res && res.success) {
-          if (typeof showToast === 'function') showToast(res.message || 'Arsip surat berhasil disimpan.', 'success');
-          resetArsipSuratFormUI();
-          renderArsipSuratPageUI(true);
-        } else {
-          setArsipUploadProgressUI_(false, 0, '');
-          if (typeof showToast === 'function') showToast((res && res.message) || 'Gagal menyimpan arsip surat.', 'error');
-        }
-      } else {
-        // Fallback lokal dengan IndexedDB (stabil hingga 25 MB)
-        const targetId = payload.id_arsip || ('ARSIP_' + Date.now());
-        if (selectedFile) {
-          setArsipUploadProgressUI_(true, 45, 'Menyimpan lampiran (' + formatArsipFileSizeUI_(selectedFile.size) + ') ke IndexedDB...');
-          await saveArsipBlobToIdb_(targetId, selectedFile);
-          setArsipUploadProgressUI_(true, 95, 'Menyimpan metadata arsip...');
-        }
-        const existingIdx = arsipSuratDataList.findIndex(function(r) { return r.id_arsip === targetId; });
-        const prevItem = existingIdx >= 0 ? arsipSuratDataList[existingIdx] : null;
-        const localRecord = Object.assign({}, payload, {
-          id_arsip: targetId,
-          nama_file: selectedFile ? selectedFile.name : (payload.nama_file || (prevItem && prevItem.nama_file) || ''),
-          has_local_blob: selectedFile ? true : Boolean(prevItem && prevItem.has_local_blob),
-          local_mime_type: selectedFile ? (selectedFile.type || 'application/pdf') : ((prevItem && prevItem.local_mime_type) || ''),
-          updated_at: new Date().toISOString().slice(0, 16).replace('T', ' ')
-        });
-        delete localRecord.fileBase64;
-        delete localRecord.local_data_url;
-        if (existingIdx >= 0) arsipSuratDataList[existingIdx] = localRecord;
-        else arsipSuratDataList.unshift(localRecord);
-        saveLocalArsipSuratFallback_(arsipSuratDataList);
-        restoreBtn();
-        resetArsipSuratFormUI();
-        populateArsipTahunFilterUI_();
-        renderArsipSuratTableUI();
-        if (typeof showToast === 'function') showToast('Arsip surat disimpan (mode lokal IndexedDB).', 'success');
-      }
-    } catch (errSave) {
-      restoreBtn();
-      setArsipUploadProgressUI_(false, 0, '');
-      if (typeof showToast === 'function') {
-        showToast('Gagal menyimpan arsip: ' + (errSave && errSave.message ? errSave.message : String(errSave)), 'error');
-      }
-    }
+    processArsipBgUploadJob_(job, payload, selectedFile, oldDriveFileId);
   }
 
   function editArsipSuratById(idArsip) {
