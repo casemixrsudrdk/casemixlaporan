@@ -9045,6 +9045,69 @@ function getOrCreateRootClaimDriveFolder_() {
   return folders.hasNext() ? folders.next() : DriveApp.createFolder('DATABASE_BERKAS_KLAIM_BPJS');
 }
 
+function mergeDuplicateFolderIntoTarget_(duplicateFolder, canonicalFolder, depth) {
+  if (!duplicateFolder || !canonicalFolder) return;
+  if (duplicateFolder.getId() === canonicalFolder.getId()) return;
+  if ((depth || 0) > 6) return;
+  try {
+    // 1. Pindahkan seluruh file dengan moveTo() agar ID File & URL Google Drive di Spreadsheet tetap 100% utuh
+    const files = duplicateFolder.getFiles();
+    while (files.hasNext()) {
+      const f = files.next();
+      if (!f || f.isTrashed()) continue;
+      try {
+        const existingSame = canonicalFolder.getFilesByName(f.getName());
+        let dupInCanon = null;
+        if (existingSame.hasNext()) {
+          dupInCanon = existingSame.next();
+        }
+        if (dupInCanon && dupInCanon.getId() !== f.getId()) {
+          // Pertahankan versi file terbaru tanpa memutus file utama
+          const tNew = f.getLastUpdated ? f.getLastUpdated().getTime() : 0;
+          const tCanon = dupInCanon.getLastUpdated ? dupInCanon.getLastUpdated().getTime() : 0;
+          if (tNew > tCanon) {
+            f.moveTo(canonicalFolder);
+            try { dupInCanon.setTrashed(true); } catch (eTrOlder) {}
+          } else {
+            try { f.setTrashed(true); } catch (eTrDup) {}
+          }
+        } else {
+          f.moveTo(canonicalFolder);
+        }
+      } catch (eMoveFile) {}
+    }
+
+    // 2. Gabungkan subfolder anak secara rekursif (mis. subfolder tanggal 2026-10-05)
+    const childFolders = duplicateFolder.getFolders();
+    while (childFolders.hasNext()) {
+      const child = childFolders.next();
+      if (!child || child.isTrashed()) continue;
+      try {
+        const childNameUpper = String(child.getName() || '').trim().toUpperCase();
+        let matchingCanonChild = null;
+        const canonSubs = canonicalFolder.getFolders();
+        while (canonSubs.hasNext()) {
+          const cs = canonSubs.next();
+          if (String(cs.getName() || '').trim().toUpperCase() === childNameUpper) {
+            matchingCanonChild = cs;
+            break;
+          }
+        }
+        if (matchingCanonChild && matchingCanonChild.getId() !== child.getId()) {
+          mergeDuplicateFolderIntoTarget_(child, matchingCanonChild, (depth || 0) + 1);
+        } else {
+          child.moveTo(canonicalFolder);
+        }
+      } catch (eMoveSub) {}
+    }
+
+    // 3. Buang folder duplikat ke Trash HANYA jika isinya sudah benar-benar kosong
+    if (!duplicateFolder.getFiles().hasNext() && !duplicateFolder.getFolders().hasNext()) {
+      duplicateFolder.setTrashed(true);
+    }
+  } catch (eMerge) {}
+}
+
 function getOrCreateSubfolderWithAliases_(parentFolder, targetName, aliases) {
   if (!parentFolder) return null;
   const cleanTarget = String(targetName || '').trim();
@@ -9056,13 +9119,34 @@ function getOrCreateSubfolderWithAliases_(parentFolder, targetName, aliases) {
       if (au && upperTargets.indexOf(au) === -1) upperTargets.push(au);
     });
   }
+  const matchedFolders = [];
   const subFolders = parentFolder.getFolders();
   while (subFolders.hasNext()) {
     const f = subFolders.next();
+    if (!f || f.isTrashed()) continue;
     const fNameUpper = String(f.getName() || '').trim().toUpperCase();
     if (upperTargets.indexOf(fNameUpper) !== -1) {
-      return f;
+      matchedFolders.push(f);
     }
+  }
+  if (matchedFolders.length === 1) {
+    return matchedFolders[0];
+  }
+  if (matchedFolders.length > 1) {
+    // Urutkan agar folder tertua (atau yang namanya persis sama) menjadi folder kanonik utama
+    matchedFolders.sort(function(a, b) {
+      const aExact = String(a.getName() || '').trim().toUpperCase() === cleanTarget.toUpperCase() ? 0 : 1;
+      const bExact = String(b.getName() || '').trim().toUpperCase() === cleanTarget.toUpperCase() ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      const tA = a.getDateCreated ? a.getDateCreated().getTime() : 0;
+      const tB = b.getDateCreated ? b.getDateCreated().getTime() : 0;
+      return tA - tB;
+    });
+    const canonical = matchedFolders[0];
+    for (let i = 1; i < matchedFolders.length; i++) {
+      mergeDuplicateFolderIntoTarget_(matchedFolders[i], canonical, 0);
+    }
+    return canonical;
   }
   return parentFolder.createFolder(cleanTarget);
 }
@@ -9101,60 +9185,90 @@ function ensureTargetHierarchicalFolder_(rootFolder, routingInfo, folderCache) {
     }
   } catch (eCacheGet) {}
 
-  let effectiveRoot = baseRoot;
-  let rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
-  if (rootNameUpper === 'REGULER' || rootNameUpper === 'PENDING' || rootNameUpper === 'SUSULAN') {
-    try {
-      const parents = effectiveRoot.getParents();
-      if (parents.hasNext()) {
-        effectiveRoot = parents.next();
-        rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
-      }
-    } catch (ePar) {}
-  }
-  if (rootNameUpper === 'CBGS' || rootNameUpper === 'OBAT_KRONIS' || rootNameUpper === 'OBAT KRONIS') {
-    try {
-      const parents2 = effectiveRoot.getParents();
-      if (parents2.hasNext()) {
-        effectiveRoot = parents2.next();
-        rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
-      }
-    } catch (ePar2) {}
-  }
+  // Kunci atomik agar upload paralel tidak pernah membuat folder kembar (mis. Rawat_Jalan (1), Rawat_Jalan (2))
+  let scriptLock = null;
+  let lockAcquired = false;
+  try {
+    if (typeof LockService !== 'undefined' && LockService.getScriptLock) {
+      scriptLock = LockService.getScriptLock();
+      lockAcquired = Boolean(scriptLock.tryLock(25000));
+    }
+  } catch (eLockInit) {}
 
-  const domainAliases = domainName.toUpperCase() === 'OBAT_KRONIS'
-    ? ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']
-    : ['CBGS', 'INA-CBGS', 'INACBGS'];
-  const folderDomainObj = (rootNameUpper === domainName.toUpperCase())
-    ? effectiveRoot
-    : getOrCreateSubfolderWithAliases_(effectiveRoot, domainName, domainAliases);
+  try {
+    // Double-checked cache di dalam lock: jika worker lain baru saja membuat folder ini 1 detik lalu, langsung pakai!
+    if (scriptCache) {
+      try {
+        const recheckedId = scriptCache.get(scriptCacheKey);
+        if (recheckedId) {
+          const recheckedFolder = DriveApp.getFolderById(recheckedId);
+          if (recheckedFolder && !recheckedFolder.isTrashed()) {
+            if (folderCache) folderCache[cacheKey] = recheckedFolder;
+            return recheckedFolder;
+          }
+        }
+      } catch (eRecheck) {}
+    }
 
-  const folderKategori = getOrCreateSubfolderWithAliases_(folderDomainObj, routingInfo.folderKategori);
-  const targetTahunFolder = getOrCreateSubfolderWithAliases_(folderKategori, routingInfo.tahun);
-  const targetBulanFolder = getOrCreateSubfolderWithAliases_(targetTahunFolder, routingInfo.folderBulan);
+    let effectiveRoot = baseRoot;
+    let rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
+    if (rootNameUpper === 'REGULER' || rootNameUpper === 'PENDING' || rootNameUpper === 'SUSULAN') {
+      try {
+        const parents = effectiveRoot.getParents();
+        if (parents.hasNext()) {
+          effectiveRoot = parents.next();
+          rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
+        }
+      } catch (ePar) {}
+    }
+    if (rootNameUpper === 'CBGS' || rootNameUpper === 'OBAT_KRONIS' || rootNameUpper === 'OBAT KRONIS') {
+      try {
+        const parents2 = effectiveRoot.getParents();
+        if (parents2.hasNext()) {
+          effectiveRoot = parents2.next();
+          rootNameUpper = String(effectiveRoot.getName() || '').trim().toUpperCase();
+        }
+      } catch (ePar2) {}
+    }
 
-  let parentBeforeTanggal = targetBulanFolder;
-  if (!routingInfo.isKronisDomain && routingInfo.isPendingFolder) {
-    const stageName = routingInfo.folderTahapPending || 'Tahap_1';
-    const stageAliases = stageName === 'Tahap_2'
-      ? ['Tahap_2', 'Tahap 2', 'TAHAP 2', 'KE-2', 'KE 2']
-      : ['Tahap_1', 'Tahap 1', 'TAHAP 1', 'KE-1', 'KE 1'];
-    parentBeforeTanggal = getOrCreateSubfolderWithAliases_(targetBulanFolder, stageName, stageAliases);
-  }
-  if (layananSegment) {
-    parentBeforeTanggal = getOrCreateSubfolderWithAliases_(parentBeforeTanggal, layananSegment);
-  }
-  const targetTanggalFolder = getOrCreateSubfolderWithAliases_(parentBeforeTanggal, routingInfo.subFolderDetail);
+    const domainAliases = domainName.toUpperCase() === 'OBAT_KRONIS'
+      ? ['Obat_Kronis', 'OBAT_KRONIS', 'OBAT KRONIS']
+      : ['CBGS', 'INA-CBGS', 'INACBGS'];
+    const folderDomainObj = (rootNameUpper === domainName.toUpperCase())
+      ? effectiveRoot
+      : getOrCreateSubfolderWithAliases_(effectiveRoot, domainName, domainAliases);
 
-  if (folderCache) {
-    folderCache[cacheKey] = targetTanggalFolder;
+    const folderKategori = getOrCreateSubfolderWithAliases_(folderDomainObj, routingInfo.folderKategori);
+    const targetTahunFolder = getOrCreateSubfolderWithAliases_(folderKategori, routingInfo.tahun);
+    const targetBulanFolder = getOrCreateSubfolderWithAliases_(targetTahunFolder, routingInfo.folderBulan);
+
+    let parentBeforeTanggal = targetBulanFolder;
+    if (!routingInfo.isKronisDomain && routingInfo.isPendingFolder) {
+      const stageName = routingInfo.folderTahapPending || 'Tahap_1';
+      const stageAliases = stageName === 'Tahap_2'
+        ? ['Tahap_2', 'Tahap 2', 'TAHAP 2', 'KE-2', 'KE 2']
+        : ['Tahap_1', 'Tahap 1', 'TAHAP 1', 'KE-1', 'KE 1'];
+      parentBeforeTanggal = getOrCreateSubfolderWithAliases_(targetBulanFolder, stageName, stageAliases);
+    }
+    if (layananSegment) {
+      parentBeforeTanggal = getOrCreateSubfolderWithAliases_(parentBeforeTanggal, layananSegment);
+    }
+    const targetTanggalFolder = getOrCreateSubfolderWithAliases_(parentBeforeTanggal, routingInfo.subFolderDetail);
+
+    if (folderCache) {
+      folderCache[cacheKey] = targetTanggalFolder;
+    }
+    if (scriptCache && targetTanggalFolder) {
+      try {
+        scriptCache.put(scriptCacheKey, targetTanggalFolder.getId(), 21600);
+      } catch (eCachePut) {}
+    }
+    return targetTanggalFolder;
+  } finally {
+    if (scriptLock && lockAcquired) {
+      try { scriptLock.releaseLock(); } catch (eUnlock) {}
+    }
   }
-  if (scriptCache && targetTanggalFolder) {
-    try {
-      scriptCache.put(scriptCacheKey, targetTanggalFolder.getId(), 21600);
-    } catch (eCachePut) {}
-  }
-  return targetTanggalFolder;
 }
 
 function extractDriveFileIdFromUrl_(urlOrId) {
@@ -10476,6 +10590,13 @@ function saveOrUpdateClaim(form) {
 }
 
 function uploadSingleBulkPdfForClaim(payload) {
+  // Routing aksi ganda agar panggilan sesi resumable & chunk juga dapat melewati endpoint klaim utama
+  if (payload && payload.action === 'INIT_DRIVE_SESSION') {
+    return initClaimPdfDriveUploadSession(payload);
+  }
+  if (payload && payload.action === 'UPLOAD_DRIVE_CHUNK') {
+    return uploadClaimPdfDriveChunk(payload);
+  }
   if (!payload || isViewerRole_(payload.actorRole)) {
     return {
       success: false,

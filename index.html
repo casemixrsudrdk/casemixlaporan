@@ -18242,11 +18242,99 @@
     });
   }
 
+  const _claimResumableApiState_ = {
+    status: 'unknown', // 'unknown' | 'direct' | 'action_dispatch' | 'unavailable'
+    cacheRefreshedOnce: false
+  };
+
+  function isMissingClaimSessionApiError_(err) {
+    const msg = String((err && err.message) ? err.message : (err || ''));
+    return /tidak ditemukan|is not defined|is not a function|not defined|Nama file atau isi berkas PDF kosong/i.test(msg);
+  }
+
+  function buildLegacyDeploymentGuidanceMsg_(fileSizeBytes) {
+    return 'Server Apps Script pada URL /exec ini masih versi lama (belum memuat initClaimPdfDriveUploadSession) sehingga berkas ' +
+      formatArsipFileSizeUI_(fileSizeBytes) + ' (> 25 MB) belum bisa diunggah langsung. ' +
+      'Perbarui melalui Kelola Deployment -> Edit (ikon pensil) -> Versi Baru, atau pastikan Code.gs terbaru sudah tersinkron di GitHub.';
+  }
+
+  async function callClaimSessionInitWithRecovery_(reqPayload) {
+    if (_claimResumableApiState_.status === 'unavailable') {
+      const eUnavail = new Error('Server Apps Script masih versi lama (initClaimPdfDriveUploadSession belum tersedia).');
+      eUnavail.isLegacyServer = true;
+      throw eUnavail;
+    }
+
+    if (_claimResumableApiState_.status === 'action_dispatch') {
+      const dispRes = await runGasArsipCall_('uploadSingleBulkPdfForClaim', Object.assign({ action: 'INIT_DRIVE_SESSION' }, reqPayload));
+      if (dispRes && dispRes.success && dispRes.uploadUrl) return dispRes;
+      if (isMissingClaimSessionApiError_(dispRes && dispRes.message)) {
+        _claimResumableApiState_.status = 'unavailable';
+        const eLegacyDisp = new Error((dispRes && dispRes.message) || 'Server Apps Script masih versi lama.');
+        eLegacyDisp.isLegacyServer = true;
+        throw eLegacyDisp;
+      }
+      return dispRes;
+    }
+
+    try {
+      const directRes = await runGasArsipCall_('initClaimPdfDriveUploadSession', reqPayload);
+      if (directRes && directRes.success && directRes.uploadUrl) {
+        _claimResumableApiState_.status = 'direct';
+        return directRes;
+      }
+      return directRes;
+    } catch (initErr) {
+      if (!isMissingClaimSessionApiError_(initErr)) {
+        throw initErr;
+      }
+
+      // Lapis pemulihan 1: segarkan cache GitHub Loader sekali jika aktif, lalu coba ulang 1x
+      if (!_claimResumableApiState_.cacheRefreshedOnce) {
+        _claimResumableApiState_.cacheRefreshedOnce = true;
+        try {
+          await runGasArsipCall_('clearGitHubLoaderCache');
+          const retryRes = await runGasArsipCall_('initClaimPdfDriveUploadSession', reqPayload);
+          if (retryRes && retryRes.success && retryRes.uploadUrl) {
+            _claimResumableApiState_.status = 'direct';
+            return retryRes;
+          }
+        } catch (retryErr) {
+          if (!isMissingClaimSessionApiError_(retryErr)) {
+            throw retryErr;
+          }
+        }
+      }
+
+      // Lapis pemulihan 2: coba dispatch lewat endpoint klaim utama (action: INIT_DRIVE_SESSION)
+      try {
+        const dispRes = await runGasArsipCall_('uploadSingleBulkPdfForClaim', Object.assign({ action: 'INIT_DRIVE_SESSION' }, reqPayload));
+        if (dispRes && dispRes.success && dispRes.uploadUrl) {
+          _claimResumableApiState_.status = 'action_dispatch';
+          return dispRes;
+        }
+      } catch (dispErr) {}
+
+      // Server pada URL /exec ini terkonfirmasi masih versi lama -> aktifkan Mode Kompatibel
+      _claimResumableApiState_.status = 'unavailable';
+      const eLegacy = new Error((initErr && initErr.message) || 'initClaimPdfDriveUploadSession tidak ditemukan di server.');
+      eLegacy.isLegacyServer = true;
+      throw eLegacy;
+    }
+  }
+
+  async function callClaimChunkUploadWithRouting_(chunkPayload) {
+    if (_claimResumableApiState_.status === 'action_dispatch') {
+      return runGasArsipCall_('uploadSingleBulkPdfForClaim', Object.assign({ action: 'UPLOAD_DRIVE_CHUNK' }, chunkPayload));
+    }
+    return runGasArsipCall_('uploadClaimPdfDriveChunk', chunkPayload);
+  }
+
   async function uploadClaimFileDirectOrFallback_(fileObj, sessionInitArgs, bgJob) {
     const clientOrigin = (typeof window !== 'undefined' && window.location && window.location.origin && /^https?:\/\//i.test(window.location.origin))
       ? window.location.origin
       : '';
-    const initRes = await runGasArsipCall_('initClaimPdfDriveUploadSession', Object.assign({}, sessionInitArgs, {
+    const initRes = await callClaimSessionInitWithRecovery_(Object.assign({}, sessionInitArgs, {
       fileName: fileObj.name,
       mimeType: fileObj.type || 'application/pdf',
       totalBytes: fileObj.size,
@@ -18280,9 +18368,9 @@
       bgJob.mode = 'fallback';
       bgJob.speedBps = 0;
       bgJob.detailText = 'Beralih ke fallback 6 MB/bagian...';
-      renderArsipBgUploadDock_();
+      if (bgJob.jobId) renderArsipBgUploadDock_();
     }
-    const fbInitRes = await runGasArsipCall_('initClaimPdfDriveUploadSession', Object.assign({}, sessionInitArgs, {
+    const fbInitRes = await callClaimSessionInitWithRecovery_(Object.assign({}, sessionInitArgs, {
       fileName: fileObj.name,
       mimeType: fileObj.type || 'application/pdf',
       totalBytes: fileObj.size,
@@ -18309,7 +18397,7 @@
       }
       const chunkB64 = await readBlobSliceAsBase64UI_(fileObj.slice(startByte, endExclusive));
       if (bgJob && bgJob.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
-      const chunkRes = await runGasArsipCall_('uploadClaimPdfDriveChunk', {
+      const chunkRes = await callClaimChunkUploadWithRouting_({
         uploadUrl: fbInitRes.uploadUrl,
         chunkBase64: chunkB64,
         startByte: startByte,
@@ -18349,6 +18437,12 @@
       return item && item.eligible && item.status === 'READY';
     });
     if (!eligibleItems.length) return;
+
+    // Reset probe kapabilitas server di awal batch baru agar jika Code.gs baru saja di-deploy langsung terdeteksi
+    if (_claimResumableApiState_.status === 'unavailable') {
+      _claimResumableApiState_.status = 'unknown';
+      _claimResumableApiState_.cacheRefreshedOnce = false;
+    }
 
     _bulkPdfUploading = true;
     _bulkPdfAbortFlag = false;
@@ -18392,6 +18486,8 @@
 
     let successCount = 0;
     let failedCount = 0;
+    let firstErrorMsg = '';
+    let usedCompatMode = false;
     let completedBytes = 0;
     const inFlightBytesMap = new Map();
     const batchStartedAt = Date.now();
@@ -18450,9 +18546,8 @@
           };
           activeChildAborts.add(abortChild);
 
-          // Pantau progress per-file untuk mengupdate bar batch secara mulus
           const progInterval = setInterval(function() {
-            if (childJobProxy.mode === 'fallback' && batchJob.mode !== 'fallback') {
+            if (childJobProxy.mode === 'fallback' && batchJob.mode !== 'fallback' && batchJob.mode !== 'compat') {
               batchJob.mode = 'fallback';
               renderArsipBgUploadDock_();
             }
@@ -18479,6 +18574,24 @@
               existingLinkToReplace: refRow ? (refRow.link || '') : ''
             }, childJobProxy);
             preUploadedFileId = uploadRes.drive_file_id;
+          } catch (directOrInitErr) {
+            if (directOrInitErr && directOrInitErr.isLegacyServer) {
+              // Server pada URL /exec ini masih versi lama: otomatis Mode Kompatibel Base64 untuk file <= 25 MB
+              if (item.file.size <= (25 * 1024 * 1024)) {
+                usedCompatMode = true;
+                if (batchJob.mode !== 'compat') {
+                  batchJob.mode = 'compat';
+                  renderArsipBgUploadDock_();
+                }
+                item.message = 'Mode Kompatibel: mengirim berkas (' + formatArsipFileSizeUI_(item.file.size) + ')...';
+                renderBulkPdfQueueUI();
+                preUploadedFileId = '';
+              } else {
+                throw new Error(buildLegacyDeploymentGuidanceMsg_(item.file.size));
+              }
+            } else {
+              throw directOrInitErr;
+            }
           } finally {
             clearInterval(progInterval);
             activeChildAborts.delete(abortChild);
@@ -18492,8 +18605,10 @@
           return;
         }
 
-        item.message = 'Menyimpan link Drive ke Spreadsheet...';
-        syncBatchDockProgress_('Finalisasi ' + (item.detectedSep || item.file.name));
+        item.message = preUploadedFileId
+          ? 'Menyimpan link Drive ke Spreadsheet...'
+          : 'Mengunggah & menyimpan berkas ke Drive & Spreadsheet...';
+        syncBatchDockProgress_((preUploadedFileId ? 'Finalisasi ' : 'Kirim ') + (item.detectedSep || item.file.name));
 
         const finalizePayload = {
           actorRole: currentUser ? currentUser.role : '',
@@ -18527,8 +18642,10 @@
           }
           successCount++;
         } else {
+          const errMsg = (res && res.message) ? res.message : 'Gagal menyimpan ke Drive/Sheet.';
           item.status = 'ERROR';
-          item.message = (res && res.message) ? res.message : 'Gagal menyimpan ke Drive/Sheet.';
+          item.message = errMsg;
+          if (!firstErrorMsg) firstErrorMsg = errMsg;
           failedCount++;
         }
       } catch (err) {
@@ -18538,8 +18655,10 @@
           item.message = 'Dibatalkan pengguna.';
         } else {
           completedBytes += item.file.size;
+          const errMsg = (err && err.message) ? err.message : String(err || 'Error upload.');
           item.status = 'ERROR';
-          item.message = (err && err.message) ? err.message : String(err || 'Error upload.');
+          item.message = errMsg;
+          if (!firstErrorMsg) firstErrorMsg = errMsg;
           failedCount++;
         }
       }
@@ -18557,8 +18676,17 @@
       }
     }
 
+    // Jika Mode Kompatibel terdeteksi atau saat 1 file pertama memicu pencocokan folder awal, jalankan item pertama dulu jika batch > 1
+    // agar cache folder & kapabilitas server langsung terkunci sebelum worker ke-2 bergabung
     const workers = [];
-    for (let w = 0; w < CONCURRENCY; w++) {
+    if (eligibleItems.length > 1) {
+      const firstItem = eligibleItems[nextQueueIdx++];
+      if (firstItem && firstItem.status === 'READY' && !_bulkPdfAbortFlag && !batchJob.cancelled) {
+        await processOneQueueItem_(firstItem);
+      }
+    }
+    const remainingConcurrency = usedCompatMode ? 1 : CONCURRENCY;
+    for (let w = 0; w < remainingConcurrency; w++) {
       workers.push(workerLoop_());
     }
     await Promise.all(workers);
@@ -18575,12 +18703,14 @@
     } else if (failedCount > 0 && successCount === 0) {
       batchJob.status = 'error';
       batchJob.percent = 100;
-      batchJob.detailText = 'Gagal mengunggah ' + failedCount + ' berkas PDF.';
+      batchJob.detailText = 'Gagal ' + failedCount + ' berkas: ' + (firstErrorMsg || 'Klik Lihat Detail untuk memeriksa.');
     } else {
       batchJob.status = 'done';
       batchJob.percent = 100;
       batchJob.loadedBytes = totalBatchBytes;
-      batchJob.detailText = 'Selesai: ' + successCount + ' berhasil' + (failedCount ? (', ' + failedCount + ' gagal') : '') + '.';
+      batchJob.detailText = 'Selesai: ' + successCount + ' berhasil' +
+        (failedCount ? (', ' + failedCount + ' gagal') : '') +
+        (usedCompatMode ? ' (Mode Kompatibel)' : '') + '.';
     }
     renderArsipBgUploadDock_();
     renderBulkPdfQueueUI();
@@ -23907,6 +24037,11 @@
       renderArsipBgUploadDock_();
       showQuickSaveToast_('Mengunggah PDF (' + file.name + ' · ' + formatArsipFileSizeUI_(file.size) + ') langsung ke Drive di latar belakang...', 'syncing');
 
+      if (_claimResumableApiState_.status === 'unavailable') {
+        _claimResumableApiState_.status = 'unknown';
+        _claimResumableApiState_.cacheRefreshedOnce = false;
+      }
+
       uploadClaimFileDirectOrFallback_(file, {
         actorRole: currentUser ? currentUser.role : '',
         noSep: resolvedNoSepForSave,
@@ -23928,6 +24063,32 @@
           singleJob.speedBps = 0;
           singleJob.detailText = 'Upload dibatalkan pengguna.';
           renderArsipBgUploadDock_();
+          return;
+        }
+        // Jika server pada URL /exec masih versi lama & file <= 25 MB, otomatis gunakan Mode Kompatibel Base64 agar tetap berhasil
+        if (errUp && errUp.isLegacyServer) {
+          if (file.size <= (25 * 1024 * 1024)) {
+            singleJob.mode = 'compat';
+            singleJob.percent = 45;
+            singleJob.speedBps = 0;
+            singleJob.detailText = 'Mode Kompatibel: mengirim berkas ke Drive & Sheet...';
+            renderArsipBgUploadDock_();
+            readFileAsBase64DataUI(file).then(function(b64Compat) {
+              if (singleJob.cancelled) return;
+              kirimKeServerWithPreUploaded(b64Compat, file.name, file.type || 'application/pdf', '', singleJob);
+            }).catch(function(eReadCompat) {
+              singleJob.status = 'error';
+              singleJob.speedBps = 0;
+              singleJob.detailText = (eReadCompat && eReadCompat.message) ? eReadCompat.message : 'Gagal membaca berkas PDF.';
+              renderArsipBgUploadDock_();
+            });
+            return;
+          }
+          singleJob.status = 'error';
+          singleJob.speedBps = 0;
+          singleJob.detailText = buildLegacyDeploymentGuidanceMsg_(file.size);
+          renderArsipBgUploadDock_();
+          showQuickSaveToast_(singleJob.detailText, 'warn');
           return;
         }
         singleJob.status = 'error';
@@ -35020,11 +35181,13 @@
     const itemsHtml = arsipBgUploadJobs_.map(function(job) {
       const modeLabel = job.mode === 'fallback'
         ? 'Fallback 6 MB'
-        : (job.mode === 'local' ? 'IndexedDB Lokal' : 'Langsung ke Drive');
-      const modeCls = job.mode === 'fallback' ? 'mode-fallback' : '';
+        : (job.mode === 'compat'
+            ? 'Mode Kompatibel'
+            : (job.mode === 'local' ? 'IndexedDB Lokal' : 'Langsung ke Drive'));
+      const modeCls = (job.mode === 'fallback' || job.mode === 'compat') ? 'mode-fallback' : '';
       const barCls = job.status === 'error' || job.status === 'cancelled'
         ? 'is-error'
-        : (job.status === 'done' ? 'is-done' : (job.mode === 'fallback' ? 'is-fallback' : ''));
+        : (job.status === 'done' ? 'is-done' : ((job.mode === 'fallback' || job.mode === 'compat') ? 'is-fallback' : ''));
       const isActive = job.status === 'queued' || job.status === 'uploading' || job.status === 'finalizing';
       const pct = Math.max(0, Math.min(100, Math.round(Number(job.percent) || 0)));
       const speedTxt = isActive && job.speedBps > 0 ? (' · ' + formatArsipSpeedUI_(job.speedBps)) : '';
@@ -35032,17 +35195,15 @@
         ? (formatArsipFileSizeUI_(job.loadedBytes) + ' / ' + formatArsipFileSizeUI_(job.totalBytes) + speedTxt)
         : 'Menyimpan metadata...');
       const jobKind = job.jobKind || 'ARSIP_SURAT';
-      let doneExtraBtn = '';
-      if (job.status === 'done') {
-        if (jobKind === 'ARSIP_SURAT') {
-          doneExtraBtn = '<button type="button" class="abg-action-btn" onclick="openArsipFromBgDock_()">Lihat Arsip</button> ';
-        } else if (jobKind === 'BULK_PDF') {
-          doneExtraBtn = '<button type="button" class="abg-action-btn" onclick="if(typeof bukaModalUploadBanyakPdf===\'function\')bukaModalUploadBanyakPdf()">Lihat Detail</button> ';
-        }
+      let extraBtn = '';
+      if (jobKind === 'BULK_PDF') {
+        extraBtn = '<button type="button" class="abg-action-btn" onclick="if(typeof bukaModalUploadBanyakPdf===\'function\')bukaModalUploadBanyakPdf()">Lihat Detail</button> ';
+      } else if (job.status === 'done' && jobKind === 'ARSIP_SURAT') {
+        extraBtn = '<button type="button" class="abg-action-btn" onclick="openArsipFromBgDock_()">Lihat Arsip</button> ';
       }
       const actionsHtml = isActive
-        ? '<button type="button" class="abg-action-btn is-danger" onclick="cancelArsipBgUploadJob(\'' + job.jobId + '\')">Batal</button>'
-        : (doneExtraBtn + '<button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>');
+        ? (extraBtn + '<button type="button" class="abg-action-btn is-danger" onclick="cancelArsipBgUploadJob(\'' + job.jobId + '\')">Batal</button>')
+        : (extraBtn + '<button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>');
 
       return '<div class="abg-item" id="abg-card-' + job.jobId + '">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
@@ -35058,7 +35219,7 @@
         (job.fileName ? '<div style="font-size:11px;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;" title="' + escapeHtmlUI(job.fileName) + '">' + escapeHtmlUI(job.fileName) + '</div>' : '') +
         '<div class="abg-bar-track"><div id="abg-bar-' + job.jobId + '" class="abg-bar-fill ' + barCls + '" style="width:' + pct + '%;"></div></div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;">' +
-          '<span id="abg-sub-' + job.jobId + '" class="mono-num" style="font-size:11px;opacity:0.85;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtmlUI(subText) + '</span>' +
+          '<span id="abg-sub-' + job.jobId + '" class="mono-num" style="font-size:11px;opacity:0.85;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtmlUI(subText) + '">' + escapeHtmlUI(subText) + '</span>' +
           '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' + actionsHtml + '</div>' +
         '</div>' +
       '</div>';
@@ -35076,7 +35237,7 @@
   }
 
   function updateArsipBgJobLiveDom_(job) {
-    if (arsipBgDockCollapsed_) return;
+    if (!job || !job.jobId || arsipBgDockCollapsed_) return;
     const pct = Math.max(0, Math.min(100, Math.round(Number(job.percent) || 0)));
     const pctEl = document.getElementById('abg-pct-' + job.jobId);
     const barEl = document.getElementById('abg-bar-' + job.jobId);
@@ -35088,7 +35249,9 @@
     pctEl.textContent = pct + '%';
     barEl.style.width = pct + '%';
     const speedTxt = job.speedBps > 0 ? (' · ' + formatArsipSpeedUI_(job.speedBps)) : '';
-    subEl.textContent = job.detailText || (formatArsipFileSizeUI_(job.loadedBytes) + ' / ' + formatArsipFileSizeUI_(job.totalBytes) + speedTxt);
+    const txt = job.detailText || (formatArsipFileSizeUI_(job.loadedBytes) + ' / ' + formatArsipFileSizeUI_(job.totalBytes) + speedTxt);
+    subEl.textContent = txt;
+    subEl.title = txt;
   }
 
   function toggleArsipBgUploadDock() {
