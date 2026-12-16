@@ -5570,6 +5570,9 @@
             <button type="button" class="btn-sidebar-green mb-1 mutasi-only-control" onclick="triggerSyncDrive(event)">
               <i class="fa-solid fa-rotate me-1"></i> Sinkronkan Drive
             </button>
+            <button type="button" id="btnSidebarMergePendingDup" class="btn btn-outline-light btn-sm w-100 mt-1 mutasi-only-control" style="font-size: 0.72rem; border-color: rgba(255,255,255,0.45);" onclick="triggerMergePendingDuplicateFolders(event)" title="Satukan folder duplikat seperti Rawat_Jalan (1), (2) khusus di CBGS / Pending">
+              <i class="fa-solid fa-folder-tree me-1"></i> Rapikan Duplikat Pending
+            </button>
             <button type="button" class="btn btn-link btn-sm text-white text-decoration-none w-100 p-0 mt-1" style="font-size: 0.69rem; opacity: 0.92;" onclick="bukaFolderBulanan()">
               <i class="fa-solid fa-folder-open me-1"></i> Buka Folder Utama
             </button>
@@ -17790,6 +17793,56 @@
         showInfoDialog("Gagal menyinkronkan berkas Drive: " + (err && err.message ? err.message : err));
       })
       .syncDriveFilesToSheet(roleArg);
+  }
+
+  function triggerMergePendingDuplicateFolders(e) {
+    if (isViewerUser_()) {
+      showInfoDialog('Mode Viewer (Read-Only) tidak diizinkan merapikan folder Google Drive.', 'Akses Dibatasi');
+      return;
+    }
+    const btn = e ? e.currentTarget : document.getElementById('btnSidebarMergePendingDup');
+    const confirmMsg =
+      'Satukan semua folder duplikat (seperti Rawat_Jalan (1), Rawat_Jalan (2), dll.) KHUSUS di dalam CBGS / Pending?\n\n' +
+      '• Folder CBGS / Reguler, CBGS / Susulan, dan Obat_Kronis TIDAK disentuh sama sekali.\n' +
+      '• File PDF dipindahkan langsung ke folder utama sehingga ID file & link Google Drive di Spreadsheet tetap 100% utuh.\n' +
+      '• Folder duplikat baru dipindahkan ke Sampah (Trash) setelah dipastikan benar-benar kosong.';
+
+    showConfirmDialog(confirmMsg, async function() {
+      const oldHtml = btn ? btn.innerHTML : '<i class="fa-solid fa-folder-tree me-1"></i> Rapikan Duplikat Pending';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Merapikan Pending...';
+      }
+      const roleArg = currentUser ? currentUser.role : '';
+      try {
+        let res;
+        try {
+          res = await runGasArsipCall_('mergePendingDuplicateDriveFolders', roleArg);
+        } catch (firstErr) {
+          const firstMsg = String(firstErr && firstErr.message ? firstErr.message : firstErr || '');
+          if (/tidak ditemukan|is not defined|not a function/i.test(firstMsg)) {
+            try {
+              await runGasArsipCall_('clearGitHubLoaderCache');
+            } catch (_ignoreClearErr) {}
+            res = await runGasArsipCall_('mergePendingDuplicateDriveFolders', roleArg);
+          } else {
+            throw firstErr;
+          }
+        }
+        const msg = (res && res.message)
+          ? res.message
+          : 'Pembersihan folder duplikat khusus CBGS / Pending selesai.';
+        showInfoDialog(msg, 'Rapikan Folder Duplikat CBGS / Pending');
+      } catch (err) {
+        const errMsg = err && err.message ? err.message : String(err || 'Gagal merapikan folder duplikat');
+        showInfoDialog('Gagal merapikan folder duplikat CBGS / Pending:\n' + errMsg, 'Kendala Rapikan Duplikat');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = oldHtml;
+        }
+      }
+    });
   }
 
   let modalRapikanDriveMassalInst = null;

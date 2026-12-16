@@ -9045,10 +9045,20 @@ function getOrCreateRootClaimDriveFolder_() {
   return folders.hasNext() ? folders.next() : DriveApp.createFolder('DATABASE_BERKAS_KLAIM_BPJS');
 }
 
-function mergeDuplicateFolderIntoTarget_(duplicateFolder, canonicalFolder, depth) {
+function normalizeDriveFolderGroupKey_(rawName) {
+  const s = String(rawName || '').trim();
+  if (!s) return '';
+  return s
+    .replace(/\s*\(\d+\)\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+function mergeDuplicateFolderIntoTarget_(duplicateFolder, canonicalFolder, depth, stats) {
   if (!duplicateFolder || !canonicalFolder) return;
   if (duplicateFolder.getId() === canonicalFolder.getId()) return;
-  if ((depth || 0) > 6) return;
+  if ((depth || 0) > 7) return;
   try {
     // 1. Pindahkan seluruh file dengan moveTo() agar ID File & URL Google Drive di Spreadsheet tetap 100% utuh
     const files = duplicateFolder.getFiles();
@@ -9067,12 +9077,14 @@ function mergeDuplicateFolderIntoTarget_(duplicateFolder, canonicalFolder, depth
           const tCanon = dupInCanon.getLastUpdated ? dupInCanon.getLastUpdated().getTime() : 0;
           if (tNew > tCanon) {
             f.moveTo(canonicalFolder);
+            if (stats) stats.movedFiles = (stats.movedFiles || 0) + 1;
             try { dupInCanon.setTrashed(true); } catch (eTrOlder) {}
           } else {
             try { f.setTrashed(true); } catch (eTrDup) {}
           }
         } else {
           f.moveTo(canonicalFolder);
+          if (stats) stats.movedFiles = (stats.movedFiles || 0) + 1;
         }
       } catch (eMoveFile) {}
     }
@@ -9083,20 +9095,22 @@ function mergeDuplicateFolderIntoTarget_(duplicateFolder, canonicalFolder, depth
       const child = childFolders.next();
       if (!child || child.isTrashed()) continue;
       try {
-        const childNameUpper = String(child.getName() || '').trim().toUpperCase();
+        const childKey = normalizeDriveFolderGroupKey_(child.getName());
         let matchingCanonChild = null;
         const canonSubs = canonicalFolder.getFolders();
         while (canonSubs.hasNext()) {
           const cs = canonSubs.next();
-          if (String(cs.getName() || '').trim().toUpperCase() === childNameUpper) {
+          if (!cs || cs.isTrashed()) continue;
+          if (normalizeDriveFolderGroupKey_(cs.getName()) === childKey) {
             matchingCanonChild = cs;
             break;
           }
         }
         if (matchingCanonChild && matchingCanonChild.getId() !== child.getId()) {
-          mergeDuplicateFolderIntoTarget_(child, matchingCanonChild, (depth || 0) + 1);
+          mergeDuplicateFolderIntoTarget_(child, matchingCanonChild, (depth || 0) + 1, stats);
         } else {
           child.moveTo(canonicalFolder);
+          if (stats) stats.movedSubfolders = (stats.movedSubfolders || 0) + 1;
         }
       } catch (eMoveSub) {}
     }
@@ -9104,18 +9118,284 @@ function mergeDuplicateFolderIntoTarget_(duplicateFolder, canonicalFolder, depth
     // 3. Buang folder duplikat ke Trash HANYA jika isinya sudah benar-benar kosong
     if (!duplicateFolder.getFiles().hasNext() && !duplicateFolder.getFolders().hasNext()) {
       duplicateFolder.setTrashed(true);
+      if (stats) {
+        stats.trashedFolders = (stats.trashedFolders || 0) + 1;
+        stats.mergedFolders = (stats.mergedFolders || 0) + 1;
+      }
     }
   } catch (eMerge) {}
+}
+
+function deduplicateTreeUnderFolder_(parentFolder, stats, deadlineMs, depth) {
+  if (!parentFolder || (depth || 0) > 7) return;
+  if (deadlineMs && Date.now() >= deadlineMs) {
+    if (stats) stats.timedOut = true;
+    return;
+  }
+  if (stats) stats.scannedFolders = (stats.scannedFolders || 0) + 1;
+
+  const groups = {};
+  const groupKeys = [];
+  const subIter = parentFolder.getFolders();
+  while (subIter.hasNext()) {
+    const f = subIter.next();
+    if (!f || f.isTrashed()) continue;
+    const rawName = String(f.getName() || '').trim();
+    const key = normalizeDriveFolderGroupKey_(rawName);
+    if (!key) continue;
+    if (!groups[key]) {
+      groups[key] = [];
+      groupKeys.push(key);
+    }
+    groups[key].push(f);
+  }
+
+  const canonicalChildren = [];
+  for (let g = 0; g < groupKeys.length; g++) {
+    if (deadlineMs && Date.now() >= deadlineMs) {
+      if (stats) stats.timedOut = true;
+      break;
+    }
+    const key = groupKeys[g];
+    const list = groups[key];
+    if (!list || !list.length) continue;
+
+    if (list.length > 1) {
+      list.sort(function(a, b) {
+        const aHasSuffix = /\s*\(\d+\)\s*$/.test(String(a.getName() || '').trim()) ? 1 : 0;
+        const bHasSuffix = /\s*\(\d+\)\s*$/.test(String(b.getName() || '').trim()) ? 1 : 0;
+        if (aHasSuffix !== bHasSuffix) return aHasSuffix - bHasSuffix;
+        const tA = a.getDateCreated ? a.getDateCreated().getTime() : 0;
+        const tB = b.getDateCreated ? b.getDateCreated().getTime() : 0;
+        return tA - tB;
+      });
+      const canonical = list[0];
+      for (let i = 1; i < list.length; i++) {
+        if (deadlineMs && Date.now() >= deadlineMs) {
+          if (stats) stats.timedOut = true;
+          break;
+        }
+        mergeDuplicateFolderIntoTarget_(list[i], canonical, 0, stats);
+      }
+      canonicalChildren.push(canonical);
+    } else {
+      const single = list[0];
+      const rawSingleName = String(single.getName() || '').trim();
+      if (/\s*\(\d+\)\s*$/.test(rawSingleName)) {
+        const cleanSingleName = rawSingleName.replace(/\s*\(\d+\)\s*$/, '').trim();
+        if (cleanSingleName) {
+          try {
+            single.setName(cleanSingleName);
+            if (stats) stats.renamedFolders = (stats.renamedFolders || 0) + 1;
+          } catch (eRenSingle) {}
+        }
+      }
+      canonicalChildren.push(single);
+    }
+  }
+
+  for (let c = 0; c < canonicalChildren.length; c++) {
+    if (deadlineMs && Date.now() >= deadlineMs) {
+      if (stats) stats.timedOut = true;
+      break;
+    }
+    deduplicateTreeUnderFolder_(canonicalChildren[c], stats, deadlineMs, (depth || 0) + 1);
+  }
+}
+
+function runPendingDriveDuplicateCleanup_(rootFolders, maxDurationMs) {
+  const stats = {
+    scannedFolders: 0,
+    mergedFolders: 0,
+    movedFiles: 0,
+    movedSubfolders: 0,
+    trashedFolders: 0,
+    renamedFolders: 0,
+    timedOut: false,
+    foundPendingRoot: false
+  };
+  const roots = Array.isArray(rootFolders) ? rootFolders.filter(Boolean) : [];
+  if (!roots.length) return stats;
+
+  const deadlineMs = Date.now() + (Number(maxDurationMs) > 0 ? Number(maxDurationMs) : 180000);
+  let scriptLock = null;
+  let lockAcquired = false;
+  try {
+    if (typeof LockService !== 'undefined' && LockService.getScriptLock) {
+      scriptLock = LockService.getScriptLock();
+      lockAcquired = Boolean(scriptLock.tryLock(25000));
+    }
+  } catch (eLockDedup) {}
+
+  try {
+    const cbgsFolders = [];
+    const seenCbgsIds = {};
+    const pendingFolders = [];
+    const seenPendingIds = {};
+
+    const addPendingCandidate_ = function(pf) {
+      if (!pf || pf.isTrashed()) return;
+      const pid = pf.getId();
+      if (!seenPendingIds[pid]) {
+        seenPendingIds[pid] = true;
+        pendingFolders.push(pf);
+      }
+    };
+
+    const addCbgsCandidate_ = function(cf) {
+      if (!cf || cf.isTrashed()) return;
+      const cid = cf.getId();
+      if (!seenCbgsIds[cid]) {
+        seenCbgsIds[cid] = true;
+        cbgsFolders.push(cf);
+      }
+    };
+
+    roots.forEach(function(r) {
+      if (!r || r.isTrashed()) return;
+      const rKey = normalizeDriveFolderGroupKey_(r.getName());
+      if (rKey === 'PENDING') {
+        addPendingCandidate_(r);
+        return;
+      }
+      if (rKey === 'CBGS' || rKey === 'INA-CBGS' || rKey === 'INACBGS') {
+        addCbgsCandidate_(r);
+        return;
+      }
+      const subIt = r.getFolders();
+      while (subIt.hasNext()) {
+        const sf = subIt.next();
+        if (!sf || sf.isTrashed()) continue;
+        const sKey = normalizeDriveFolderGroupKey_(sf.getName());
+        if (sKey === 'CBGS' || sKey === 'INA-CBGS' || sKey === 'INACBGS') {
+          addCbgsCandidate_(sf);
+        }
+      }
+    });
+
+    // Khusus folder CBGS -> Pending saja (Reguler, Susulan, Obat_Kronis tidak disentuh)
+    cbgsFolders.forEach(function(cf) {
+      const it = cf.getFolders();
+      while (it.hasNext()) {
+        const sub = it.next();
+        if (!sub || sub.isTrashed()) continue;
+        if (normalizeDriveFolderGroupKey_(sub.getName()) === 'PENDING') {
+          addPendingCandidate_(sub);
+        }
+      }
+    });
+
+    if (!pendingFolders.length) {
+      return stats;
+    }
+    stats.foundPendingRoot = true;
+
+    pendingFolders.sort(function(a, b) {
+      const aHasSuffix = /\s*\(\d+\)\s*$/.test(String(a.getName() || '').trim()) ? 1 : 0;
+      const bHasSuffix = /\s*\(\d+\)\s*$/.test(String(b.getName() || '').trim()) ? 1 : 0;
+      if (aHasSuffix !== bHasSuffix) return aHasSuffix - bHasSuffix;
+      const tA = a.getDateCreated ? a.getDateCreated().getTime() : 0;
+      const tB = b.getDateCreated ? b.getDateCreated().getTime() : 0;
+      return tA - tB;
+    });
+
+    const canonicalPending = pendingFolders[0];
+    for (let i = 1; i < pendingFolders.length; i++) {
+      if (Date.now() >= deadlineMs) {
+        stats.timedOut = true;
+        break;
+      }
+      mergeDuplicateFolderIntoTarget_(pendingFolders[i], canonicalPending, 0, stats);
+    }
+
+    deduplicateTreeUnderFolder_(canonicalPending, stats, deadlineMs, 0);
+    return stats;
+  } finally {
+    if (scriptLock && lockAcquired) {
+      try { scriptLock.releaseLock(); } catch (eUnlockDedup) {}
+    }
+  }
+}
+
+function mergePendingDuplicateDriveFolders(actorRole) {
+  if (isViewerRole_(actorRole)) {
+    return {
+      success: false,
+      message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan merapikan folder Drive.'
+    };
+  }
+  const startedAt = Date.now();
+  const rootFolders = [];
+  const folderId = getTargetDriveFolderId();
+  if (folderId) {
+    try {
+      rootFolders.push(DriveApp.getFolderById(folderId));
+    } catch (e) {}
+  }
+  try {
+    const dbFolders = DriveApp.getFoldersByName('DATABASE_BERKAS_KLAIM_BPJS');
+    while (dbFolders.hasNext()) {
+      const f = dbFolders.next();
+      if (!rootFolders.some(function(r) { return r.getId() === f.getId(); })) {
+        rootFolders.push(f);
+      }
+    }
+  } catch (e) {}
+
+  if (!rootFolders.length) {
+    return {
+      success: false,
+      message: 'Folder utama Google Drive (DATABASE_BERKAS_KLAIM_BPJS) belum ditemukan.'
+    };
+  }
+
+  const stats = runPendingDriveDuplicateCleanup_(rootFolders, 180000);
+  const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+
+  if (!stats.foundPendingRoot) {
+    return {
+      success: true,
+      scannedFolders: 0,
+      mergedFolders: 0,
+      movedFiles: 0,
+      trashedFolders: 0,
+      renamedFolders: 0,
+      timedOut: false,
+      message: 'Folder CBGS / Pending belum ditemukan di Google Drive utama.'
+    };
+  }
+
+  let msg = '';
+  if (stats.mergedFolders > 0 || stats.trashedFolders > 0 || stats.renamedFolders > 0) {
+    msg = 'Pembersihan folder duplikat CBGS / Pending selesai dalam ' + elapsedSec + ' detik: ' +
+      stats.trashedFolders + ' folder duplikat (seperti Rawat_Jalan (1), (2)) berhasil disatukan & dipindahkan ke Trash, ' +
+      stats.movedFiles + ' berkas PDF dipindahkan aman tanpa memutus link Spreadsheet' +
+      (stats.renamedFolders > 0 ? (', ' + stats.renamedFolders + ' nama folder dirapikan') : '') +
+      (stats.timedOut ? ' (sebagian folder tersisa karena batas waktu; klik sekali lagi untuk menuntaskan)' : '') + '.';
+  } else {
+    msg = 'Seluruh struktur folder CBGS / Pending sudah rapi (' + stats.scannedFolders + ' folder diperiksa, 0 folder duplikat ditemukan) dalam ' + elapsedSec + ' detik.';
+  }
+
+  return {
+    success: true,
+    scannedFolders: stats.scannedFolders,
+    mergedFolders: stats.mergedFolders,
+    movedFiles: stats.movedFiles,
+    trashedFolders: stats.trashedFolders,
+    renamedFolders: stats.renamedFolders,
+    timedOut: stats.timedOut,
+    message: msg
+  };
 }
 
 function getOrCreateSubfolderWithAliases_(parentFolder, targetName, aliases) {
   if (!parentFolder) return null;
   const cleanTarget = String(targetName || '').trim();
   if (!cleanTarget) return parentFolder;
-  const upperTargets = [cleanTarget.toUpperCase()];
+  const upperTargets = [normalizeDriveFolderGroupKey_(cleanTarget)];
   if (Array.isArray(aliases)) {
     aliases.forEach(function(a) {
-      const au = String(a || '').trim().toUpperCase();
+      const au = normalizeDriveFolderGroupKey_(a);
       if (au && upperTargets.indexOf(au) === -1) upperTargets.push(au);
     });
   }
@@ -9124,8 +9404,8 @@ function getOrCreateSubfolderWithAliases_(parentFolder, targetName, aliases) {
   while (subFolders.hasNext()) {
     const f = subFolders.next();
     if (!f || f.isTrashed()) continue;
-    const fNameUpper = String(f.getName() || '').trim().toUpperCase();
-    if (upperTargets.indexOf(fNameUpper) !== -1) {
+    const fNameKey = normalizeDriveFolderGroupKey_(f.getName());
+    if (upperTargets.indexOf(fNameKey) !== -1) {
       matchedFolders.push(f);
     }
   }
@@ -9133,8 +9413,11 @@ function getOrCreateSubfolderWithAliases_(parentFolder, targetName, aliases) {
     return matchedFolders[0];
   }
   if (matchedFolders.length > 1) {
-    // Urutkan agar folder tertua (atau yang namanya persis sama) menjadi folder kanonik utama
+    // Urutkan agar folder tertua (dan tanpa akhiran (1)/(2)) menjadi folder kanonik utama
     matchedFolders.sort(function(a, b) {
+      const aHasSuffix = /\s*\(\d+\)\s*$/.test(String(a.getName() || '').trim()) ? 1 : 0;
+      const bHasSuffix = /\s*\(\d+\)\s*$/.test(String(b.getName() || '').trim()) ? 1 : 0;
+      if (aHasSuffix !== bHasSuffix) return aHasSuffix - bHasSuffix;
       const aExact = String(a.getName() || '').trim().toUpperCase() === cleanTarget.toUpperCase() ? 0 : 1;
       const bExact = String(b.getName() || '').trim().toUpperCase() === cleanTarget.toUpperCase() ? 0 : 1;
       if (aExact !== bExact) return aExact - bExact;
@@ -11983,6 +12266,12 @@ function syncDriveFilesToSheet(actorRole) {
     return { success: false, message: "Tidak dapat mengakses folder utama Google Drive." };
   }
 
+  // Jalankan penyatuan otomatis folder duplikat khusus CBGS / Pending sebelum pemindaian utama (timeout aman 35 detik)
+  let pendingDedupStats = { mergedFolders: 0, movedFiles: 0, trashedFolders: 0, renamedFolders: 0 };
+  try {
+    pendingDedupStats = runPendingDriveDuplicateCleanup_(rootFolders, 35000);
+  } catch (eDedupSync) {}
+
   // Baca seluruh sheet sekali di awal agar sekaligus mendapatkan existingLinkFileIdSet (hemat waktu baca Sheet)
   const sheetInap = getSheetFlexible_(ss, SHEET_INAP, ["Rawat Inap", "RAWAT INAP", "RANAP", "RITL"]);
   const sheetJalan = getSheetFlexible_(ss, SHEET_JALAN, ["Rawat Jalan", "RAWAT JALAN", "RAJAL", "RJTL"]);
@@ -12811,6 +13100,9 @@ function syncDriveFilesToSheet(actorRole) {
   const infoExact = skippedValidSheetLinkCount > 0
     ? (" | " + skippedValidSheetLinkCount + " link PDF di sheet sudah sesuai (dilewati tanpa migrasi ulang)")
     : (alreadyExactCount > 0 ? (" | " + alreadyExactCount + " berkas sudah rapi dilewati") : "");
+  const infoPendingDedup = (pendingDedupStats && (pendingDedupStats.trashedFolders > 0 || pendingDedupStats.renamedFolders > 0))
+    ? (" | Folder duplikat CBGS/Pending dirapikan: " + pendingDedupStats.trashedFolders + " folder duplikat dihapus ke Trash & " + pendingDedupStats.movedFiles + " PDF dipindahkan aman")
+    : "";
   const infoTimeGuard = scanStoppedByTimeGuard ? " (Sebagian folder disimpan lebih dulu agar bebas timeout; klik sekali lagi untuk melanjutkan sisa folder)" : "";
 
   return {
@@ -12826,10 +13118,11 @@ function syncDriveFilesToSheet(actorRole) {
     remainingRelocateFileIds: remainingRelocateFileIds,
     statusRefreshedCount: statusRefreshedCount,
     scanStoppedByTimeGuard: scanStoppedByTimeGuard,
+    pendingDedupStats: pendingDedupStats,
     message:
       "Sinkronisasi selesai dalam " + elapsedSec + " detik (" + modeNote + ")! Terdeteksi " + totalDriveFiles + " berkas di Drive: " +
       updatedCount + " berkas baru/tidak sesuai ditautkan ke SEP dan " +
-      statusRefreshedCount + " status klaim diperbarui" + infoMoved + infoExact + infoRepaired + infoTimeGuard + "."
+      statusRefreshedCount + " status klaim diperbarui" + infoPendingDedup + infoMoved + infoExact + infoRepaired + infoTimeGuard + "."
   };
 }
 
