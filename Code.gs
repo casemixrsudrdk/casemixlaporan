@@ -9376,6 +9376,228 @@ function uploadFileToHierarchicalFolder(base64Data, routingInfo, mimeType, exist
   }
 }
 
+function finalizePreUploadedDriveFile_(preUploadedFileId, routingInfo, existingLinkToReplace, preInspectedOldLoc) {
+  const newFileId = String(preUploadedFileId || '').trim();
+  if (!newFileId) {
+    throw new Error('ID file hasil upload Google Drive kosong.');
+  }
+  const oldLoc = existingLinkToReplace
+    ? (preInspectedOldLoc || inspectDriveFileLocationByUrlOrId_(existingLinkToReplace))
+    : null;
+  const isCrossRegulerToPending = Boolean(routingInfo && routingInfo.isPendingFolder && oldLoc && (oldLoc.inReguler || oldLoc.inSusulan));
+  const isCrossPendingToReguler = Boolean(routingInfo && !routingInfo.isPendingFolder && oldLoc && oldLoc.inPending);
+  const safeLinkToReplace = (isCrossRegulerToPending || isCrossPendingToReguler) ? '' : (existingLinkToReplace || '');
+
+  try {
+    const newFile = DriveApp.getFileById(newFileId);
+    if (newFile) {
+      try {
+        newFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (eSharePre) {}
+    }
+  } catch (eGetPre) {}
+
+  const oldFileId = extractDriveFileIdFromUrl_(safeLinkToReplace);
+  const isStage1ToStage2Upgrade = Boolean(
+    routingInfo &&
+    routingInfo.isPendingFolder &&
+    routingInfo.folderTahapPending === 'Tahap_2' &&
+    oldLoc &&
+    oldLoc.inPending &&
+    oldLoc.stage === 'Tahap_1'
+  );
+  if (oldFileId && oldFileId !== newFileId && !isCrossRegulerToPending && !isCrossPendingToReguler && !isStage1ToStage2Upgrade) {
+    try {
+      const oldFile = DriveApp.getFileById(oldFileId);
+      if (oldFile && !oldFile.isTrashed()) {
+        oldFile.setTrashed(true);
+      }
+    } catch (eOldPre) {}
+  }
+
+  return 'https://drive.google.com/file/d/' + newFileId + '/view';
+}
+
+function initClaimPdfDriveUploadSession(payload) {
+  try {
+    if (!payload || isViewerRole_(payload.actorRole)) {
+      return {
+        success: false,
+        ok: false,
+        message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengunggah berkas PDF.'
+      };
+    }
+    const rawFileName = String(payload.fileName || '').trim();
+    const totalBytes = Number(payload.totalBytes) || 0;
+    const mimeType = String(payload.mimeType || 'application/pdf').trim() || 'application/pdf';
+    if (!rawFileName || totalBytes <= 0) {
+      return { success: false, ok: false, message: 'Nama file atau ukuran berkas tidak valid.' };
+    }
+
+    const dotIdx = rawFileName.lastIndexOf('.');
+    const ext = (dotIdx !== -1 ? rawFileName.substring(dotIdx) : '.pdf') || '.pdf';
+    const isPendingFolder = Boolean(payload.isPendingFolder);
+    const kategoriOverride = String(payload.driveKategori || (isPendingFolder ? 'PENDING' : 'REGULER')).trim();
+    const tahapOverride = String(payload.driveTahapPending || (isPendingFolder ? 'AUTO' : '')).trim();
+    const bulanOverride = String(payload.driveBulanFolder || '').trim();
+    const noSepFinal = String(payload.noSep || '').trim() || rawFileName.replace(/\.[^.]+$/, '');
+    const jenisRawat = String(payload.jenisRawat || 'Rawat Jalan').trim();
+    const tglReg = String(payload.tglRegistrasi || '').trim();
+    const tglPlg = String(payload.tglPulang || '').trim();
+    const tglAcuan = String(payload.tglAcuan || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSepFinal)).trim();
+    const existingLink = String(payload.existingLinkToReplace || '').trim();
+
+    const routingInfo = resolveDriveRouting(
+      noSepFinal,
+      jenisRawat,
+      tglReg,
+      tglPlg,
+      tglAcuan,
+      isPendingFolder,
+      ext,
+      kategoriOverride,
+      tahapOverride,
+      bulanOverride
+    );
+
+    const rootFolder = getOrCreateRootClaimDriveFolder_();
+    const oldLoc = existingLink ? inspectDriveFileLocationByUrlOrId_(existingLink) : null;
+    const isCrossRegulerToPending = Boolean(routingInfo && routingInfo.isPendingFolder && oldLoc && (oldLoc.inReguler || oldLoc.inSusulan));
+    const isCrossPendingToReguler = Boolean(routingInfo && !routingInfo.isPendingFolder && oldLoc && oldLoc.inPending);
+    const safeLinkToReplace = (isCrossRegulerToPending || isCrossPendingToReguler) ? '' : existingLink;
+
+    if (routingInfo && !routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.isAutoTahap && safeLinkToReplace && oldLoc && oldLoc.inPending) {
+      if (oldLoc.stage === 'Tahap_1' || oldLoc.stage === 'Tahap_2') {
+        routingInfo.folderTahapPending = 'Tahap_2';
+        const domPrefix = (routingInfo.folderDomain || 'CBGS') + ' / ';
+        routingInfo.folderPathPreview =
+          domPrefix + routingInfo.folderKategori + ' / ' + routingInfo.tahun + ' / ' + routingInfo.folderBulan +
+          ' / Tahap_2 / ' + routingInfo.folderLayananName + ' / ' + routingInfo.subFolderDetail + ' / ' + routingInfo.finalFileName;
+      }
+    }
+
+    const targetDestinationFolder = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, null);
+    // Hapus duplikat nama yang sama hanya di dalam folder tujuan ini
+    const existingFiles = targetDestinationFolder.getFilesByName(routingInfo.finalFileName);
+    while (existingFiles.hasNext()) {
+      existingFiles.next().setTrashed(true);
+    }
+
+    const token = ScriptApp.getOAuthToken();
+    const rawOrigin = String(payload.origin || '').trim();
+    const validOrigin = /^https?:\/\/[^\/\s]+$/i.test(rawOrigin) ? rawOrigin : '';
+    const reqHeaders = {
+      Authorization: 'Bearer ' + token,
+      'X-Upload-Content-Type': mimeType,
+      'X-Upload-Content-Length': String(totalBytes)
+    };
+    if (validOrigin) {
+      reqHeaders.Origin = validOrigin;
+    }
+
+    const initResp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
+      method: 'post',
+      contentType: 'application/json; charset=UTF-8',
+      headers: reqHeaders,
+      payload: JSON.stringify({
+        name: routingInfo.finalFileName,
+        parents: [targetDestinationFolder.getId()],
+        mimeType: mimeType
+      }),
+      muteHttpExceptions: true
+    });
+
+    const code = initResp.getResponseCode();
+    const headers = initResp.getAllHeaders ? initResp.getAllHeaders() : initResp.getHeaders();
+    const uploadUrl = headers.Location || headers.location || '';
+    if (code >= 200 && code < 300 && uploadUrl) {
+      return {
+        success: true,
+        ok: true,
+        uploadUrl: String(uploadUrl),
+        finalFileName: routingInfo.finalFileName,
+        folderPathPreview: routingInfo.folderPathPreview,
+        folderTahapPending: routingInfo.folderTahapPending || '',
+        mimeType: mimeType,
+        directSupported: Boolean(validOrigin)
+      };
+    }
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal memulai sesi upload Drive (HTTP ' + code + '): ' + String(initResp.getContentText() || '').slice(0, 220)
+    };
+  } catch (eInitClaim) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Error memulai sesi upload Drive: ' + eInitClaim.message
+    };
+  }
+}
+
+function uploadClaimPdfDriveChunk(payload) {
+  try {
+    if (!payload || !payload.uploadUrl || !payload.chunkBase64) {
+      return { success: false, ok: false, message: 'Data potongan upload tidak lengkap.' };
+    }
+    const uploadUrl = String(payload.uploadUrl).trim();
+    const mimeType = String(payload.mimeType || 'application/pdf').trim();
+    const startByte = Number(payload.startByte) || 0;
+    const endByte = Number(payload.endByte) || 0;
+    const totalBytes = Number(payload.totalBytes) || 0;
+    if (totalBytes <= 0 || endByte < startByte) {
+      return { success: false, ok: false, message: 'Rentang byte potongan upload tidak valid.' };
+    }
+
+    const bytes = Utilities.base64Decode(String(payload.chunkBase64));
+    const resp = UrlFetchApp.fetch(uploadUrl, {
+      method: 'put',
+      contentType: mimeType,
+      headers: {
+        'Content-Range': 'bytes ' + startByte + '-' + endByte + '/' + totalBytes
+      },
+      payload: bytes,
+      muteHttpExceptions: true
+    });
+
+    const code = resp.getResponseCode();
+    if (code === 308) {
+      return {
+        success: true,
+        ok: true,
+        done: false,
+        uploadedBytes: endByte + 1
+      };
+    }
+    if (code === 200 || code === 201) {
+      let parsed = {};
+      try {
+        parsed = JSON.parse(resp.getContentText() || '{}');
+      } catch (eJsonClaim) {}
+      const fileId = String(parsed.id || '').trim();
+      return {
+        success: true,
+        ok: true,
+        done: true,
+        drive_file_id: fileId,
+        drive_file_url: fileId ? ('https://drive.google.com/file/d/' + fileId + '/view') : ''
+      };
+    }
+    return {
+      success: false,
+      ok: false,
+      message: 'Upload potongan berkas gagal (HTTP ' + code + '): ' + String(resp.getContentText() || '').slice(0, 220)
+    };
+  } catch (eChunkClaim) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Error mengirim potongan berkas: ' + eChunkClaim.message
+    };
+  }
+}
+
 function getMonthlyFolderUrl() {
   let parentFolder;
   const folderId = getTargetDriveFolderId();
@@ -9766,7 +9988,27 @@ function saveOrUpdateClaim(form) {
     }
   }
 
-  if (form.fileData && form.fileName) {
+  const preUploadedClaimFileId = String(form.preUploadedFileId || '').trim();
+  if (preUploadedClaimFileId && form.fileName) {
+    const ext = form.fileName.includes('.') ? form.fileName.substring(form.fileName.lastIndexOf('.')) : '.pdf';
+    uploadedFolderInfo = resolveDriveRouting(
+      noSepFinal,
+      form.jenis_rawat,
+      form.tgl_registrasi,
+      form.tgl_pulang,
+      tglAcuan,
+      isTargetPendingSheet || finalPending === 'Ya',
+      ext,
+      isTargetPendingSheet ? 'PENDING' : (form.drive_kategori || 'REGULER'),
+      resolvedFormTahapPending,
+      form.drive_bulan_folder
+    );
+    finalLink = finalizePreUploadedDriveFile_(
+      preUploadedClaimFileId,
+      uploadedFolderInfo,
+      (!isKonsulSave && !isBayiSave) ? (isTargetPendingSheet ? pendingExistingLinkForUpload : finalLink) : ''
+    );
+  } else if (form.fileData && form.fileName) {
     const ext = form.fileName.includes('.') ? form.fileName.substring(form.fileName.lastIndexOf('.')) : '.pdf';
     uploadedFolderInfo = resolveDriveRouting(
       noSepFinal,
@@ -10242,7 +10484,8 @@ function uploadSingleBulkPdfForClaim(payload) {
   }
   const rawFileName = String(payload.fileName || '').trim();
   const base64Data = String(payload.fileData || '').trim();
-  if (!rawFileName || !base64Data) {
+  const preUploadedFileId = String(payload.preUploadedFileId || '').trim();
+  if (!rawFileName || (!base64Data && !preUploadedFileId)) {
     return { success: false, message: 'Nama file atau isi berkas PDF kosong.' };
   }
 
@@ -10396,13 +10639,15 @@ function uploadSingleBulkPdfForClaim(payload) {
         resolvedTahapPending,
         ''
       );
-      const newDriveUrl = uploadFileToHierarchicalFolder(
-        base64Data,
-        routingInfo,
-        payload.mimeType || 'application/pdf',
-        safeOldPendingLink,
-        oldPendLoc
-      );
+      const newDriveUrl = preUploadedFileId
+        ? finalizePreUploadedDriveFile_(preUploadedFileId, routingInfo, safeOldPendingLink, oldPendLoc)
+        : uploadFileToHierarchicalFolder(
+            base64Data,
+            routingInfo,
+            payload.mimeType || 'application/pdf',
+            safeOldPendingLink,
+            oldPendLoc
+          );
 
       // Evaluasi Syarat Ganda saat PDF Revisi diunggah ke Klaim_Pending:
       // Jika baris ini sudah pernah menerima TXT E-Klaim Revisi ([TXT E-KLAIM REVISI] atau [SELESAI REVISI]) dan koding + tarif > 0 sudah ada,
@@ -10490,12 +10735,14 @@ function uploadSingleBulkPdfForClaim(payload) {
         'AUTO',
         ''
       );
-      const newDriveUrl = uploadFileToHierarchicalFolder(
-        base64Data,
-        routingInfo,
-        payload.mimeType || 'application/pdf',
-        ''
-      );
+      const newDriveUrl = preUploadedFileId
+        ? finalizePreUploadedDriveFile_(preUploadedFileId, routingInfo, '')
+        : uploadFileToHierarchicalFolder(
+            base64Data,
+            routingInfo,
+            payload.mimeType || 'application/pdf',
+            ''
+          );
       const pendingRowValues = [
         noSepFinal, namaPasien, noRm, jenisRawat, hakKelas, ruangan, kamar, kelasRawat,
         tglReg, tglPlg, tglAcuan, dpjp, icd10, icd9, tarif,
@@ -10560,13 +10807,15 @@ function uploadSingleBulkPdfForClaim(payload) {
     '',
     ''
   );
-  const newRegDriveUrl = uploadFileToHierarchicalFolder(
-    base64Data,
-    routingInfoReg,
-    payload.mimeType || 'application/pdf',
-    safeOldRegLink,
-    oldRegLoc
-  );
+  const newRegDriveUrl = preUploadedFileId
+    ? finalizePreUploadedDriveFile_(preUploadedFileId, routingInfoReg, safeOldRegLink, oldRegLoc)
+    : uploadFileToHierarchicalFolder(
+        base64Data,
+        routingInfoReg,
+        payload.mimeType || 'application/pdf',
+        safeOldRegLink,
+        oldRegLoc
+      );
 
   const icd10Reg = fastCellToStr_(oldRegRow[foundRegIsRanap ? 11 : 7]);
   const icd9Reg = fastCellToStr_(oldRegRow[foundRegIsRanap ? 12 : 8]);

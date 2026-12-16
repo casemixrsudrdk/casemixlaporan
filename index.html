@@ -10064,7 +10064,7 @@
           </div>
           <div class="mt-2 text-muted" style="font-size:0.72rem;">
             <i class="fa-solid fa-shield-halved text-success me-1"></i>
-            Berkas dikirim berurutan satu per satu agar aman dari timeout (maks. 25 MB/file). Status baris <b>Klaim_Pending</b> tetap <b>Pending (Ya)</b> sampai TXT E-Klaim diimport, dan PDF Reguler asli tidak tersentuh.
+            <b>Bebas ukuran PDF</b> — berkas diunggah langsung ke Google Drive di latar belakang (2 paralel + fallback otomatis) sehingga modal dapat ditutup sambil tetap bekerja. Status baris <b>Klaim_Pending</b> tetap <b>Pending (Ya)</b> sampai TXT E-Klaim diimport, dan PDF Reguler asli tidak tersentuh.
           </div>
         </div>
 
@@ -17982,7 +17982,6 @@
       return !(r.sheetTarget === 'Klaim_Pending' || r.is_pending_sheet) && sepMatchFn(r);
     });
 
-    const maxBytes = 25 * 1024 * 1024;
     if (!/\.pdf$/i.test(fileObj.name) && fileObj.type !== 'application/pdf') {
       return {
         file: fileObj,
@@ -17996,17 +17995,17 @@
         message: 'Hanya berkas .pdf yang didukung'
       };
     }
-    if (fileObj.size > maxBytes) {
+    if (!fileObj.size || fileObj.size <= 0) {
       return {
         file: fileObj,
         detectedSep: canon || cleanStem || '-',
         matchedRow: pendRow || regRow || null,
-        targetCategory: 'TOO_LARGE',
-        targetSheetLabel: 'Melebihi batas 25 MB',
+        targetCategory: 'INVALID',
+        targetSheetLabel: 'File kosong (0 byte)',
         folderPreview: '-',
         eligible: false,
         status: 'ERROR',
-        message: 'Ukuran file > 25 MB (melebihi batas Apps Script)'
+        message: 'File PDF kosong (0 byte)'
       };
     }
 
@@ -18243,44 +18242,278 @@
     });
   }
 
+  async function uploadClaimFileDirectOrFallback_(fileObj, sessionInitArgs, bgJob) {
+    const clientOrigin = (typeof window !== 'undefined' && window.location && window.location.origin && /^https?:\/\//i.test(window.location.origin))
+      ? window.location.origin
+      : '';
+    const initRes = await runGasArsipCall_('initClaimPdfDriveUploadSession', Object.assign({}, sessionInitArgs, {
+      fileName: fileObj.name,
+      mimeType: fileObj.type || 'application/pdf',
+      totalBytes: fileObj.size,
+      origin: clientOrigin
+    }));
+    if (bgJob && bgJob.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+    if (!initRes || !initRes.success || !initRes.uploadUrl) {
+      throw new Error((initRes && initRes.message) || 'Gagal memulai sesi upload Drive.');
+    }
+
+    if (initRes.directSupported) {
+      try {
+        const directRes = await uploadArsipDirectToDriveXhr_(
+          initRes.uploadUrl,
+          fileObj,
+          initRes.mimeType || fileObj.type || 'application/pdf',
+          bgJob
+        );
+        return {
+          drive_file_id: directRes.drive_file_id,
+          drive_file_url: directRes.drive_file_url || ('https://drive.google.com/file/d/' + directRes.drive_file_id + '/view'),
+          folderPathPreview: initRes.folderPathPreview || ''
+        };
+      } catch (directErr) {
+        if (directErr && directErr.isCancelled) throw directErr;
+      }
+    }
+
+    // Fallback otomatis potongan 6 MB (tanpa batas 25 MB) jika koneksi langsung diblokir firewall/CORS
+    if (bgJob) {
+      bgJob.mode = 'fallback';
+      bgJob.speedBps = 0;
+      bgJob.detailText = 'Beralih ke fallback 6 MB/bagian...';
+      renderArsipBgUploadDock_();
+    }
+    const fbInitRes = await runGasArsipCall_('initClaimPdfDriveUploadSession', Object.assign({}, sessionInitArgs, {
+      fileName: fileObj.name,
+      mimeType: fileObj.type || 'application/pdf',
+      totalBytes: fileObj.size,
+      origin: ''
+    }));
+    if (bgJob && bgJob.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+    if (!fbInitRes || !fbInitRes.success || !fbInitRes.uploadUrl) {
+      throw new Error((fbInitRes && fbInitRes.message) || 'Gagal memulai sesi fallback Drive.');
+    }
+
+    const totalBytes = fileObj.size;
+    const totalParts = Math.ceil(totalBytes / ARSIP_SURAT_FALLBACK_CHUNK_BYTES);
+    let finalChunkRes = null;
+    const startedAt = Date.now();
+    for (let partIdx = 0; partIdx < totalParts; partIdx++) {
+      if (bgJob && bgJob.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+      const startByte = partIdx * ARSIP_SURAT_FALLBACK_CHUNK_BYTES;
+      const endExclusive = Math.min(totalBytes, startByte + ARSIP_SURAT_FALLBACK_CHUNK_BYTES);
+      if (bgJob) {
+        bgJob.loadedBytes = startByte;
+        bgJob.percent = Math.round(8 + ((partIdx / totalParts) * 82));
+        bgJob.detailText = 'Fallback ' + (partIdx + 1) + '/' + totalParts + ' (' + formatArsipFileSizeUI_(endExclusive) + ' / ' + formatArsipFileSizeUI_(totalBytes) + ')';
+        updateArsipBgJobLiveDom_(bgJob);
+      }
+      const chunkB64 = await readBlobSliceAsBase64UI_(fileObj.slice(startByte, endExclusive));
+      if (bgJob && bgJob.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+      const chunkRes = await runGasArsipCall_('uploadClaimPdfDriveChunk', {
+        uploadUrl: fbInitRes.uploadUrl,
+        chunkBase64: chunkB64,
+        startByte: startByte,
+        endByte: endExclusive - 1,
+        totalBytes: totalBytes,
+        mimeType: fbInitRes.mimeType || fileObj.type || 'application/pdf'
+      });
+      if (bgJob && bgJob.cancelled) throw Object.assign(new Error('UPLOAD_CANCELLED'), { isCancelled: true });
+      if (!chunkRes || !chunkRes.success) {
+        throw new Error((chunkRes && chunkRes.message) || ('Upload fallback terhenti di bagian ' + (partIdx + 1) + '/' + totalParts));
+      }
+      if (bgJob) {
+        const elapsedSec = Math.max(0.3, (Date.now() - startedAt) / 1000);
+        bgJob.loadedBytes = endExclusive;
+        bgJob.speedBps = endExclusive / elapsedSec;
+        bgJob.percent = Math.round(8 + (((partIdx + 1) / totalParts) * 84));
+        updateArsipBgJobLiveDom_(bgJob);
+      }
+      if (chunkRes.done) finalChunkRes = chunkRes;
+    }
+    if (!finalChunkRes || !finalChunkRes.drive_file_id) {
+      throw new Error('File selesai dikirim tetapi ID file Drive tidak diterima.');
+    }
+    return {
+      drive_file_id: finalChunkRes.drive_file_id,
+      drive_file_url: finalChunkRes.drive_file_url || ('https://drive.google.com/file/d/' + finalChunkRes.drive_file_id + '/view'),
+      folderPathPreview: fbInitRes.folderPathPreview || ''
+    };
+  }
+
   async function startBulkPdfUpload() {
     if (_bulkPdfUploading || isViewerUser_()) return;
     const modeSel = document.getElementById('bulkPdfTargetMode');
     const targetMode = modeSel ? modeSel.value : 'PENDING_ONLY';
-    _bulkPdfUploading = true;
-    _bulkPdfAbortFlag = false;
-    renderBulkPdfQueueUI();
 
     const eligibleItems = _bulkPdfQueue.filter(function(item) {
       return item && item.eligible && item.status === 'READY';
     });
+    if (!eligibleItems.length) return;
+
+    _bulkPdfUploading = true;
+    _bulkPdfAbortFlag = false;
+    renderBulkPdfQueueUI();
+
+    bindArsipBgBeforeUnload_();
+    const totalBatchBytes = eligibleItems.reduce(function(acc, it) { return acc + (it.file ? it.file.size : 0); }, 0);
+    const activeChildAborts = new Set();
+    const batchJob = {
+      jobId: 'BULK_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      jobKind: 'BULK_PDF',
+      nomorSurat: 'Upload Banyak PDF (' + eligibleItems.length + ' berkas)',
+      jenisLayanan: targetMode === 'PENDING_ONLY' ? 'Klaim Pending' : (targetMode === 'REGULAR_ONLY' ? 'Reguler' : 'Auto Pending'),
+      fileName: 'Total ' + formatArsipFileSizeUI_(totalBatchBytes) + ' · Bebas ukuran',
+      totalBytes: totalBatchBytes,
+      loadedBytes: 0,
+      percent: 4,
+      speedBps: 0,
+      mode: 'direct',
+      status: 'uploading',
+      detailText: '0/' + eligibleItems.length + ' selesai · Menyiapkan upload langsung...',
+      cancelled: false,
+      abortFn: function() {
+        _bulkPdfAbortFlag = true;
+        activeChildAborts.forEach(function(fn) { try { fn(); } catch (e) {} });
+      }
+    };
+    arsipBgUploadJobs_.unshift(batchJob);
+    arsipBgDockCollapsed_ = false;
+    renderArsipBgUploadDock_();
+
+    // Tutup modal otomatis agar pengguna langsung bebas bekerja di menu lain sambil memantau panel kanan bawah
+    const bulkModalEl = document.getElementById('modalUploadBanyakPdf');
+    if (bulkModalEl && window.bootstrap && window.bootstrap.Modal) {
+      const mInst = window.bootstrap.Modal.getInstance(bulkModalEl);
+      if (mInst) mInst.hide();
+    }
+    if (typeof showToast === 'function') {
+      showToast('Upload ' + eligibleItems.length + ' berkas PDF berjalan di latar belakang. Anda bebas lanjut bekerja.', 'info');
+    }
 
     let successCount = 0;
+    let failedCount = 0;
+    let completedBytes = 0;
+    const inFlightBytesMap = new Map();
+    const batchStartedAt = Date.now();
     let nextQueueIdx = 0;
-    const CONCURRENCY = Math.min(3, Math.max(1, eligibleItems.length));
+    const CONCURRENCY = Math.min(2, Math.max(1, eligibleItems.length));
+
+    function syncBatchDockProgress_(activeLabel) {
+      let inFlightSum = 0;
+      inFlightBytesMap.forEach(function(v) { inFlightSum += v; });
+      const totalLoaded = Math.min(totalBatchBytes, completedBytes + inFlightSum);
+      const elapsedSec = Math.max(0.3, (Date.now() - batchStartedAt) / 1000);
+      batchJob.loadedBytes = totalLoaded;
+      batchJob.speedBps = totalLoaded / elapsedSec;
+      batchJob.percent = totalBatchBytes > 0
+        ? Math.min(98, Math.max(5, Math.round((totalLoaded / totalBatchBytes) * 96)))
+        : Math.round(((successCount + failedCount) / eligibleItems.length) * 95);
+      batchJob.detailText =
+        (successCount + failedCount) + '/' + eligibleItems.length + ' berkas' +
+        (failedCount ? (' (' + failedCount + ' gagal)') : '') +
+        (activeLabel ? (' · ' + activeLabel) : '') +
+        (batchJob.speedBps > 0 ? (' · ' + formatArsipSpeedUI_(batchJob.speedBps)) : '');
+      updateArsipBgJobLiveDom_(batchJob);
+    }
 
     async function processOneQueueItem_(item) {
+      if (_bulkPdfAbortFlag || batchJob.cancelled) return;
       item.status = 'UPLOADING';
-      item.message = 'Membaca & mengirim berkas ke Drive...';
+      item.message = 'Mengunggah langsung ke Google Drive...';
       renderBulkPdfQueueUI();
 
+      const itemKey = item.file.name + '_' + item.file.size;
+      inFlightBytesMap.set(itemKey, 0);
+
       try {
-        const base64Data = await readFileAsBase64DataUI(item.file);
-        const res = await new Promise(function(resolve, reject) {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(reject)
-            .uploadSingleBulkPdfForClaim({
+        const refRow = item.matchedRow || null;
+        const isPendingTarget = item.targetCategory === 'PENDING';
+        const hasTinyFile = item.file.size <= ARSIP_SURAT_TINY_BASE64_THRESHOLD_BYTES;
+        let preUploadedFileId = '';
+
+        if (!hasTinyFile) {
+          const childJobProxy = {
+            cancelled: false,
+            mode: 'direct',
+            loadedBytes: 0,
+            totalBytes: item.file.size,
+            percent: 0,
+            speedBps: 0,
+            detailText: '',
+            abortFn: null
+          };
+          const abortChild = function() {
+            childJobProxy.cancelled = true;
+            if (typeof childJobProxy.abortFn === 'function') {
+              try { childJobProxy.abortFn(); } catch (e) {}
+            }
+          };
+          activeChildAborts.add(abortChild);
+
+          // Pantau progress per-file untuk mengupdate bar batch secara mulus
+          const progInterval = setInterval(function() {
+            if (childJobProxy.mode === 'fallback' && batchJob.mode !== 'fallback') {
+              batchJob.mode = 'fallback';
+              renderArsipBgUploadDock_();
+            }
+            inFlightBytesMap.set(itemKey, childJobProxy.loadedBytes || 0);
+            item.message = 'Mengunggah ' + formatArsipFileSizeUI_(childJobProxy.loadedBytes || 0) + ' / ' + formatArsipFileSizeUI_(item.file.size) +
+              (childJobProxy.speedBps > 0 ? (' (' + formatArsipSpeedUI_(childJobProxy.speedBps) + ')') : '');
+            syncBatchDockProgress_(item.detectedSep || item.file.name);
+          }, 180);
+
+          try {
+            const acuanDate = refRow
+              ? (refRow.tgl_acuan || (refRow.jenis_rawat === 'Rawat Inap' ? (refRow.tgl_pulang || refRow.tgl_registrasi) : refRow.tgl_registrasi) || '')
+              : '';
+            const uploadRes = await uploadClaimFileDirectOrFallback_(item.file, {
               actorRole: currentUser ? currentUser.role : '',
-              fileName: item.file.name,
-              mimeType: item.file.type || 'application/pdf',
-              fileData: base64Data,
-              noSep: item.matchedRow ? item.matchedRow.no_sep : item.detectedSep,
-              targetMode: targetMode,
-              matchedRowNumber: item.matchedRow ? (Number(item.matchedRow.rowNumber) || 0) : 0,
-              matchedSheetTarget: item.matchedRow ? String(item.matchedRow.sheetTarget || '') : ''
-            });
-        });
+              noSep: refRow ? refRow.no_sep : item.detectedSep,
+              jenisRawat: refRow ? (refRow.jenis_rawat || 'Rawat Jalan') : 'Rawat Jalan',
+              tglRegistrasi: refRow ? (refRow.tgl_registrasi || '') : '',
+              tglPulang: refRow ? (refRow.tgl_pulang || '') : '',
+              tglAcuan: acuanDate,
+              isPendingFolder: isPendingTarget,
+              driveKategori: isPendingTarget ? 'PENDING' : 'REGULER',
+              driveTahapPending: isPendingTarget ? 'AUTO' : '',
+              existingLinkToReplace: refRow ? (refRow.link || '') : ''
+            }, childJobProxy);
+            preUploadedFileId = uploadRes.drive_file_id;
+          } finally {
+            clearInterval(progInterval);
+            activeChildAborts.delete(abortChild);
+          }
+        }
+
+        if (_bulkPdfAbortFlag || batchJob.cancelled) {
+          item.status = 'READY';
+          item.message = 'Dibatalkan sebelum disimpan.';
+          inFlightBytesMap.delete(itemKey);
+          return;
+        }
+
+        item.message = 'Menyimpan link Drive ke Spreadsheet...';
+        syncBatchDockProgress_('Finalisasi ' + (item.detectedSep || item.file.name));
+
+        const finalizePayload = {
+          actorRole: currentUser ? currentUser.role : '',
+          fileName: item.file.name,
+          mimeType: item.file.type || 'application/pdf',
+          noSep: refRow ? refRow.no_sep : item.detectedSep,
+          targetMode: targetMode,
+          matchedRowNumber: refRow ? (Number(refRow.rowNumber) || 0) : 0,
+          matchedSheetTarget: refRow ? String(refRow.sheetTarget || '') : ''
+        };
+        if (preUploadedFileId) {
+          finalizePayload.preUploadedFileId = preUploadedFileId;
+        } else {
+          finalizePayload.fileData = await readFileAsBase64DataUI(item.file);
+        }
+
+        const res = await runGasArsipCall_('uploadSingleBulkPdfForClaim', finalizePayload);
+        inFlightBytesMap.delete(itemKey);
+        completedBytes += item.file.size;
+
         if (res && res.success) {
           item.status = 'DONE';
           item.driveUrl = res.driveUrl;
@@ -18288,23 +18521,34 @@
           item.message = 'Tersimpan di ' + res.targetSheet + ' (Status: ' + res.statusPending + ')';
           if (item.matchedRow) {
             item.matchedRow.link = res.driveUrl;
+            item.matchedRow.link_gdrive = res.driveUrl;
             if (res.statusAkhir) item.matchedRow.status_akhir = res.statusAkhir;
-            if (res.statusPending) item.matchedRow.pending = res.statusPending;
+            if (res.statusPending) item.matchedRow.status_pending = res.statusPending;
           }
           successCount++;
         } else {
           item.status = 'ERROR';
           item.message = (res && res.message) ? res.message : 'Gagal menyimpan ke Drive/Sheet.';
+          failedCount++;
         }
       } catch (err) {
-        item.status = 'ERROR';
-        item.message = (err && err.message) ? err.message : String(err || 'Error upload.');
+        inFlightBytesMap.delete(itemKey);
+        if ((err && err.isCancelled) || _bulkPdfAbortFlag || batchJob.cancelled) {
+          item.status = 'READY';
+          item.message = 'Dibatalkan pengguna.';
+        } else {
+          completedBytes += item.file.size;
+          item.status = 'ERROR';
+          item.message = (err && err.message) ? err.message : String(err || 'Error upload.');
+          failedCount++;
+        }
       }
       renderBulkPdfQueueUI();
+      syncBatchDockProgress_('');
     }
 
     async function workerLoop_() {
-      while (!_bulkPdfAbortFlag) {
+      while (!_bulkPdfAbortFlag && !batchJob.cancelled) {
         const curIdx = nextQueueIdx++;
         if (curIdx >= eligibleItems.length) break;
         const targetItem = eligibleItems[curIdx];
@@ -18320,9 +18564,31 @@
     await Promise.all(workers);
 
     _bulkPdfUploading = false;
+    const wasAborted = _bulkPdfAbortFlag || batchJob.cancelled;
     _bulkPdfAbortFlag = false;
+    batchJob.abortFn = null;
+    batchJob.speedBps = 0;
+
+    if (wasAborted) {
+      batchJob.status = 'cancelled';
+      batchJob.detailText = 'Dihentikan (' + successCount + ' berhasil, ' + failedCount + ' gagal).';
+    } else if (failedCount > 0 && successCount === 0) {
+      batchJob.status = 'error';
+      batchJob.percent = 100;
+      batchJob.detailText = 'Gagal mengunggah ' + failedCount + ' berkas PDF.';
+    } else {
+      batchJob.status = 'done';
+      batchJob.percent = 100;
+      batchJob.loadedBytes = totalBatchBytes;
+      batchJob.detailText = 'Selesai: ' + successCount + ' berhasil' + (failedCount ? (', ' + failedCount + ' gagal') : '') + '.';
+    }
+    renderArsipBgUploadDock_();
     renderBulkPdfQueueUI();
+
     if (successCount > 0) {
+      if (typeof showToast === 'function') {
+        showToast('Upload latar belakang selesai: ' + successCount + ' berkas PDF berhasil tersimpan ke Drive & Sheet.', 'success');
+      }
       loadData(true);
     }
   }
@@ -23500,13 +23766,189 @@
         .saveOrUpdateClaim(payload);
     };
 
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        const base64Data = evt.target.result.split(',')[1];
-        kirimKeServer(base64Data, file.name, file.type);
+    const kirimKeServerWithPreUploaded = function(base64Data, fileName, mimeType, preUploadedFileId, bgJob) {
+      const origRowVal = document.getElementById('original_row_number').value;
+      const jkFormVal = document.getElementById('jenis_kelamin') ? document.getElementById('jenis_kelamin').value : '';
+      const tglLahirFormVal = document.getElementById('tgl_lahir') ? document.getElementById('tgl_lahir').value : '';
+      const tglRegFormVal = document.getElementById('tgl_registrasi').value;
+      const tglPlgFormVal = document.getElementById('tgl_pulang').value;
+      const computedUsiaFormVal = computePatientAgeInfoUI(tglLahirFormVal, tglRegFormVal || tglPlgFormVal || tglAcuanVal).label || (document.getElementById('usia_pasien') ? document.getElementById('usia_pasien').value : '');
+
+      let resolvedNoSepForSave = document.getElementById('no_sep').value.trim();
+      let resolvedParentCanonSepForKonsul = '';
+      let inheritedLinkFromParentSep = '';
+      if (isKonsulForm) {
+        const dpjpSlugSave = String(combinedDpjp || 'DPJP2').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'DPJP2';
+        const existingEmbeddedCanon = extractCanonicalBpjsSepUI(resolvedNoSepForSave);
+        const parentCanonToLink = existingEmbeddedCanon || (matchedMainSepParentForForm ? extractCanonicalBpjsSepUI(matchedMainSepParentForForm.no_sep) : '');
+        if (parentCanonToLink) {
+          resolvedParentCanonSepForKonsul = parentCanonToLink;
+          resolvedNoSepForSave = 'KONSUL_' + parentCanonToLink + '_' + dpjpSlugSave;
+          if (matchedMainSepParentForForm && matchedMainSepParentForForm.link && matchedMainSepParentForForm.link !== '-') {
+            inheritedLinkFromParentSep = matchedMainSepParentForForm.link;
+          }
+        } else if (!resolvedNoSepForSave || resolvedNoSepForSave === '-' || !resolvedNoSepForSave.toUpperCase().startsWith('KONSUL_')) {
+          const rmSlug = String(noRmFormVal || 'TANPARM').trim().replace(/[^a-zA-Z0-9]/g, '') || 'TANPARM';
+          const tglSlug = String(tglRegFormVal || tglAcuanVal || '').replace(/[^0-9]/g, '');
+          resolvedNoSepForSave = 'KONSUL_' + rmSlug + (tglSlug ? '_' + tglSlug : '') + '_' + dpjpSlugSave;
+        }
+      }
+
+      const hasAnyAttachment = Boolean(base64Data || preUploadedFileId);
+      const payload = {
+        originalRowNumber: origRowVal,
+        originalSheetTarget: origSheetVal,
+        isPendingRevision: isPendingRev,
+        kategori_baris: isKonsulForm ? 'KONSUL' : kategoriBarisVal,
+        userRole: currentUser ? currentUser.role : 'Super Admin',
+        no_sep: resolvedNoSepForSave,
+        nama_pasien: document.getElementById('nama_pasien').value,
+        no_rm: document.getElementById('no_rm').value,
+        jenis_kelamin: jkFormVal,
+        jenis_kelamin_explicit: true,
+        tgl_lahir: tglLahirFormVal,
+        usia_pasien: computedUsiaFormVal,
+        jenis_rawat: jenisRawatFormVal,
+        hak_kelas: document.getElementById('hak_kelas').value,
+        nama_ruangan: document.getElementById('nama_ruangan').value,
+        nomor_kamar: document.getElementById('nomor_kamar').value,
+        kelas_rawat: document.getElementById('kelas_rawat').value,
+        tgl_registrasi: tglRegFormVal,
+        tgl_pulang: tglPlgFormVal,
+        tgl_acuan: tglAcuanVal,
+        dpjp: combinedDpjp,
+        icd_10: icd10Val,
+        icd_9: icd9Val,
+        tarif: document.getElementById('tarif').value,
+        status_pending: statusPendingVal,
+        alasan_pending: document.getElementById('alasan_pending').value,
+        rujuk_eksternal: rujukEksternalVal,
+        tindak_lanjut: tlFinalOptimistic,
+        rs_rujukan: rsRujukanVal,
+        koding: document.getElementById('koding').value,
+        opsi_kelengkapan: document.getElementById('opsi_kelengkapan').value,
+        ket_tidak_lengkap: document.getElementById('ket_tidak_lengkap').value,
+        existing_link: safeExistingLinkForPayload || inheritedLinkFromParentSep,
+        drive_kategori: document.getElementById('drive_kategori') ? document.getElementById('drive_kategori').value : 'REGULER',
+        drive_tahap_pending: document.getElementById('drive_tahap_pending') ? document.getElementById('drive_tahap_pending').value : 'AUTO',
+        drive_bulan_folder: document.getElementById('drive_bulan_folder') ? document.getElementById('drive_bulan_folder').value.trim() : '',
+        fileData: base64Data || '',
+        fileName: fileName || '',
+        mimeType: mimeType || '',
+        preUploadedFileId: preUploadedFileId || ''
       };
-      reader.readAsDataURL(file);
+
+      const commitServerCall_ = function() {
+        return new Promise(function(resolve, reject) {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+            .saveOrUpdateClaim(payload);
+        });
+      };
+
+      if (preUploadedFileId || !file || file.size <= ARSIP_SURAT_TINY_BASE64_THRESHOLD_BYTES) {
+        if (!bgJob) {
+          kirimKeServer(base64Data, fileName, mimeType);
+          return;
+        }
+        bgJob.status = 'finalizing';
+        bgJob.percent = 95;
+        bgJob.speedBps = 0;
+        bgJob.detailText = 'Menyimpan link Drive & data klaim ke Sheet...';
+        renderArsipBgUploadDock_();
+        commitServerCall_().then(function(res) {
+          if (res && res.status === 'error') {
+            bgJob.status = 'error';
+            bgJob.detailText = res.message || 'Gagal menyimpan data klaim.';
+            renderArsipBgUploadDock_();
+            return;
+          }
+          bgJob.status = 'done';
+          bgJob.percent = 100;
+          bgJob.loadedBytes = bgJob.totalBytes;
+          bgJob.detailText = 'PDF & data klaim tersimpan di Drive & Sheet.';
+          renderArsipBgUploadDock_();
+          showQuickSaveToast_('Berkas PDF & data klaim berhasil tersimpan di Google Drive!', 'done');
+          loadData(true);
+        }).catch(function(err) {
+          bgJob.status = 'error';
+          bgJob.detailText = (err && err.message) ? err.message : 'Gagal menyimpan data klaim.';
+          renderArsipBgUploadDock_();
+        });
+        return;
+      }
+
+      // File PDF besar (> 512 KB, bebas ukuran: 32 MB, 100+ MB): tutup modal segera & unggah langsung ke Drive di latar belakang
+      btn.disabled = false;
+      btn.innerText = 'Simpan Perubahan';
+      fileInput.value = '';
+      modalSEP.hide();
+
+      bindArsipBgBeforeUnload_();
+      const singleJob = {
+        jobId: 'CLAIM_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        jobKind: 'SINGLE_CLAIM_PDF',
+        nomorSurat: (resolvedNoSepForSave && resolvedNoSepForSave !== '-') ? resolvedNoSepForSave : (payload.nama_pasien || 'Klaim Tunggal'),
+        jenisLayanan: isPendingTargetSave ? 'Klaim Pending' : (payload.jenis_rawat || 'Reguler'),
+        fileName: file.name,
+        totalBytes: file.size,
+        loadedBytes: 0,
+        percent: 5,
+        speedBps: 0,
+        mode: 'direct',
+        status: 'uploading',
+        detailText: 'Membuka jalur langsung ke Google Drive...',
+        cancelled: false,
+        abortFn: null
+      };
+      arsipBgUploadJobs_.unshift(singleJob);
+      arsipBgDockCollapsed_ = false;
+      renderArsipBgUploadDock_();
+      showQuickSaveToast_('Mengunggah PDF (' + file.name + ' · ' + formatArsipFileSizeUI_(file.size) + ') langsung ke Drive di latar belakang...', 'syncing');
+
+      uploadClaimFileDirectOrFallback_(file, {
+        actorRole: currentUser ? currentUser.role : '',
+        noSep: resolvedNoSepForSave,
+        jenisRawat: payload.jenis_rawat,
+        tglRegistrasi: payload.tgl_registrasi,
+        tglPulang: payload.tgl_pulang,
+        tglAcuan: payload.tgl_acuan,
+        isPendingFolder: isPendingTargetSave || statusPendingVal === 'Ya',
+        driveKategori: isPendingTargetSave ? 'PENDING' : (payload.drive_kategori || 'REGULER'),
+        driveTahapPending: payload.drive_tahap_pending || 'AUTO',
+        driveBulanFolder: payload.drive_bulan_folder || '',
+        existingLinkToReplace: payload.existing_link || ''
+      }, singleJob).then(function(upRes) {
+        if (singleJob.cancelled) return;
+        kirimKeServerWithPreUploaded('', file.name, file.type || 'application/pdf', upRes.drive_file_id, singleJob);
+      }).catch(function(errUp) {
+        if (singleJob.cancelled || (errUp && errUp.isCancelled)) {
+          singleJob.status = 'cancelled';
+          singleJob.speedBps = 0;
+          singleJob.detailText = 'Upload dibatalkan pengguna.';
+          renderArsipBgUploadDock_();
+          return;
+        }
+        singleJob.status = 'error';
+        singleJob.speedBps = 0;
+        singleJob.detailText = (errUp && errUp.message) ? errUp.message : String(errUp);
+        renderArsipBgUploadDock_();
+        showQuickSaveToast_('Gagal unggah PDF: ' + singleJob.detailText, 'warn');
+      });
+    };
+
+    if (file) {
+      if (file.size > ARSIP_SURAT_TINY_BASE64_THRESHOLD_BYTES && typeof google !== 'undefined' && google.script && google.script.run) {
+        kirimKeServerWithPreUploaded('', file.name, file.type || 'application/pdf', '', null);
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          const base64Data = evt.target.result.split(',')[1];
+          kirimKeServer(base64Data, file.name, file.type);
+        };
+        reader.readAsDataURL(file);
+      }
     } else {
       kirimKeServer(null, null, null);
     }
@@ -34572,8 +35014,8 @@
       return j.status === 'done' || j.status === 'error' || j.status === 'cancelled';
     });
     const headerTitle = activeJobs.length > 0
-      ? '<i class="fa-solid fa-spinner fa-spin me-1"></i> Mengunggah ' + activeJobs.length + ' Arsip di Latar Belakang'
-      : '<i class="fa-solid fa-circle-check me-1"></i> Upload Arsip (' + arsipBgUploadJobs_.length + ')';
+      ? '<i class="fa-solid fa-spinner fa-spin me-1"></i> Mengunggah ' + activeJobs.length + ' Berkas di Latar Belakang'
+      : '<i class="fa-solid fa-circle-check me-1"></i> Upload Latar Belakang (' + arsipBgUploadJobs_.length + ')';
 
     const itemsHtml = arsipBgUploadJobs_.map(function(job) {
       const modeLabel = job.mode === 'fallback'
@@ -34589,11 +35031,18 @@
       const subText = job.detailText || (job.totalBytes > 0
         ? (formatArsipFileSizeUI_(job.loadedBytes) + ' / ' + formatArsipFileSizeUI_(job.totalBytes) + speedTxt)
         : 'Menyimpan metadata...');
+      const jobKind = job.jobKind || 'ARSIP_SURAT';
+      let doneExtraBtn = '';
+      if (job.status === 'done') {
+        if (jobKind === 'ARSIP_SURAT') {
+          doneExtraBtn = '<button type="button" class="abg-action-btn" onclick="openArsipFromBgDock_()">Lihat Arsip</button> ';
+        } else if (jobKind === 'BULK_PDF') {
+          doneExtraBtn = '<button type="button" class="abg-action-btn" onclick="if(typeof bukaModalUploadBanyakPdf===\'function\')bukaModalUploadBanyakPdf()">Lihat Detail</button> ';
+        }
+      }
       const actionsHtml = isActive
         ? '<button type="button" class="abg-action-btn is-danger" onclick="cancelArsipBgUploadJob(\'' + job.jobId + '\')">Batal</button>'
-        : (job.status === 'done'
-            ? '<button type="button" class="abg-action-btn" onclick="openArsipFromBgDock_()">Lihat Arsip</button> <button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>'
-            : '<button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>');
+        : (doneExtraBtn + '<button type="button" class="abg-action-btn" onclick="dismissArsipBgUploadJob(\'' + job.jobId + '\')">Tutup</button>');
 
       return '<div class="abg-item" id="abg-card-' + job.jobId + '">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
@@ -34664,7 +35113,7 @@
       try { job.abortFn(); } catch (eAbort) {}
     }
     renderArsipBgUploadDock_();
-    if (typeof showToast === 'function') showToast('Upload arsip "' + job.nomorSurat + '" dibatalkan.', 'info');
+    if (typeof showToast === 'function') showToast('Upload "' + job.nomorSurat + '" dibatalkan.', 'info');
   }
 
   function dismissArsipBgUploadJob(jobId) {
