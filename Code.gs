@@ -16589,7 +16589,11 @@ function getObatKronisData() {
 }
 
 function saveObatKronisRecord(payload) {
-  // Jalur fallback dispatcher LUPIS (untuk kompatibilitas Loader.gs/cache lama agar tidak pernah gagal "is not defined")
+  // Jalur fallback dispatcher LUPIS & Kronis Direct Upload (kompatibilitas Loader.gs/cache lama)
+  if (payload && payload._kronisAction) {
+    const krAct = String(payload._kronisAction || '').trim().toUpperCase();
+    if (krAct === 'INIT_UPLOAD') return initKronisPdfDriveUploadSession(payload);
+  }
   if (payload && payload._lupisAction) {
     const lpAct = String(payload._lupisAction || '').trim().toUpperCase();
     if (lpAct === 'GET') return getLupisData();
@@ -16691,7 +16695,22 @@ function saveObatKronisRecord(payload) {
       /PENDING|REVISI|KURANG|KENDALA/i.test(noteKendala)
     );
 
-    if (payload.fileData) {
+    const preUploadedLinkK = String(payload.uploaded_drive_link || '').trim();
+    if (preUploadedLinkK && preUploadedLinkK.indexOf('http') === 0) {
+      const oldLinkK = finalLinkGdrive;
+      finalLinkGdrive = preUploadedLinkK;
+      uploadedFolderPath = String(payload.uploaded_folder_path || '').trim();
+      if (oldLinkK && oldLinkK !== finalLinkGdrive && typeof extractDriveFileIdFromUrl_ === 'function') {
+        const oldFidK = extractDriveFileIdFromUrl_(oldLinkK);
+        const newFidK = extractDriveFileIdFromUrl_(finalLinkGdrive);
+        if (oldFidK && newFidK && oldFidK !== newFidK) {
+          try {
+            const oldFileK = DriveApp.getFileById(oldFidK);
+            if (oldFileK && !oldFileK.isTrashed()) oldFileK.setTrashed(true);
+          } catch (eOldK) {}
+        }
+      }
+    } else if (payload.fileData) {
       const upRes = uploadObatKronisPdfToDrive_(
         payload.fileData,
         payload.mimeType || 'application/pdf',
@@ -17127,6 +17146,131 @@ function uploadLupisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileN
   }
 }
 
+function resolveCachedTargetFolderId_(routingInfo, forceBypassCache) {
+  const pathKey = String((routingInfo && routingInfo.folderPathPreview) || '').trim();
+  const cacheKey = pathKey ? ('DRIVE_FID_V1:' + pathKey.replace(/\s+/g, '')) : '';
+  const cache = CacheService.getScriptCache();
+
+  if (!forceBypassCache && cacheKey && cacheKey.length <= 240) {
+    try {
+      const cachedId = cache.get(cacheKey);
+      if (cachedId) return cachedId;
+    } catch (eReadC) {}
+  }
+
+  const rootFolder = getOrCreateRootClaimDriveFolder_();
+  const targetFolder = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, null);
+  const folderId = targetFolder.getId();
+
+  if (cacheKey && cacheKey.length <= 240) {
+    try {
+      cache.put(cacheKey, folderId, 21600); // 6 jam agar upload beruntun super cepat
+    } catch (eWriteC) {}
+  }
+  return folderId;
+}
+
+function createDirectDriveResumableSession_(routingInfo, totalBytes, mimeType, rawOrigin, labelPrefix) {
+  const token = ScriptApp.getOAuthToken();
+  const validOrigin = /^https?:\/\/[^\/\s]+$/i.test(String(rawOrigin || '').trim())
+    ? String(rawOrigin).trim()
+    : '';
+
+  const openSession = function(folderId) {
+    const reqHeaders = {
+      Authorization: 'Bearer ' + token,
+      'X-Upload-Content-Type': mimeType,
+      'X-Upload-Content-Length': String(totalBytes)
+    };
+    if (validOrigin) reqHeaders.Origin = validOrigin;
+
+    return UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
+      method: 'post',
+      contentType: 'application/json; charset=UTF-8',
+      headers: reqHeaders,
+      payload: JSON.stringify({
+        name: routingInfo.finalFileName,
+        mimeType: mimeType,
+        parents: [folderId]
+      }),
+      muteHttpExceptions: true
+    });
+  };
+
+  let folderId = resolveCachedTargetFolderId_(routingInfo, false);
+  let initResp = openSession(folderId);
+  let statusCode = initResp.getResponseCode();
+
+  // Jika folder dari cache sempat dihapus/pindah (HTTP 404), resolve ulang otomatis tanpa cache
+  if (statusCode === 404) {
+    folderId = resolveCachedTargetFolderId_(routingInfo, true);
+    initResp = openSession(folderId);
+    statusCode = initResp.getResponseCode();
+  }
+
+  if (statusCode < 200 || statusCode >= 300) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal membuka sesi upload Google Drive ' + labelPrefix + ' (HTTP ' + statusCode + ').'
+    };
+  }
+
+  const respHeaders = initResp.getAllHeaders ? initResp.getAllHeaders() : initResp.getHeaders();
+  const uploadUrl = respHeaders.Location || respHeaders.location || '';
+  if (!uploadUrl) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Google Drive tidak mengembalikan alamat sesi unggah resumable untuk ' + labelPrefix + '.'
+    };
+  }
+
+  return {
+    success: true,
+    ok: true,
+    uploadUrl: String(uploadUrl),
+    finalFileName: routingInfo.finalFileName,
+    folderPath: routingInfo.folderPathPreview,
+    folderId: folderId
+  };
+}
+
+function initKronisPdfDriveUploadSession(payload) {
+  try {
+    const actorRole = (payload && payload.actorRole) || 'Akses Kronis';
+    if (!canMutateObatKronisRole_(actorRole)) {
+      return {
+        success: false,
+        ok: false,
+        message: 'Akses ditolak: Role Anda tidak memiliki izin mengunggah berkas PDF Obat Kronis.'
+      };
+    }
+    const rawFileName = String((payload && payload.fileName) || '').trim();
+    const totalBytes = Number(payload && payload.totalBytes) || 0;
+    const mimeType = String((payload && payload.mimeType) || 'application/pdf').trim() || 'application/pdf';
+    if (!rawFileName || totalBytes <= 0) {
+      return { success: false, ok: false, message: 'Nama file atau ukuran berkas tidak valid.' };
+    }
+
+    const dotIdx = rawFileName.lastIndexOf('.');
+    const ext = (dotIdx !== -1 ? rawFileName.substring(dotIdx) : '.pdf') || '.pdf';
+    const noSepFinal = String((payload && (payload.noSep || payload.noApotik)) || '').trim() || rawFileName.replace(/\.[^.]+$/, '');
+    const tglEntry = String((payload && payload.tglEntry) || '').trim();
+    const kategoriOverride = String((payload && payload.driveKategori) || 'AUTO').trim();
+    const isPendingHint = Boolean(payload && payload.isPendingHint);
+
+    const routingInfo = resolveKronisDriveRouting_(noSepFinal, tglEntry, kategoriOverride, isPendingHint, ext);
+    return createDirectDriveResumableSession_(routingInfo, totalBytes, mimeType, payload && payload.origin, 'Obat Kronis');
+  } catch (eInitK) {
+    return {
+      success: false,
+      ok: false,
+      message: 'Gagal menyiapkan sesi upload langsung Obat Kronis: ' + (eInitK && eInitK.message ? eInitK.message : String(eInitK))
+    };
+  }
+}
+
 function initLupisPdfDriveUploadSession(payload) {
   try {
     const actorRole = (payload && payload.actorRole) || '';
@@ -17152,64 +17296,7 @@ function initLupisPdfDriveUploadSession(payload) {
     const isPendingHint = Boolean(payload && payload.isPendingHint);
 
     const routingInfo = resolveLupisDriveRouting_(noSepFinal, tglEntry, kategoriOverride, isPendingHint, ext);
-    const rootFolder = getOrCreateRootClaimDriveFolder_();
-    const targetDestinationFolder = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, null);
-
-    const existingFiles = targetDestinationFolder.getFilesByName(routingInfo.finalFileName);
-    while (existingFiles.hasNext()) {
-      existingFiles.next().setTrashed(true);
-    }
-
-    const token = ScriptApp.getOAuthToken();
-    const rawOrigin = String((payload && payload.origin) || '').trim();
-    const validOrigin = /^https?:\/\/[^\/\s]+$/i.test(rawOrigin) ? rawOrigin : '';
-    const reqHeaders = {
-      Authorization: 'Bearer ' + token,
-      'X-Upload-Content-Type': mimeType,
-      'X-Upload-Content-Length': String(totalBytes)
-    };
-    if (validOrigin) {
-      reqHeaders.Origin = validOrigin;
-    }
-
-    const initResp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink', {
-      method: 'post',
-      contentType: 'application/json; charset=UTF-8',
-      headers: reqHeaders,
-      payload: JSON.stringify({
-        name: routingInfo.finalFileName,
-        mimeType: mimeType,
-        parents: [targetDestinationFolder.getId()]
-      }),
-      muteHttpExceptions: true
-    });
-
-    const statusCode = initResp.getResponseCode();
-    if (statusCode < 200 || statusCode >= 300) {
-      return {
-        success: false,
-        ok: false,
-        message: 'Gagal membuka sesi upload Google Drive LUPIS (HTTP ' + statusCode + ').'
-      };
-    }
-    const respHeaders = initResp.getAllHeaders ? initResp.getAllHeaders() : initResp.getHeaders();
-    const uploadUrl = respHeaders.Location || respHeaders.location || '';
-    if (!uploadUrl) {
-      return {
-        success: false,
-        ok: false,
-        message: 'Google Drive tidak mengembalikan alamat sesi unggah resumable untuk berkas LUPIS.'
-      };
-    }
-
-    return {
-      success: true,
-      ok: true,
-      uploadUrl: String(uploadUrl),
-      finalFileName: routingInfo.finalFileName,
-      folderPath: routingInfo.folderPathPreview,
-      folderId: targetDestinationFolder.getId()
-    };
+    return createDirectDriveResumableSession_(routingInfo, totalBytes, mimeType, payload && payload.origin, 'LUPIS');
   } catch (eInitL) {
     return {
       success: false,
@@ -17374,7 +17461,27 @@ function saveLupisRecord(payload) {
       sh.getRange(targetRow, 1, 1, width).setValues([rowArr]);
       savedRowNumber = targetRow;
     }
-    applyLupisColumnFormats_(sh);
+    // Format cepat hanya pada 1 baris yang baru disimpan (hemat waktu penulisan Sheet)
+    try {
+      sh.getRange(savedRowNumber, 2, 1, 2).setNumberFormat('@');
+      sh.getRange(savedRowNumber, 5, 1, 1).setNumberFormat('@');
+      sh.getRange(savedRowNumber, 6, 1, 1).setNumberFormat('#,##0');
+    } catch (eFmtRowL) {}
+
+    const savedItem = {
+      row_number: savedRowNumber,
+      jenis_layanan: rowArr[0],
+      no_sep: rowArr[1],
+      no_kartu: rowArr[2],
+      nama_pasien: rowArr[3],
+      tgl_entry: rowArr[4],
+      by_tagihan: rowArr[5],
+      note_kendala: rowArr[6],
+      status_kelengkapan: rowArr[7],
+      link_gdrive: rowArr[8],
+      updated_at: rowArr[9],
+      updated_by: rowArr[10]
+    };
 
     return {
       success: true,
@@ -17382,6 +17489,7 @@ function saveLupisRecord(payload) {
       row_number: savedRowNumber,
       link_gdrive: finalLink,
       folder_path: uploadedFolderPath,
+      item: savedItem,
       message: (rowNumber >= 2 ? 'Data berkas LUPIS berhasil diperbarui' : 'Data berkas LUPIS baru berhasil ditambahkan') +
         (uploadedFolderPath ? (' & PDF disimpan di ' + uploadedFolderPath) : '.')
     };
@@ -19457,6 +19565,7 @@ try {
     globalThis.clearAllLupisRecords = clearAllLupisRecords;
     globalThis.importLupisBatch = importLupisBatch;
     globalThis.initLupisPdfDriveUploadSession = initLupisPdfDriveUploadSession;
+    globalThis.initKronisPdfDriveUploadSession = initKronisPdfDriveUploadSession;
     if (typeof mergePendingDuplicateDriveFolders === 'function') {
       globalThis.mergePendingDuplicateDriveFolders = mergePendingDuplicateDriveFolders;
     }

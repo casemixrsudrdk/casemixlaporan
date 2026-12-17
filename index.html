@@ -31256,7 +31256,7 @@
   }
 
   function simpanBerkasKronisModal(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!canMutateKronisUI_()) {
       showInfoDialog('Akses ditolak: Role Anda tidak diizinkan mengubah data berkas Obat Kronis.', 'Akses Dibatasi');
       return;
@@ -31274,136 +31274,67 @@
     const statusKelengkapan = document.getElementById('kr_status_kelengkapan').value;
     const driveKategori = (document.getElementById('kr_drive_kategori') && document.getElementById('kr_drive_kategori').value) || 'AUTO';
 
+    if (!noSep && !namaPasien && !noApotik) {
+      showInfoDialog('Mohon lengkapi minimal No. SEP, No. Apotik, atau Nama Pasien terlebih dahulu.', 'Data Belum Lengkap');
+      return;
+    }
+
     const fileInput = document.getElementById('kr_file_upload');
     const file = (fileInput && fileInput.files && fileInput.files.length > 0) ? fileInput.files[0] : null;
-    const btn = document.getElementById('btnSimpanBerkasKronis');
 
-    const submitPayloadToServer_ = function(base64Data, mimeType, fileName) {
-      const payload = {
-        row_number: rowNumber,
-        no_apotik: noApotik,
-        no_sep: noSep,
-        no_kartu: noKartu,
-        nama_pasien: namaPasien,
-        tgl_entry: tglEntry,
-        by_tagihan: byTagihan,
-        note_kendala: noteKendala,
-        status_kelengkapan: statusKelengkapan,
-        drive_kategori: driveKategori,
-        // Properti kompatibilitas penuh 11-kolom
-        tgl_pelayanan: tglEntry,
-        no_rm: noKartu,
-        no_bpjs: noApotik,
-        poli_klinik: 'TAG:' + String(byTagihan || 0),
-        keterangan_berkas: noteKendala,
-        link_gdrive: existingLink,
-        fileData: base64Data || '',
-        mimeType: mimeType || '',
-        fileName: fileName || '',
-        actorRole: currentUser ? currentUser.role : 'Akses Kronis',
-        actorUsername: currentUser ? currentUser.username : 'kronis'
-      };
-
-      if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
-        const localSaved = normalizeKronisItemShape_(Object.assign({}, payload, {
-          row_number: rowNumber || (_obatKronisList.length + 2),
-          updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
-          updated_by: payload.actorUsername
-        }));
-        let replaced = false;
-        for (let i = 0; i < _obatKronisList.length; i++) {
-          if ((rowNumber && _obatKronisList[i].row_number === rowNumber) ||
-              (noSep && noSep !== '-' && String(_obatKronisList[i].no_sep || '').toUpperCase() === noSep)) {
-            _obatKronisList[i] = localSaved;
-            replaced = true;
-            break;
-          }
-        }
-        if (!replaced) _obatKronisList.push(localSaved);
-        sortObatKronisListAscending_(_obatKronisList);
-        saveKronisCacheLocal_();
-        syncKronisYearDropdownUI_();
-        renderObatKronisPageUI(false);
-        const modalEl = document.getElementById('modalBerkasKronis');
-        if (modalEl && typeof bootstrap !== 'undefined') {
-          const inst = bootstrap.Modal.getInstance(modalEl);
-          if (inst) inst.hide();
-        }
-        if (typeof showToast === 'function') {
-          showToast('Data Obat Kronis disimpan pada cache lokal pratinjau.', 'success');
-        }
-        return;
-      }
-
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + (base64Data ? 'Mengunggah PDF & Menyimpan...' : 'Menyimpan...');
-      }
-
-      google.script.run
-        .withSuccessHandler(function(res) {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Berkas Kronis';
-          }
-          if (res && res.success) {
-            if (res.item) {
-              const normItem = normalizeKronisItemShape_(res.item);
-              let replaced = false;
-              for (let i = 0; i < _obatKronisList.length; i++) {
-                if ((rowNumber && _obatKronisList[i].row_number === rowNumber) ||
-                    (noSep && noSep !== '-' && String(_obatKronisList[i].no_sep || '').toUpperCase() === noSep) ||
-                    (noApotik && noApotik !== '-' && String(_obatKronisList[i].no_apotik || '').toUpperCase() === noApotik)) {
-                  _obatKronisList[i] = normItem;
-                  replaced = true;
-                  break;
-                }
-              }
-              if (!replaced) {
-                _obatKronisList.push(normItem);
-              }
-              sortObatKronisListAscending_(_obatKronisList);
-              saveKronisCacheLocal_();
-              syncKronisYearDropdownUI_();
-              renderObatKronisPageUI(false);
-            } else {
-              loadObatKronisFromServer(false);
-            }
-
-            const modalEl = document.getElementById('modalBerkasKronis');
-            if (modalEl && typeof bootstrap !== 'undefined') {
-              const inst = bootstrap.Modal.getInstance(modalEl);
-              if (inst) inst.hide();
-            }
-            if (typeof showToast === 'function') {
-              showToast(res.message || 'Berkas Obat Kronis berhasil disimpan.', 'success');
-            }
-          } else {
-            showInfoDialog((res && res.message) || 'Gagal menyimpan berkas Obat Kronis.', 'Gagal Menyimpan');
-          }
-        })
-        .withFailureHandler(function(err) {
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Berkas Kronis';
-          }
-          showInfoDialog('Error server saat menyimpan berkas Obat Kronis: ' + (err && err.message ? err.message : String(err)), 'Error');
-        })
-        .saveObatKronisRecord(payload);
+    const payload = {
+      row_number: rowNumber,
+      no_apotik: noApotik,
+      no_sep: noSep,
+      no_kartu: noKartu,
+      nama_pasien: namaPasien,
+      tgl_entry: tglEntry,
+      by_tagihan: byTagihan,
+      note_kendala: noteKendala,
+      status_kelengkapan: statusKelengkapan,
+      drive_kategori: driveKategori,
+      // Properti kompatibilitas penuh 11-kolom
+      tgl_pelayanan: tglEntry,
+      no_rm: noKartu,
+      no_bpjs: noApotik,
+      poli_klinik: 'TAG:' + String(byTagihan || 0),
+      keterangan_berkas: noteKendala,
+      link_gdrive: existingLink,
+      fileData: '',
+      mimeType: '',
+      fileName: '',
+      actorRole: currentUser ? currentUser.role : 'Akses Kronis',
+      actorUsername: currentUser ? currentUser.username : 'kronis'
     };
 
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        const resultStr = String(evt.target.result || '');
-        const commaIdx = resultStr.indexOf(',');
-        const base64Clean = commaIdx !== -1 ? resultStr.slice(commaIdx + 1) : resultStr;
-        submitPayloadToServer_(base64Clean, file.type || 'application/pdf', file.name);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      submitPayloadToServer_('', '', '');
+    // Mode pratinjau lokal (tanpa Apps Script)
+    if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+      const localSaved = normalizeKronisItemShape_(Object.assign({}, payload, {
+        row_number: rowNumber || (_obatKronisList.length + 2),
+        updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+        updated_by: payload.actorUsername
+      }));
+      upsertKronisLocalItem_(localSaved, rowNumber, noSep, noApotik);
+      const modalElLocal = document.getElementById('modalBerkasKronis');
+      if (modalElLocal && typeof bootstrap !== 'undefined') {
+        const instLocal = bootstrap.Modal.getInstance(modalElLocal);
+        if (instLocal) instLocal.hide();
+      }
+      if (typeof showToast === 'function') {
+        showToast('Data Obat Kronis disimpan pada cache lokal pratinjau.', 'success');
+      }
+      return;
     }
+
+    // Tutup modal segera agar operator dapat langsung lanjut input berkas berikutnya
+    if (fileInput) fileInput.value = '';
+    const modalEl = document.getElementById('modalBerkasKronis');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      const inst = bootstrap.Modal.getInstance(modalEl);
+      if (inst) inst.hide();
+    }
+
+    enqueueClinicalBgSaveJob_('KRONIS', payload, file);
   }
 
   function toggleCepatStatusBerkasKronis(sliceIdx) {
@@ -32505,105 +32436,217 @@
     modalBerkasLupisInst.show();
   }
 
-  async function simpanBerkasLupisModal(e) {
-    if (e) e.preventDefault();
-    if (!canMutateLupisUI_()) {
-      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menyimpan data LUPIS.', 'Akses Dibatasi');
-      return;
+  const CLINICAL_BG_MAX_CONCURRENT_ = 3;
+  let _clinicalBgSaveQueue = [];
+  let _clinicalBgActiveCount = 0;
+
+  function upsertKronisLocalItem_(rawItem, rowNumber, noSep, noApotik) {
+    if (!rawItem) return;
+    const normItem = normalizeKronisItemShape_(rawItem);
+    const sepUp = String(noSep || normItem.no_sep || '').trim().toUpperCase();
+    const apotikUp = String(noApotik || normItem.no_apotik || '').trim().toUpperCase();
+    const rNum = Number(rowNumber || normItem.row_number || 0);
+    let replaced = false;
+    for (let i = 0; i < _obatKronisList.length; i++) {
+      if ((rNum && Number(_obatKronisList[i].row_number) === rNum) ||
+          (sepUp && sepUp !== '-' && String(_obatKronisList[i].no_sep || '').toUpperCase() === sepUp) ||
+          (apotikUp && apotikUp !== '-' && String(_obatKronisList[i].no_apotik || '').toUpperCase() === apotikUp)) {
+        _obatKronisList[i] = normItem;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) _obatKronisList.push(normItem);
+    sortObatKronisListAscending_(_obatKronisList);
+    saveKronisCacheLocal_();
+    syncKronisYearDropdownUI_();
+    renderObatKronisPageUI(false);
+  }
+
+  function upsertLupisLocalItem_(rawItem, rowNumber, noSep) {
+    if (!rawItem) return;
+    const normItem = normalizeLupisItemShape_(rawItem);
+    const sepUp = String(noSep || normItem.no_sep || '').trim().toUpperCase();
+    const rNum = Number(rowNumber || normItem.row_number || 0);
+    let replaced = false;
+    for (let i = 0; i < _lupisList.length; i++) {
+      if ((rNum && Number(_lupisList[i].row_number) === rNum) ||
+          (sepUp && sepUp !== '-' && String(_lupisList[i].no_sep || '').toUpperCase() === sepUp)) {
+        _lupisList[i] = normItem;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) _lupisList.push(normItem);
+    _lupisList = sortLupisListAscending_(_lupisList);
+    saveLupisCacheLocal_();
+    updateLupisNavCountersUI_();
+    syncLupisYearDropdownUI_();
+    if (activeMainPage === 'LUPIS') renderLupisPageUI(false);
+  }
+
+  async function runGasKronisInitUpload_(initPayload, onStatusCb) {
+    try {
+      return await runGasArsipCall_('initKronisPdfDriveUploadSession', initPayload);
+    } catch (err1) {
+      if (!isMissingLupisServerFnErr_(err1)) throw err1;
+      try {
+        if (typeof onStatusCb === 'function') onStatusCb('Menyegarkan cache server GitHub...');
+        await runGasArsipCall_('clearGitHubLoaderCache');
+        await new Promise(function(resolve) { setTimeout(resolve, 350); });
+        return await runGasArsipCall_('initKronisPdfDriveUploadSession', initPayload);
+      } catch (err2) {
+        if (typeof onStatusCb === 'function') onStatusCb('Menyiapkan sesi Drive Kronis...');
+        const dispatchPayload = Object.assign({}, initPayload, { _kronisAction: 'INIT_UPLOAD' });
+        return await runGasArsipCall_('saveObatKronisRecord', dispatchPayload);
+      }
+    }
+  }
+
+  function enqueueClinicalBgSaveJob_(kind, payload, fileObj) {
+    const isLupis = kind === 'LUPIS';
+    const labelPrefix = isLupis ? 'LUPIS' : 'Kronis';
+    const mainTitle = labelPrefix + ' · ' + (payload.no_sep || payload.nama_pasien || (fileObj ? fileObj.name : 'Berkas'));
+    const subTag = isLupis
+      ? (payload.jenis_layanan || 'LUPIS')
+      : (payload.no_apotik && payload.no_apotik !== '-' ? ('Apotik ' + payload.no_apotik) : 'Obat Kronis');
+
+    const job = {
+      jobId: (isLupis ? 'lupis_' : 'kronis_') + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      jobKind: isLupis ? 'LUPIS' : 'KRONIS',
+      nomorSurat: mainTitle,
+      jenisLayanan: subTag,
+      fileName: fileObj ? fileObj.name : (payload.nama_pasien || ''),
+      mode: fileObj ? 'direct' : 'compat',
+      status: 'queued',
+      percent: 0,
+      loadedBytes: 0,
+      totalBytes: fileObj ? (fileObj.size || 0) : 0,
+      speedBps: 0,
+      detailText: fileObj ? 'Menunggu antrean paralel...' : 'Menunggu antrean simpan...',
+      cancelled: false,
+      abortFn: null
+    };
+
+    if (typeof bindArsipBgBeforeUnload_ === 'function') bindArsipBgBeforeUnload_();
+    arsipBgDockCollapsed_ = false;
+    arsipBgUploadJobs_.unshift(job);
+    if (arsipBgUploadJobs_.length > 20) arsipBgUploadJobs_.length = 20;
+    renderArsipBgUploadDock_();
+
+    if (typeof showToast === 'function') {
+      showToast(
+        (fileObj ? 'Upload ' : 'Simpan ') + mainTitle + ' berjalan di latar belakang. Anda bisa lanjut input berkas lain.',
+        'info'
+      );
     }
 
-    const btn = document.getElementById('btnSimpanBerkasLupis');
-    const oldHtml = btn ? btn.innerHTML : 'Simpan Berkas LUPIS';
-    const setBusy = function(label) {
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + label;
-      }
-    };
-    const clearBusy = function() {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = oldHtml;
-      }
+    _clinicalBgSaveQueue.push({
+      kind: isLupis ? 'LUPIS' : 'KRONIS',
+      payload: payload,
+      fileObj: fileObj || null,
+      job: job
+    });
+    pumpClinicalBgSaveQueue_();
+  }
+
+  function pumpClinicalBgSaveQueue_() {
+    while (_clinicalBgActiveCount < CLINICAL_BG_MAX_CONCURRENT_ && _clinicalBgSaveQueue.length > 0) {
+      const task = _clinicalBgSaveQueue.shift();
+      if (!task || !task.job || task.job.cancelled) continue;
+      _clinicalBgActiveCount++;
+      runClinicalBgSaveJob_(task).finally(function() {
+        _clinicalBgActiveCount = Math.max(0, _clinicalBgActiveCount - 1);
+        pumpClinicalBgSaveQueue_();
+      });
+    }
+  }
+
+  async function runClinicalBgSaveJob_(task) {
+    const kind = task.kind;
+    const isLupis = kind === 'LUPIS';
+    const payload = task.payload;
+    const fileObj = task.fileObj;
+    const job = task.job;
+
+    if (job.cancelled) return;
+
+    const setJobStatus = function(text, pct) {
+      if (job.cancelled) return;
+      if (typeof pct === 'number') job.percent = pct;
+      job.detailText = text;
+      updateArsipBgJobLiveDom_(job);
     };
 
-    const payload = {
-      row_number: Number(document.getElementById('lp_row_number').value) || 0,
-      existing_link: String(document.getElementById('lp_existing_link').value || '').trim(),
-      jenis_layanan: String(document.getElementById('lp_jenis_layanan').value || '').trim(),
-      no_sep: String(document.getElementById('lp_no_sep').value || '').trim().toUpperCase(),
-      no_kartu: String(document.getElementById('lp_no_kartu').value || '').trim(),
-      nama_pasien: String(document.getElementById('lp_nama_pasien').value || '').trim().toUpperCase(),
-      tgl_entry: String(document.getElementById('lp_tgl_entry').value || '').trim(),
-      by_tagihan: parseKronisTagihanClient_(document.getElementById('lp_by_tagihan').value),
-      note_kendala: String(document.getElementById('lp_note_kendala').value || '').trim(),
-      status_kelengkapan: String(document.getElementById('lp_status_kelengkapan').value || 'LENGKAP').trim(),
-      drive_kategori: String(document.getElementById('lp_drive_kategori').value || 'AUTO').trim(),
-      actorRole: currentUser ? currentUser.role : '',
-      actorUsername: currentUser ? currentUser.username : 'lupis'
-    };
-
-    const fileInp = document.getElementById('lp_file_upload');
-    const fileObj = (fileInp && fileInp.files && fileInp.files[0]) ? fileInp.files[0] : null;
-
-    setBusy(fileObj ? 'Mengunggah PDF ke Drive...' : 'Menyimpan ke Sheet LUPIS...');
+    let uploadedFolderPath = '';
     try {
       if (fileObj) {
         let uploadedDirect = false;
         const mimeType = fileObj.type || 'application/pdf';
         const isPendingHint = Boolean(
-          payload.status_kelengkapan === 'BELUM LENGKAP' &&
-          /PENDING|REVISI|KURANG|KENDALA/i.test(payload.note_kendala)
+          String(payload.status_kelengkapan || '').toUpperCase() === 'BELUM LENGKAP' &&
+          /PENDING|REVISI|KURANG|KENDALA/i.test(String(payload.note_kendala || ''))
         );
+
+        job.status = 'uploading';
+        job.mode = 'direct';
+        job.percent = 4;
+        job.detailText = 'Menyiapkan sesi langsung Google Drive...';
+        renderArsipBgUploadDock_();
+
+        const initPayload = {
+          actorRole: payload.actorRole,
+          fileName: fileObj.name,
+          totalBytes: fileObj.size,
+          mimeType: mimeType,
+          noSep: payload.no_sep,
+          tglEntry: payload.tgl_entry,
+          driveKategori: payload.drive_kategori || 'AUTO',
+          isPendingHint: isPendingHint,
+          origin: window.location.origin
+        };
+
         try {
-          const sessRes = await runGasLupisCall_('initLupisPdfDriveUploadSession', {
-            actorRole: payload.actorRole,
-            fileName: fileObj.name,
-            totalBytes: fileObj.size,
-            mimeType: mimeType,
-            noSep: payload.no_sep,
-            tglEntry: payload.tgl_entry,
-            driveKategori: payload.drive_kategori,
-            isPendingHint: isPendingHint,
-            origin: window.location.origin
-          }, 'INIT_UPLOAD', setBusy);
+          const sessRes = isLupis
+            ? await runGasLupisCall_('initLupisPdfDriveUploadSession', initPayload, 'INIT_UPLOAD', function(st) { setJobStatus(st, 5); })
+            : await runGasKronisInitUpload_(initPayload, function(st) { setJobStatus(st, 5); });
+
+          if (job.cancelled) return;
+
           if (sessRes && sessRes.success && sessRes.uploadUrl) {
-            const job = {
-              id: 'lupis_' + Date.now(),
-              title: 'Berkas LUPIS · ' + (payload.no_sep || fileObj.name),
-              tag: payload.jenis_layanan || 'LUPIS',
-              modeLabel: 'Langsung ke Drive',
-              totalBytes: fileObj.size,
-              loadedBytes: 0,
-              pct: 5,
-              status: 'uploading',
-              detailText: 'Mengunggah langsung ke Google Drive (Bebas ukuran)...',
-              aborted: false,
-              xhr: null
-            };
-            if (typeof arsipBgUploadJobs_ !== 'undefined' && Array.isArray(arsipBgUploadJobs_)) {
-              arsipBgUploadJobs_.unshift(job);
-              if (typeof renderArsipBgUploadDock_ === 'function') renderArsipBgUploadDock_();
-            }
+            uploadedFolderPath = sessRes.folderPath || '';
+            job.percent = 6;
+            job.detailText = 'Mengunggah langsung ke Google Drive...';
+            updateArsipBgJobLiveDom_(job);
+
             const putRes = await uploadArsipDirectToDriveXhr_(sessRes.uploadUrl, fileObj, mimeType, job);
-            if (putRes && putRes.id) {
-              payload.uploaded_drive_link = 'https://drive.google.com/file/d/' + putRes.id + '/view';
-              payload.uploaded_folder_path = sessRes.folderPath || '';
+            if (job.cancelled) return;
+
+            const uploadedFid = String((putRes && (putRes.drive_file_id || putRes.id)) || '').trim();
+            if (uploadedFid) {
+              payload.uploaded_drive_link = (putRes && putRes.drive_file_url)
+                ? putRes.drive_file_url
+                : ('https://drive.google.com/file/d/' + uploadedFid + '/view');
+              payload.uploaded_folder_path = uploadedFolderPath;
               uploadedDirect = true;
-              job.pct = 100;
-              job.status = 'done';
-              job.detailText = 'Selesai disimpan di ' + (sessRes.folderPath || 'LUPIS');
-              if (typeof renderArsipBgUploadDock_ === 'function') renderArsipBgUploadDock_();
             }
           }
         } catch (directErr) {
+          if (job.cancelled || (directErr && directErr.isCancelled)) return;
           if (fileObj.size > 25 * 1024 * 1024) {
             throw new Error('Gagal mengunggah PDF besar (>25 MB) langsung ke Drive: ' + (directErr && directErr.message ? directErr.message : String(directErr)));
           }
         }
 
+        if (job.cancelled) return;
+
         if (!uploadedDirect) {
-          setBusy('Mengirim PDF (Mode Kompatibel)...');
+          job.mode = 'compat';
+          job.percent = 45;
+          job.speedBps = 0;
+          job.detailText = 'Mengirim PDF (Mode Kompatibel)...';
+          renderArsipBgUploadDock_();
+
           const b64 = await new Promise(function(resolve, reject) {
             const fr = new FileReader();
             fr.onload = function() {
@@ -32614,26 +32657,124 @@
             fr.onerror = function() { reject(new Error('Gagal membaca file PDF.')); };
             fr.readAsDataURL(fileObj);
           });
+          if (job.cancelled) return;
           payload.fileData = b64;
           payload.fileMime = mimeType;
+          payload.mimeType = mimeType;
           payload.fileName = fileObj.name;
+          job.percent = 78;
+          job.detailText = 'Mengirim data & PDF ke server...';
+          updateArsipBgJobLiveDom_(job);
         }
       }
 
-      setBusy('Menyimpan ke Sheet LUPIS...');
-      const saveRes = await runGasLupisCall_('saveLupisRecord', payload, 'SAVE', setBusy);
-      clearBusy();
+      if (job.cancelled) return;
+
+      job.status = 'finalizing';
+      job.percent = 95;
+      job.speedBps = 0;
+      job.detailText = 'Menyimpan baris ke Sheet ' + (isLupis ? 'LUPIS' : 'Obat Kronis') + '...';
+      renderArsipBgUploadDock_();
+
+      const saveRes = isLupis
+        ? await runGasLupisCall_('saveLupisRecord', payload, 'SAVE', function(st) { setJobStatus(st, 96); })
+        : await runGasArsipCall_('saveObatKronisRecord', payload);
+
+      if (job.cancelled) return;
+
       if (saveRes && saveRes.success) {
-        if (modalBerkasLupisInst) modalBerkasLupisInst.hide();
-        loadLupisFromServer(false);
-        showInfoDialog(saveRes.message || 'Berkas LUPIS berhasil disimpan.', 'Berhasil Disimpan');
+        const finalFolder = saveRes.folderPath || uploadedFolderPath || '';
+        job.status = 'done';
+        job.percent = 100;
+        job.speedBps = 0;
+        job.detailText = 'Tersimpan' + (finalFolder ? (' · ' + finalFolder) : '');
+        renderArsipBgUploadDock_();
+
+        if (isLupis) {
+          if (saveRes.item) {
+            upsertLupisLocalItem_(saveRes.item, payload.row_number, payload.no_sep);
+          } else {
+            loadLupisFromServer(false);
+          }
+        } else {
+          if (saveRes.item) {
+            upsertKronisLocalItem_(saveRes.item, payload.row_number, payload.no_sep, payload.no_apotik);
+          } else {
+            loadObatKronisFromServer(false);
+          }
+        }
+
+        if (typeof showToast === 'function') {
+          showToast(saveRes.message || ('Berkas ' + (isLupis ? 'LUPIS' : 'Obat Kronis') + ' berhasil disimpan.'), 'success');
+        }
       } else {
-        showInfoDialog((saveRes && saveRes.message) || 'Gagal menyimpan berkas LUPIS.', 'Simpan Gagal');
+        throw new Error((saveRes && saveRes.message) || ('Gagal menyimpan berkas ' + (isLupis ? 'LUPIS' : 'Obat Kronis') + '.'));
       }
     } catch (err) {
-      clearBusy();
-      showInfoDialog('Gagal menyimpan berkas LUPIS:\n' + (err && err.message ? err.message : String(err)), 'Kendala Simpan LUPIS');
+      if (job.cancelled || (err && err.isCancelled)) return;
+      const errMsg = (err && err.message) ? err.message : String(err);
+      job.status = 'error';
+      job.speedBps = 0;
+      job.detailText = 'Gagal: ' + errMsg;
+      renderArsipBgUploadDock_();
+      if (typeof showToast === 'function') {
+        showToast('Gagal simpan ' + job.nomorSurat + ': ' + errMsg, 'danger');
+      }
     }
+  }
+
+  function simpanBerkasLupisModal(e) {
+    if (e) e.preventDefault();
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menyimpan data LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+
+    const payload = {
+      row_number: Number(document.getElementById('lp_row_number').value) || 0,
+      existing_link: String(document.getElementById('lp_existing_link').value || '').trim(),
+      jenis_layanan: String(document.getElementById('lp_jenis_layanan').value || '').trim(),
+      no_sep: String(document.getElementById('lp_no_sep').value || '').trim().toUpperCase(),
+      no_kartu: String(document.getElementById('lp_no_kartu').value || '').trim(),
+      nama_pasien: String(document.getElementById('lp_nama_pasien').value || '').trim().toUpperCase(),
+      tgl_entry: String(document.getElementById('lp_tgl_entry').value || '').trim() || new Date().toISOString().slice(0, 10),
+      by_tagihan: parseKronisTagihanClient_(document.getElementById('lp_by_tagihan').value),
+      note_kendala: String(document.getElementById('lp_note_kendala').value || '').trim(),
+      status_kelengkapan: String(document.getElementById('lp_status_kelengkapan').value || 'LENGKAP').trim(),
+      drive_kategori: String(document.getElementById('lp_drive_kategori').value || 'AUTO').trim(),
+      actorRole: currentUser ? currentUser.role : '',
+      actorUsername: currentUser ? currentUser.username : 'lupis'
+    };
+
+    if (!payload.jenis_layanan || !payload.no_sep || !payload.nama_pasien) {
+      showInfoDialog('Mohon lengkapi Jenis Layanan LUPIS, No. SEP/Kunjungan, dan Nama Pasien terlebih dahulu.', 'Data Belum Lengkap');
+      return;
+    }
+
+    const fileInp = document.getElementById('lp_file_upload');
+    const fileObj = (fileInp && fileInp.files && fileInp.files[0]) ? fileInp.files[0] : null;
+
+    // Mode pratinjau lokal (tanpa Apps Script)
+    if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+      const localSaved = normalizeLupisItemShape_(Object.assign({}, payload, {
+        row_number: payload.row_number || (_lupisList.length + 2),
+        link_gdrive: payload.existing_link || '',
+        updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+        updated_by: payload.actorUsername
+      }));
+      upsertLupisLocalItem_(localSaved, payload.row_number, payload.no_sep);
+      if (modalBerkasLupisInst) modalBerkasLupisInst.hide();
+      if (typeof showToast === 'function') {
+        showToast('Data LUPIS disimpan pada cache lokal pratinjau.', 'success');
+      }
+      return;
+    }
+
+    // Tutup modal segera dan jalankan upload + simpan secara paralel di latar belakang
+    if (fileInp) fileInp.value = '';
+    if (modalBerkasLupisInst) modalBerkasLupisInst.hide();
+
+    enqueueClinicalBgSaveJob_('LUPIS', payload, fileObj);
   }
 
   function toggleCepatStatusBerkasLupis(filteredIdx) {
@@ -36894,6 +37035,10 @@
         extraBtn = '<button type="button" class="abg-action-btn" onclick="if(typeof bukaModalUploadBanyakPdf===\'function\')bukaModalUploadBanyakPdf()">Lihat Detail</button> ';
       } else if (job.status === 'done' && jobKind === 'ARSIP_SURAT') {
         extraBtn = '<button type="button" class="abg-action-btn" onclick="openArsipFromBgDock_()">Lihat Arsip</button> ';
+      } else if (job.status === 'done' && jobKind === 'LUPIS') {
+        extraBtn = '<button type="button" class="abg-action-btn" onclick="openLupisFromBgDock_()">Lihat LUPIS</button> ';
+      } else if (job.status === 'done' && jobKind === 'KRONIS') {
+        extraBtn = '<button type="button" class="abg-action-btn" onclick="openKronisFromBgDock_()">Lihat Kronis</button> ';
       }
       const actionsHtml = isActive
         ? (extraBtn + '<button type="button" class="abg-action-btn is-danger" onclick="cancelArsipBgUploadJob(\'' + job.jobId + '\')">Batal</button>')
@@ -36956,6 +37101,18 @@
   function openArsipFromBgDock_() {
     if (typeof switchMainPage === 'function') {
       switchMainPage('ARSIP_SURAT', 'ARSIP_SURAT');
+    }
+  }
+
+  function openLupisFromBgDock_() {
+    if (typeof switchMainPage === 'function') {
+      switchMainPage('LUPIS', 'LUPIS');
+    }
+  }
+
+  function openKronisFromBgDock_() {
+    if (typeof switchMainPage === 'function') {
+      switchMainPage('KRONIS', 'OBAT_KRONIS');
     }
   }
 
