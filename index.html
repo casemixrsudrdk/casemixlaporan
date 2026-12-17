@@ -7104,13 +7104,19 @@
                   <span class="small text-muted mono-num" id="lp-table-count-label">(0 berkas)</span>
                 </div>
                 <small class="text-muted d-block mt-1">
-                  Sheet <b>LUPIS</b> (<b>Jenis Layanan, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note</b>) · Mencakup <b>Ambulans</b>, Alat Bantu Kesehatan, Kantong Darah, CAPD · Folder Drive <code>LUPIS / [Reguler|Susulan|Pending] / YYYY / YYYY-MM / Tanggal</code> (Bebas Ukuran PDF).
+                  Sheet <b>LUPIS</b> (<b>Jenis Layanan, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note</b>) · Mencakup <b>Ambulans</b>, Alat Bantu Kesehatan, Kantong Darah, CAPD · Folder Drive <code>LUPIS / [Jenis Layanan] / [Reguler|Susulan|Pending] / YYYY / YYYY-MM / Tanggal</code> (Bebas Ukuran PDF).
                 </small>
               </div>
 
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <button type="button" class="btn-donezo-primary py-1.5 px-3 lupis-mutasi-control" style="font-size:0.78rem; background:#4338ca; border-color:#4338ca;" onclick="bukaModalBerkasLupis(null)">
                   <i class="fa-solid fa-plus"></i> Tambah Berkas LUPIS
+                </button>
+                <button type="button" class="btn-donezo-primary py-1.5 px-3 lupis-mutasi-control" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalUploadFolderLupis()" title="Upload banyak folder / banyak PDF LUPIS sekaligus (bawaan Reguler untuk arsip Mei dst., jalan paralel di latar belakang)">
+                  <i class="fa-solid fa-folder-plus"></i> Upload Folder / PDF
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 lupis-mutasi-control" style="font-size:0.75rem; background:#ecfeff; border-color:#a5f3fc; color:#0e7490;" id="btnSinkronDriveLupis" onclick="sinkronDriveLupis()" title="Pindai khusus folder LUPIS di Google Drive untuk menautkan PDF &amp; membuat baris baru otomatis di Sheet LUPIS">
+                  <i class="fa-brands fa-google-drive"></i> Sinkron Drive LUPIS
                 </button>
                 <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 lupis-mutasi-control" style="font-size:0.76rem; background:#eef2ff; border-color:#c7d2fe; color:#3730a3; cursor:pointer;" title="Import / Perbarui file Rekap LUPIS (.xlsx / .xls / .csv) ke Sheet LUPIS">
                   <i class="fa-solid fa-file-import"></i> Import Rekap LUPIS
@@ -7122,7 +7128,7 @@
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasLupis()" title="Export Rekap Kelengkapan Berkas LUPIS beserta Tabel Jumlah Berkas per Tanggal ke Excel (.xlsx)">
                   <i class="fa-solid fa-file-excel text-success"></i> Export Rekap Excel
                 </button>
-                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 lupis-mutasi-control" style="font-size:0.75rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="bukaModalRapikanDriveMassal('LUPIS')" title="Migrasi & Rapikan file PDF LUPIS ke struktur LUPIS / [Reguler|Susulan|Pending] / Tahun / Bulan / Tanggal">
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 lupis-mutasi-control" style="font-size:0.75rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="bukaModalRapikanDriveMassal('LUPIS')" title="Migrasi &amp; Rapikan file PDF LUPIS ke struktur LUPIS / [Jenis Layanan] / [Reguler|Susulan|Pending] / Tahun / Bulan / Tanggal">
                   <i class="fa-solid fa-folder-tree text-primary"></i> Migrasi Drive LUPIS
                 </button>
                 <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 lupis-mutasi-control" style="font-size:0.75rem; background:#fff1f2; border-color:#fecdd3; color:#be123c;" id="btnResetLupisSheet" onclick="kosongkanSemuaBerkasLupis()" title="Kosongkan / Reset seluruh baris di Sheet LUPIS sebelum import ulang">
@@ -11046,9 +11052,9 @@
                 <label class="form-label fw-bold text-primary">Mode Kategori Folder Drive (LUPIS)</label>
                 <select id="lp_drive_kategori" class="form-select form-select-sm fw-bold" onchange="updateLupisDrivePathPreview()">
                   <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan)</option>
-                  <option value="REGULER">Folder Reguler (LUPIS / Reguler / Tahun / YYYY-MM / Tanggal)</option>
-                  <option value="SUSULAN">Folder Susulan (LUPIS / Susulan / Tahun / YYYY-MM / Tanggal)</option>
-                  <option value="PENDING">Folder Pending (LUPIS / Pending / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="REGULER">Folder Reguler (LUPIS / [Layanan] / Reguler / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="SUSULAN">Folder Susulan (LUPIS / [Layanan] / Susulan / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="PENDING">Folder Pending (LUPIS / [Layanan] / Pending / Tahun / YYYY-MM / Tanggal)</option>
                 </select>
               </div>
 
@@ -11063,7 +11069,7 @@
 
               <div class="col-md-12">
                 <div id="lp_drive_path_preview" class="p-2 rounded-3 border bg-light small mono-num text-secondary">
-                  Folder Drive: <b>LUPIS / [Reguler | Susulan | Pending] / Tahun / YYYY-MM / Tanggal / No_SEP.pdf</b>
+                  Folder Drive: <b>LUPIS / [Jenis Layanan] / [Reguler | Susulan | Pending] / Tahun / YYYY-MM / Tanggal / No_SEP.pdf</b>
                 </div>
               </div>
 
@@ -11095,6 +11101,163 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL UPLOAD BANYAK FOLDER / BANYAK PDF LUPIS (PARALEL DI LATAR BELAKANG) -->
+<div class="modal fade" id="modalUploadFolderLupis" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px; overflow:hidden;">
+      <div class="modal-header text-white" style="background:linear-gradient(135deg, #0f766e 0%, #115e59 100%);">
+        <div>
+          <h6 class="modal-title fw-bold mb-0">
+            <i class="fa-solid fa-folder-plus me-2"></i>Upload Banyak Folder / Banyak PDF Berkas LUPIS
+          </h6>
+          <div class="small opacity-75">
+            Struktur tujuan: <code>LUPIS / [Jenis Layanan] / [Kategori] / YYYY / YYYY-MM / YYYY-MM-DD / [NoSEP].pdf</code> · Terisolasi penuh dari CBGS
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-3" style="background:#f8fafc;">
+        <div class="modal-bento-card p-3 mb-3">
+          <div class="row g-2.5 align-items-end">
+            <div class="col-lg-4 col-md-6">
+              <label class="form-label fw-bold text-dark mb-1">1. Pilih Sumber Berkas dari Komputer</label>
+              <div class="d-flex flex-wrap gap-2">
+                <label class="btn btn-sm fw-bold text-white mb-0" style="background:#0f766e; border-color:#0f766e; cursor:pointer;">
+                  <i class="fa-solid fa-folder-open me-1"></i> Pilih Folder (Banyak Subfolder)
+                  <input type="file" id="lp_bulk_folder_input" class="d-none" webkitdirectory directory multiple onchange="onSelectLupisBulkFiles_(event)">
+                </label>
+                <label class="btn btn-sm btn-outline-primary fw-bold mb-0" style="cursor:pointer;">
+                  <i class="fa-solid fa-file-pdf me-1"></i> Pilih Banyak PDF
+                  <input type="file" id="lp_bulk_files_input" class="d-none" accept=".pdf,application/pdf" multiple onchange="onSelectLupisBulkFiles_(event)">
+                </label>
+              </div>
+              <div class="form-text small">Bisa langsung pilih folder induk (mis. <code>Ambulans/Mei 2026/...</code> atau <code>LUPIS/</code>). File non-PDF diabaikan otomatis.</div>
+            </div>
+
+            <div class="col-lg-3 col-md-6">
+              <label class="form-label fw-bold text-primary mb-1">2. Kategori Folder Drive</label>
+              <select id="lp_bulk_drive_kategori" class="form-select form-select-sm fw-bold" onchange="recomputeLupisBulkPreview_()">
+                <option value="REGULER" selected>Reguler (Disarankan — Arsip Mei dst.)</option>
+                <option value="SUSULAN">Susulan</option>
+                <option value="PENDING">Pending</option>
+                <option value="AUTO">Otomatis (Sesuai Bulan Berjalan)</option>
+              </select>
+              <div class="form-text small">Bawaan <b>Reguler</b> agar berkas bulan Mei dst. tidak pindah ke Susulan.</div>
+            </div>
+
+            <div class="col-lg-3 col-md-6">
+              <label class="form-label fw-bold mb-1">3. Jenis Layanan Bawaan</label>
+              <input type="text" id="lp_bulk_default_layanan" list="lupisJenisLayananDatalist" class="form-control form-control-sm fw-bold" value="Ambulans" placeholder="Contoh: Ambulans, Kacamata..." oninput="recomputeLupisBulkPreview_()">
+              <div class="form-text small">Otomatis pakai nama subfolder jika folder menyebut layanan.</div>
+            </div>
+
+            <div class="col-lg-2 col-md-6">
+              <label class="form-label fw-bold mb-1">4. Tgl Cadangan</label>
+              <input type="date" id="lp_bulk_fallback_date" class="form-control form-control-sm mono-num" onchange="recomputeLupisBulkPreview_()">
+              <div class="form-text small">Jika folder &amp; SEP tanpa tanggal.</div>
+            </div>
+
+            <div class="col-12">
+              <div class="d-flex flex-wrap gap-1 align-items-center">
+                <span class="small text-muted me-1" style="font-size:0.7rem;">Layanan Bawaan Cepat:</span>
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Ambulans')">Ambulans</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Kacamata')">Kacamata</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Alat Bantu Dengar')">Alat Bantu Dengar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Prothesa Alat Gerak')">Prothesa Alat Gerak</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Prothesa Gigi')">Prothesa Gigi</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Korset Tulang Belakang')">Korset</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Collar Neck')">Collar Neck</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Kruk')">Kruk</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('Kantong Darah')">Kantong Darah</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="setLupisBulkDefaultServiceChip_('CAPD')">CAPD</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-3 col-6">
+            <div class="p-2.5 rounded-3 border bg-white">
+              <div class="small text-muted fw-semibold" style="font-size:0.7rem;">TOTAL FILE PDF</div>
+              <div class="fw-bold fs-5 mono-num text-dark" id="lp_bulk_kpi_total">0</div>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-2.5 rounded-3 border bg-white">
+              <div class="small text-muted fw-semibold" style="font-size:0.7rem;">COCOK SHEET LUPIS</div>
+              <div class="fw-bold fs-5 mono-num text-success" id="lp_bulk_kpi_match">0</div>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-2.5 rounded-3 border bg-white">
+              <div class="small text-muted fw-semibold" style="font-size:0.7rem;">BARIS BARU OTOMATIS</div>
+              <div class="fw-bold fs-5 mono-num text-primary" id="lp_bulk_kpi_new">0</div>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-2.5 rounded-3 border bg-white">
+              <div class="small text-muted fw-semibold" style="font-size:0.7rem;">TOTAL UKURAN</div>
+              <div class="fw-bold fs-5 mono-num text-secondary" id="lp_bulk_kpi_size">0 MB</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-bento-card p-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="fw-bold text-dark" style="font-size:0.84rem;">
+              <i class="fa-solid fa-table-list me-1.5 text-teal"></i>Pratinjau Deteksi Folder, Layanan, Tanggal &amp; Tujuan Drive
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <input type="text" id="lp_bulk_search_input" class="form-control form-control-sm" style="width:220px;" placeholder="Cari No. SEP / folder / layanan..." oninput="renderLupisBulkPreviewTable_()">
+              <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.72rem;" onclick="clearLupisBulkQueue_()">
+                <i class="fa-regular fa-trash-can"></i> Kosongkan Daftar
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.76rem;">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th style="width:36px;">#</th>
+                  <th>File &amp; Subfolder Asal</th>
+                  <th style="width:170px;">No. SEP</th>
+                  <th style="width:155px;">Jenis Layanan</th>
+                  <th style="width:132px;">Tgl Entry</th>
+                  <th style="width:120px;">Sheet LUPIS</th>
+                  <th>Target Folder Drive</th>
+                  <th style="width:40px;"></th>
+                </tr>
+              </thead>
+              <tbody id="lp_bulk_preview_tbody">
+                <tr>
+                  <td colspan="8" class="text-center text-muted py-4">
+                    Pilih folder (termasuk banyak subfolder bulan/tanggal sekaligus) atau banyak file PDF LUPIS di atas untuk melihat pratinjau.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="lp_bulk_truncation_note" class="small text-muted mt-2 d-none"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+          <i class="fa-solid fa-bolt text-success me-1"></i>Setelah mulai, modal otomatis tertutup &amp; upload berjalan <b>3x paralel di latar belakang</b> (pojok kanan bawah).
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn-donezo-outline" data-bs-dismiss="modal">Batal</button>
+          <button type="button" id="btnStartLupisBulkUpload" class="btn-donezo-primary" style="background:#0f766e; border-color:#0f766e;" disabled onclick="mulaiUploadFolderLupisBg_()">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Mulai Upload di Latar Belakang (0 PDF)
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -32374,9 +32537,27 @@
     onLupisNoteInputChangedUI();
   }
 
+  function sanitizeLupisServiceFolderClient_(rawJenis) {
+    const s = String(rawJenis || '').trim();
+    if (!s || s === '-' || /^UMUM$/i.test(s)) return 'Umum';
+    const low = s.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/ambulans|ambulance|ambulan/.test(low)) return 'Ambulans';
+    if (/kacamata|kaca mata/.test(low)) return 'Kacamata';
+    if (/alat bantu dengar|\babd\b/.test(low)) return 'Alat Bantu Dengar';
+    if (/prothesa alat gerak|protesa alat gerak|prosthesis/.test(low)) return 'Prothesa Alat Gerak';
+    if (/prothesa gigi|protesa gigi|gigi palsu/.test(low)) return 'Prothesa Gigi';
+    if (/korset/.test(low)) return 'Korset Tulang Belakang';
+    if (/collar\s*neck|penyangga leher/.test(low)) return 'Collar Neck';
+    if (/\bkruk\b|tongkat/.test(low)) return 'Kruk';
+    if (/kantong darah|\bpmi\b|transfusi/.test(low)) return 'Kantong Darah';
+    if (/\bcapd\b|dialisis peritoneal/.test(low)) return 'CAPD';
+    return s.replace(/[\/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Umum';
+  }
+
   function updateLupisDrivePathPreview() {
     const previewEl = document.getElementById('lp_drive_path_preview');
     if (!previewEl) return;
+    const jenisLayanan = sanitizeLupisServiceFolderClient_((document.getElementById('lp_jenis_layanan') || {}).value || '');
     const noSep = String((document.getElementById('lp_no_sep') || {}).value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'No_SEP';
     const tgl = String((document.getElementById('lp_tgl_entry') || {}).value || '').trim() || new Date().toISOString().slice(0, 10);
     const katMode = String((document.getElementById('lp_drive_kategori') || {}).value || 'AUTO').toUpperCase();
@@ -32394,7 +32575,7 @@
       if (stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal)) folderKat = 'Pending';
       else if (ym < nowYm) folderKat = 'Susulan';
     }
-    previewEl.innerHTML = 'Folder Drive: <b>LUPIS / ' + folderKat + ' / ' + tahun + ' / ' + ym + ' / ' + tgl + ' / ' + escapeHtmlUI(noSep) + '.pdf</b>';
+    previewEl.innerHTML = 'Folder Drive: <b>LUPIS / ' + escapeHtmlUI(jenisLayanan) + ' / ' + folderKat + ' / ' + tahun + ' / ' + ym + ' / ' + tgl + ' / ' + escapeHtmlUI(noSep) + '.pdf</b>';
   }
 
   function bukaModalBerkasLupis(filteredIdx) {
@@ -32600,6 +32781,7 @@
           totalBytes: fileObj.size,
           mimeType: mimeType,
           noSep: payload.no_sep,
+          jenisLayanan: payload.jenis_layanan || '',
           tglEntry: payload.tgl_entry,
           driveKategori: payload.drive_kategori || 'AUTO',
           isPendingHint: isPendingHint,
@@ -33101,6 +33283,660 @@
       }
     };
     reader.readAsArrayBuffer(file);
+  }
+
+  // ============================================================================
+  // UPLOAD BANYAK FOLDER / BANYAK PDF LUPIS + SINKRON DRIVE LUPIS
+  // ============================================================================
+  let modalUploadFolderLupisInst = null;
+  let _lupisBulkItems = [];
+  let _lupisBulkRunActive = false;
+
+  function extractLupisClientSep_(rawName) {
+    const clean = String(rawName || '').trim();
+    const dot = clean.lastIndexOf('.');
+    const stem = (dot !== -1 ? clean.substring(0, dot) : clean).trim().toUpperCase();
+    const mBpjs = stem.match(/\b(\d{4}[A-Z]\d{7}[A-Z]\d{6})\b/);
+    if (mBpjs) return mBpjs[1];
+    return stem.split('_REV')[0].replace(/\s*\(\d+\)$/, '').replace(/[^A-Z0-9_-]/g, '') || 'BERKAS_LUPIS';
+  }
+
+  function extractLupisSepYearMonthClient_(noSep) {
+    const s = String(noSep || '').trim().toUpperCase();
+    const m = s.match(/^\d{4}[A-Z]\d{3}(\d{2})(\d{2})[A-Z]\d{6}$/);
+    if (!m) return null;
+    const mm = Number(m[1]);
+    const yy = Number(m[2]);
+    if (mm >= 1 && mm <= 12) {
+      return { year: 2000 + yy, month: mm };
+    }
+    return null;
+  }
+
+  function parseLupisClientFolderMeta_(relPath, fileName, fallbackDate, fallbackService) {
+    const rawParts = String(relPath || '').split(/[\/\\]+/).map(function(x) { return String(x || '').trim(); }).filter(Boolean);
+    // Buang segmen terakhir jika sama dengan nama file
+    const folderSegs = (rawParts.length > 0 && rawParts[rawParts.length - 1].toLowerCase() === String(fileName || '').toLowerCase())
+      ? rawParts.slice(0, -1)
+      : rawParts;
+
+    const noSep = extractLupisClientSep_(fileName);
+    const MONTH_MAP = {
+      JANUARI: 1, JAN: 1, JANUARY: 1,
+      FEBRUARI: 2, FEB: 2, FEBRUARY: 2, PEBRUARI: 2,
+      MARET: 3, MAR: 3, MARCH: 3,
+      APRIL: 4, APR: 4,
+      MEI: 5, MAY: 5,
+      JUNI: 6, JUN: 6, JUNE: 6,
+      JULI: 7, JUL: 7, JULY: 7,
+      AGUSTUS: 8, AGU: 8, AGS: 8, AUG: 8, AUGUST: 8,
+      SEPTEMBER: 9, SEP: 9, SEPT: 9,
+      OKTOBER: 10, OKT: 10, OCT: 10, OCTOBER: 10,
+      NOVEMBER: 11, NOV: 11, NOPEMBER: 11, NOP: 11,
+      DESEMBER: 12, DES: 12, DEC: 12, DECEMBER: 12
+    };
+    const MONTH_RE = /\b(JANUARI|FEBRUARI|PEBRUARI|MARET|APRIL|MEI|JUNI|JULI|AGUSTUS|SEPTEMBER|OKTOBER|NOVEMBER|NOPEMBER|DESEMBER|JANUARY|FEBRUARY|MARCH|MAY|JUNE|JULY|AUGUST|OCTOBER|DECEMBER|SEPT|JAN|FEB|MAR|APR|JUN|JUL|AGU|AGS|AUG|SEP|OKT|OCT|NOV|NOP|DES|DEC)\b/i;
+
+    const matchKnownSvc = function(seg) {
+      const low = String(seg || '').toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!low) return '';
+      if (/ambulans|ambulance|ambulan/.test(low)) return 'Ambulans';
+      if (/kacamata|kaca mata/.test(low)) return 'Kacamata';
+      if (/alat bantu dengar|\babd\b/.test(low)) return 'Alat Bantu Dengar';
+      if (/prothesa alat gerak|protesa alat gerak|prosthesis/.test(low)) return 'Prothesa Alat Gerak';
+      if (/prothesa gigi|protesa gigi|gigi palsu/.test(low)) return 'Prothesa Gigi';
+      if (/korset/.test(low)) return 'Korset Tulang Belakang';
+      if (/collar\s*neck|penyangga leher/.test(low)) return 'Collar Neck';
+      if (/\bkruk\b|tongkat/.test(low)) return 'Kruk';
+      if (/kantong darah|\bpmi\b|transfusi/.test(low)) return 'Kantong Darah';
+      if (/\bcapd\b|dialisis peritoneal/.test(low)) return 'CAPD';
+      return '';
+    };
+
+    const isDateOrCatSeg = function(seg) {
+      const up = String(seg || '').trim().toUpperCase();
+      if (!up) return true;
+      if (/^(LUPIS|BERKAS[\s_-]?LUPIS|REGULER|REGULAR|SUSULAN|PENDING|CBGS|INA-?CBGS|OBAT[\s_-]?KRONIS|ARSIP[\s_-]?SURAT)$/.test(up)) return true;
+      if (/^20\d{2}$/.test(up)) return true;
+      if (/^20\d{2}[-_.\s\/]?(0[1-9]|1[0-2])([-_.\s\/]?(0[1-9]|[12]\d|3[01]))?$/.test(up)) return true;
+      if (/^(0?[1-9]|[12]\d|3[01])[-_.\s\/](0?[1-9]|1[0-2])[-_.\s\/]20\d{2}$/.test(up)) return true;
+      if (/^(TGL|TANGGAL|HARI|BULAN|BLN)?[\s._-]*(0?[1-9]|[12]\d|3[01])$/.test(up)) return true;
+      if (MONTH_RE.test(up)) {
+        const stripped = up.replace(MONTH_RE, '').replace(/20\d{2}/g, '').replace(/(BULAN|BLN|TGL|TANGGAL|TAHUN|THN|\d+)/g, '').replace(/[^A-Z]/g, '');
+        if (!stripped) return true;
+      }
+      return false;
+    };
+
+    let fullDate = '';
+    let foundYear = 0;
+    let foundMonth = 0;
+    let foundDay = 0;
+    let detectedSvc = '';
+    let lupisIdx = -1;
+
+    for (let i = 0; i < folderSegs.length; i++) {
+      const seg = folderSegs[i];
+      const up = seg.toUpperCase();
+      if (lupisIdx === -1 && /^(LUPIS|BERKAS[\s_-]?LUPIS)$/.test(up)) lupisIdx = i;
+      if (!detectedSvc) {
+        const k = matchKnownSvc(seg);
+        if (k) detectedSvc = k;
+      }
+      const mYmd = up.match(/(?:^|[^0-9])(20\d{2})[-_.\s](0?[1-9]|1[0-2])[-_.\s](0?[1-9]|[12]\d|3[01])(?:$|[^0-9])/);
+      if (mYmd) {
+        foundYear = Number(mYmd[1]); foundMonth = Number(mYmd[2]); foundDay = Number(mYmd[3]);
+        fullDate = mYmd[1] + '-' + String(foundMonth).padStart(2, '0') + '-' + String(foundDay).padStart(2, '0');
+        continue;
+      }
+      const mDmy = up.match(/(?:^|[^0-9])(0?[1-9]|[12]\d|3[01])[-_.\s](0?[1-9]|1[0-2])[-_.\s](20\d{2})(?:$|[^0-9])/);
+      if (mDmy) {
+        foundDay = Number(mDmy[1]); foundMonth = Number(mDmy[2]); foundYear = Number(mDmy[3]);
+        fullDate = mDmy[3] + '-' + String(foundMonth).padStart(2, '0') + '-' + String(foundDay).padStart(2, '0');
+        continue;
+      }
+      const mYm = up.match(/(?:^|[^0-9])(20\d{2})[-_.\s](0[1-9]|1[0-2])(?:$|[^0-9])/);
+      if (mYm) {
+        foundYear = Number(mYm[1]); foundMonth = Number(mYm[2]);
+        continue;
+      }
+      const mMw = up.match(MONTH_RE);
+      if (mMw) {
+        const mn = MONTH_MAP[mMw[1].toUpperCase()] || 0;
+        if (mn) foundMonth = mn;
+        const my = up.match(/\b(20\d{2})\b/);
+        if (my) foundYear = Number(my[1]);
+        const md = up.match(/(?:^|[^0-9])(0?[1-9]|[12]\d|3[01])\s+(?:JANUARI|FEBRUARI|PEBRUARI|MARET|APRIL|MEI|JUNI|JULI|AGUSTUS|SEPTEMBER|OKTOBER|NOVEMBER|NOPEMBER|DESEMBER|JANUARY|FEBRUARY|MARCH|MAY|JUNE|JULY|AUGUST|OCTOBER|DECEMBER|SEPT|JAN|FEB|MAR|APR|JUN|JUL|AGU|AGS|AUG|SEP|OKT|OCT|NOV|NOP|DES|DEC)\b/);
+        if (md) foundDay = Number(md[1]);
+        continue;
+      }
+      const mYr = up.match(/^(?:TAHUN[\s_-]*)?(20\d{2})$/);
+      if (mYr) { foundYear = Number(mYr[1]); continue; }
+      const mDay = up.match(/^(?:TGL|TANGGAL|HARI)?[\s._-]*(0?[1-9]|[12]\d|3[01])$/);
+      if (mDay) {
+        const nv = Number(mDay[1]);
+        if (foundMonth > 0) foundDay = nv;
+        else if (foundYear > 0 && nv >= 1 && nv <= 12) foundMonth = nv;
+        else foundDay = nv;
+      }
+    }
+
+    if (!detectedSvc && lupisIdx >= 0 && folderSegs[lupisIdx + 1] && !isDateOrCatSeg(folderSegs[lupisIdx + 1])) {
+      detectedSvc = sanitizeLupisServiceFolderClient_(folderSegs[lupisIdx + 1]);
+    }
+
+    const sepYm = extractLupisSepYearMonthClient_(noSep);
+    const normFb = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '').trim()) ? String(fallbackDate).trim() : new Date().toISOString().slice(0, 10);
+    let tglEntry = fullDate;
+    if (!tglEntry && foundMonth > 0) {
+      const yr = foundYear || (sepYm ? sepYm.year : Number(normFb.slice(0, 4)));
+      const maxD = new Date(yr, foundMonth, 0).getDate();
+      const dy = (foundDay >= 1 && foundDay <= maxD) ? foundDay : 1;
+      tglEntry = yr + '-' + String(foundMonth).padStart(2, '0') + '-' + String(dy).padStart(2, '0');
+    }
+    if (!tglEntry && sepYm) {
+      const maxD2 = new Date(sepYm.year, sepYm.month, 0).getDate();
+      const dy2 = (foundDay >= 1 && foundDay <= maxD2) ? foundDay : 1;
+      tglEntry = sepYm.year + '-' + String(sepYm.month).padStart(2, '0') + '-' + String(dy2).padStart(2, '0');
+    }
+    if (!tglEntry) tglEntry = normFb;
+
+    return {
+      noSep: noSep,
+      detectedService: detectedSvc,
+      jenisLayanan: detectedSvc || sanitizeLupisServiceFolderClient_(fallbackService || 'Ambulans'),
+      tglEntry: tglEntry,
+      folderTrailText: folderSegs.join(' / ')
+    };
+  }
+
+  function buildLupisBulkTargetPath_(item, katMode) {
+    const svc = sanitizeLupisServiceFolderClient_(item.jenisLayanan);
+    const tgl = /^\d{4}-\d{2}-\d{2}$/.test(item.tglEntry) ? item.tglEntry : new Date().toISOString().slice(0, 10);
+    const tahun = tgl.slice(0, 4);
+    const ym = tgl.slice(0, 7);
+    const nowYm = new Date().toISOString().slice(0, 7);
+    let kat = 'Reguler';
+    if (katMode === 'PENDING') kat = 'Pending';
+    else if (katMode === 'SUSULAN') kat = 'Susulan';
+    else if (katMode === 'REGULER') kat = 'Reguler';
+    else if (ym < nowYm) kat = 'Susulan';
+    return 'LUPIS / ' + svc + ' / ' + kat + ' / ' + tahun + ' / ' + ym + ' / ' + tgl + ' / ' + item.noSep + '.pdf';
+  }
+
+  function bukaModalUploadFolderLupis() {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat mengunggah banyak folder LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    const el = document.getElementById('modalUploadFolderLupis');
+    if (!el) return;
+    if (!modalUploadFolderLupisInst) modalUploadFolderLupisInst = new bootstrap.Modal(el);
+    const fbDateEl = document.getElementById('lp_bulk_fallback_date');
+    if (fbDateEl && !fbDateEl.value) fbDateEl.value = new Date().toISOString().slice(0, 10);
+    const katEl = document.getElementById('lp_bulk_drive_kategori');
+    if (katEl) katEl.value = 'REGULER';
+    recomputeLupisBulkPreview_();
+    modalUploadFolderLupisInst.show();
+  }
+
+  function setLupisBulkDefaultServiceChip_(label) {
+    const inp = document.getElementById('lp_bulk_default_layanan');
+    if (inp) {
+      inp.value = label;
+      recomputeLupisBulkPreview_();
+    }
+  }
+
+  function onSelectLupisBulkFiles_(ev) {
+    const files = Array.from((ev && ev.target && ev.target.files) || []);
+    if (ev && ev.target) ev.target.value = '';
+    if (!files.length) return;
+
+    const pdfFiles = files.filter(function(f) {
+      if (!f || !f.name) return false;
+      if (f.name.indexOf('.') === 0 || f.name.indexOf('~$') === 0) return false;
+      return /\.pdf$/i.test(f.name) || String(f.type || '').toLowerCase() === 'application/pdf';
+    });
+    if (!pdfFiles.length) {
+      showToast('Tidak ditemukan file PDF pada pilihan tersebut.', 'warning');
+      return;
+    }
+
+    const fallbackSvc = String((document.getElementById('lp_bulk_default_layanan') || {}).value || 'Ambulans').trim();
+    const fallbackDate = String((document.getElementById('lp_bulk_fallback_date') || {}).value || new Date().toISOString().slice(0, 10)).trim();
+
+    const existingSepKeys = {};
+    _lupisBulkItems.forEach(function(it) {
+      existingSepKeys[it.relPath + '|' + it.fileName + '|' + it.fileSize] = true;
+    });
+
+    pdfFiles.forEach(function(f) {
+      const relPath = f.webkitRelativePath || f.name;
+      const dedupKey = relPath + '|' + f.name + '|' + f.size;
+      if (existingSepKeys[dedupKey]) return;
+      existingSepKeys[dedupKey] = true;
+      const parsed = parseLupisClientFolderMeta_(relPath, f.name, fallbackDate, fallbackSvc);
+      _lupisBulkItems.push({
+        id: 'lb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        file: f,
+        fileName: f.name,
+        fileSize: f.size || 0,
+        relPath: relPath,
+        folderTrailText: parsed.folderTrailText,
+        noSep: parsed.noSep,
+        detectedService: parsed.detectedService,
+        jenisLayanan: parsed.jenisLayanan,
+        tglEntry: parsed.tglEntry,
+        userEditedService: false,
+        userEditedDate: false,
+        matchRow: null
+      });
+    });
+
+    recomputeLupisBulkPreview_();
+  }
+
+  function recomputeLupisBulkPreview_() {
+    const fallbackSvc = sanitizeLupisServiceFolderClient_((document.getElementById('lp_bulk_default_layanan') || {}).value || 'Ambulans');
+    const fallbackDate = String((document.getElementById('lp_bulk_fallback_date') || {}).value || new Date().toISOString().slice(0, 10)).trim();
+
+    const sepMap = {};
+    (_lupisList || []).forEach(function(row) {
+      const rawS = String(row.no_sep || '').trim().toUpperCase();
+      if (!rawS || rawS === '-') return;
+      const cleanS = rawS.replace(/[^A-Z0-9_-]/g, '');
+      const mBpjs = rawS.match(/\b(\d{4}[A-Z]\d{7}[A-Z]\d{6})\b/);
+      if (cleanS) sepMap[cleanS] = row;
+      if (mBpjs) sepMap[mBpjs[1]] = row;
+    });
+
+    let matchCnt = 0;
+    let newCnt = 0;
+    let totalBytes = 0;
+
+    _lupisBulkItems.forEach(function(item) {
+      totalBytes += item.fileSize || 0;
+      const match = sepMap[item.noSep] || null;
+      item.matchRow = match;
+      if (match) matchCnt++;
+      else newCnt++;
+
+      if (!item.userEditedService) {
+        if (item.detectedService) {
+          item.jenisLayanan = item.detectedService;
+        } else if (match && match.jenis_layanan && match.jenis_layanan !== '-' && String(match.jenis_layanan).toUpperCase() !== 'UMUM') {
+          item.jenisLayanan = sanitizeLupisServiceFolderClient_(match.jenis_layanan);
+        } else {
+          item.jenisLayanan = fallbackSvc;
+        }
+      }
+      if (!item.userEditedDate) {
+        const reparsed = parseLupisClientFolderMeta_(item.relPath, item.fileName, fallbackDate, fallbackSvc);
+        item.tglEntry = (match && /^\d{4}-\d{2}-\d{2}$/.test(match.tgl_entry) && !item.folderTrailText)
+          ? match.tgl_entry
+          : reparsed.tglEntry;
+      }
+    });
+
+    const elTot = document.getElementById('lp_bulk_kpi_total');
+    const elMat = document.getElementById('lp_bulk_kpi_match');
+    const elNew = document.getElementById('lp_bulk_kpi_new');
+    const elSz = document.getElementById('lp_bulk_kpi_size');
+    if (elTot) elTot.textContent = String(_lupisBulkItems.length);
+    if (elMat) elMat.textContent = String(matchCnt);
+    if (elNew) elNew.textContent = String(newCnt);
+    if (elSz) elSz.textContent = (totalBytes / (1024 * 1024)).toFixed(1) + ' MB';
+
+    const btnStart = document.getElementById('btnStartLupisBulkUpload');
+    if (btnStart) {
+      btnStart.disabled = _lupisBulkItems.length === 0 || _lupisBulkRunActive;
+      btnStart.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Mulai Upload di Latar Belakang (' + _lupisBulkItems.length + ' PDF)';
+    }
+
+    renderLupisBulkPreviewTable_();
+  }
+
+  function renderLupisBulkPreviewTable_() {
+    const tbody = document.getElementById('lp_bulk_preview_tbody');
+    const truncEl = document.getElementById('lp_bulk_truncation_note');
+    if (!tbody) return;
+    const katMode = String((document.getElementById('lp_bulk_drive_kategori') || {}).value || 'REGULER').toUpperCase();
+    const q = String((document.getElementById('lp_bulk_search_input') || {}).value || '').trim().toLowerCase();
+
+    const filtered = _lupisBulkItems.map(function(it, idx) { return { it: it, idx: idx }; }).filter(function(wrap) {
+      if (!q) return true;
+      const it = wrap.it;
+      return (it.noSep + ' ' + it.fileName + ' ' + it.folderTrailText + ' ' + it.jenisLayanan + ' ' + it.tglEntry).toLowerCase().indexOf(q) !== -1;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' +
+        (_lupisBulkItems.length ? 'Tidak ada berkas yang cocok dengan pencarian.' : 'Pilih folder (termasuk banyak subfolder bulan/tanggal sekaligus) atau banyak file PDF LUPIS di atas untuk melihat pratinjau.') +
+        '</td></tr>';
+      if (truncEl) truncEl.classList.add('d-none');
+      return;
+    }
+
+    const MAX_SHOW = 250;
+    const slice = filtered.slice(0, MAX_SHOW);
+    let html = '';
+    for (let i = 0; i < slice.length; i++) {
+      const it = slice[i].it;
+      const realIdx = slice[i].idx;
+      const targetPath = buildLupisBulkTargetPath_(it, katMode);
+      const badgeHtml = it.matchRow
+        ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Cocok Sheet</span>'
+        : '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Baris Baru</span>';
+      const subText = it.folderTrailText ? ('<div class="text-muted text-truncate" style="max-width:220px; font-size:0.68rem;" title="' + escapeHtmlUI(it.folderTrailText) + '"><i class="fa-regular fa-folder me-1"></i>' + escapeHtmlUI(it.folderTrailText) + '</div>') : '';
+
+      html += '<tr>' +
+        '<td class="mono-num text-muted">' + (i + 1) + '</td>' +
+        '<td><div class="fw-semibold text-truncate" style="max-width:220px;" title="' + escapeHtmlUI(it.fileName) + '">' + escapeHtmlUI(it.fileName) + '</div>' + subText + '</td>' +
+        '<td class="mono-num fw-bold text-dark">' + escapeHtmlUI(it.noSep) + '</td>' +
+        '<td><input type="text" list="lupisJenisLayananDatalist" class="form-control form-control-sm py-0.5 px-1.5" style="font-size:0.74rem;" value="' + escapeHtmlUI(it.jenisLayanan) + '" onchange="onEditLupisBulkRowField_(' + realIdx + ', \'jenisLayanan\', this.value)"></td>' +
+        '<td><input type="date" class="form-control form-control-sm mono-num py-0.5 px-1.5" style="font-size:0.74rem;" value="' + escapeHtmlUI(it.tglEntry) + '" onchange="onEditLupisBulkRowField_(' + realIdx + ', \'tglEntry\', this.value)"></td>' +
+        '<td>' + badgeHtml + '</td>' +
+        '<td class="mono-num text-secondary" style="font-size:0.69rem; word-break:break-all;">' + escapeHtmlUI(targetPath) + '</td>' +
+        '<td><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Hapus dari daftar" onclick="removeLupisBulkRow_(' + realIdx + ')"><i class="fa-solid fa-xmark"></i></button></td>' +
+      '</tr>';
+    }
+    tbody.innerHTML = html;
+
+    if (truncEl) {
+      if (filtered.length > MAX_SHOW) {
+        truncEl.textContent = 'Menampilkan ' + MAX_SHOW + ' dari ' + filtered.length + ' berkas PDF di pratinjau. Seluruh ' + _lupisBulkItems.length + ' berkas tetap akan diunggah.';
+        truncEl.classList.remove('d-none');
+      } else {
+        truncEl.classList.add('d-none');
+      }
+    }
+  }
+
+  function onEditLupisBulkRowField_(idx, field, val) {
+    if (!_lupisBulkItems[idx]) return;
+    if (field === 'jenisLayanan') {
+      _lupisBulkItems[idx].jenisLayanan = sanitizeLupisServiceFolderClient_(val);
+      _lupisBulkItems[idx].userEditedService = true;
+    } else if (field === 'tglEntry' && /^\d{4}-\d{2}-\d{2}$/.test(String(val || '').trim())) {
+      _lupisBulkItems[idx].tglEntry = String(val).trim();
+      _lupisBulkItems[idx].userEditedDate = true;
+    }
+    renderLupisBulkPreviewTable_();
+  }
+
+  function removeLupisBulkRow_(idx) {
+    if (idx < 0 || idx >= _lupisBulkItems.length) return;
+    _lupisBulkItems.splice(idx, 1);
+    recomputeLupisBulkPreview_();
+  }
+
+  function clearLupisBulkQueue_() {
+    _lupisBulkItems = [];
+    recomputeLupisBulkPreview_();
+  }
+
+  async function mulaiUploadFolderLupisBg_() {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat mengunggah berkas LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    if (!_lupisBulkItems.length || _lupisBulkRunActive) return;
+
+    const katMode = String((document.getElementById('lp_bulk_drive_kategori') || {}).value || 'REGULER').toUpperCase();
+    const queueItems = _lupisBulkItems.slice();
+    _lupisBulkItems = [];
+    recomputeLupisBulkPreview_();
+
+    if (modalUploadFolderLupisInst) modalUploadFolderLupisInst.hide();
+
+    _lupisBulkRunActive = true;
+    const totalCount = queueItems.length;
+    const totalBytesAll = queueItems.reduce(function(acc, it) { return acc + (it.fileSize || 0); }, 0);
+    const actorRole = currentUser ? currentUser.role : '';
+    const actorUsername = currentUser ? currentUser.username : 'lupis';
+
+    const activeXhrJobs = {};
+    const masterJob = {
+      jobId: 'lupis_bulk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      jobKind: 'LUPIS',
+      nomorSurat: 'LUPIS Massal · ' + totalCount + ' PDF (' + katMode + ')',
+      jenisLayanan: 'Upload Folder 3x Paralel',
+      fileName: '0/' + totalCount + ' selesai',
+      mode: 'direct',
+      status: 'uploading',
+      percent: 1,
+      loadedBytes: 0,
+      totalBytes: totalBytesAll,
+      speedBps: 0,
+      detailText: 'Memulai unggah paralel 3 berkas sekaligus...',
+      cancelled: false,
+      abortFn: function() {
+        masterJob.cancelled = true;
+        Object.keys(activeXhrJobs).forEach(function(k) {
+          try { if (activeXhrJobs[k] && typeof activeXhrJobs[k].abortFn === 'function') activeXhrJobs[k].abortFn(); } catch (eAb) {}
+        });
+      }
+    };
+
+    if (typeof bindArsipBgBeforeUnload_ === 'function') bindArsipBgBeforeUnload_();
+    arsipBgDockCollapsed_ = false;
+    arsipBgUploadJobs_.unshift(masterJob);
+    if (arsipBgUploadJobs_.length > 20) arsipBgUploadJobs_.length = 20;
+    renderArsipBgUploadDock_();
+    if (typeof showToast === 'function') {
+      showToast('Upload massal ' + totalCount + ' PDF LUPIS berjalan 3x paralel di latar belakang.', 'info');
+    }
+
+    const startWallMs = Date.now();
+    let nextIdx = 0;
+    let doneCount = 0;
+    let savedUpdatedTotal = 0;
+    let savedCreatedTotal = 0;
+    let failedCount = 0;
+    const loadedByIdx = {};
+    const pendingSheetBatch = [];
+    let isFlushingSheet = false;
+
+    const refreshMasterProgress_ = function(extraNote) {
+      let sumLoaded = 0;
+      Object.keys(loadedByIdx).forEach(function(k) { sumLoaded += loadedByIdx[k] || 0; });
+      const elapsedSec = Math.max(0.4, (Date.now() - startWallMs) / 1000);
+      masterJob.loadedBytes = Math.min(totalBytesAll, sumLoaded);
+      masterJob.speedBps = sumLoaded / elapsedSec;
+      const pct = totalBytesAll > 0
+        ? Math.min(98, Math.max(2, Math.round((sumLoaded / totalBytesAll) * 95)))
+        : Math.min(98, Math.round((doneCount / Math.max(1, totalCount)) * 95));
+      masterJob.percent = pct;
+      masterJob.fileName = doneCount + '/' + totalCount + ' selesai' + (failedCount ? (' · ' + failedCount + ' gagal') : '');
+      if (extraNote) masterJob.detailText = extraNote;
+      updateArsipBgJobLiveDom_(masterJob);
+    };
+
+    const flushBatchToSheet_ = async function(forceAll) {
+      if (isFlushingSheet && !forceAll) return;
+      while (isFlushingSheet) {
+        await new Promise(function(r) { setTimeout(r, 150); });
+      }
+      if (!pendingSheetBatch.length) return;
+      isFlushingSheet = true;
+      try {
+        while (pendingSheetBatch.length > 0 && (forceAll || pendingSheetBatch.length >= 12)) {
+          const chunk = pendingSheetBatch.splice(0, 15);
+          refreshMasterProgress_('Menyimpan ' + chunk.length + ' berkas ke Sheet LUPIS...');
+          const res = await runGasLupisCall_('batchSaveLupisUploadRecords', {
+            actorRole: actorRole,
+            actorUsername: actorUsername,
+            items: chunk
+          }, 'BATCH_SAVE');
+          if (res && res.success) {
+            savedUpdatedTotal += Number(res.updatedCount || 0);
+            savedCreatedTotal += Number(res.createdCount || 0);
+            if (Array.isArray(res.records) && res.records.length > 0) {
+              res.records.forEach(function(rec) {
+                upsertLupisLocalItem_(rec, rec.row_number, rec.no_sep);
+              });
+            }
+          }
+        }
+      } catch (eFlush) {
+        console.warn('Flush batch LUPIS error:', eFlush);
+      } finally {
+        isFlushingSheet = false;
+      }
+    };
+
+    const uploadSingleItem_ = async function(idx) {
+      const it = queueItems[idx];
+      if (!it || masterJob.cancelled) return;
+      const subJob = {
+        cancelled: false,
+        loadedBytes: 0,
+        totalBytes: it.fileSize || 0,
+        percent: 0,
+        speedBps: 0,
+        abortFn: null
+      };
+      activeXhrJobs[idx] = subJob;
+
+      // Override temporary progress monitor via timer polling subJob.loadedBytes
+      const pollTimer = setInterval(function() {
+        loadedByIdx[idx] = subJob.loadedBytes || 0;
+        refreshMasterProgress_('Mengunggah paralel: ' + it.noSep + ' (' + it.jenisLayanan + ')');
+      }, 300);
+
+      try {
+        const sessRes = await runGasLupisCall_('initLupisPdfDriveUploadSession', {
+          actorRole: actorRole,
+          fileName: it.fileName,
+          totalBytes: it.fileSize,
+          mimeType: it.file.type || 'application/pdf',
+          noSep: it.noSep,
+          jenisLayanan: it.jenisLayanan,
+          tglEntry: it.tglEntry,
+          driveKategori: katMode,
+          isPendingHint: katMode === 'PENDING',
+          origin: window.location.origin
+        }, 'INIT_UPLOAD');
+
+        if (masterJob.cancelled) return;
+        if (!sessRes || !sessRes.success || !sessRes.uploadUrl) {
+          throw new Error((sessRes && sessRes.message) || 'Sesi upload Drive gagal dibuat.');
+        }
+
+        const putRes = await uploadArsipDirectToDriveXhr_(sessRes.uploadUrl, it.file, it.file.type || 'application/pdf', subJob);
+        if (masterJob.cancelled) return;
+
+        const uploadedFid = String((putRes && (putRes.drive_file_id || putRes.id)) || '').trim();
+        if (!uploadedFid) {
+          throw new Error('ID file Google Drive tidak ditemukan setelah upload.');
+        }
+        const driveUrl = (putRes && putRes.drive_file_url)
+          ? putRes.drive_file_url
+          : ('https://drive.google.com/file/d/' + uploadedFid + '/view');
+
+        loadedByIdx[idx] = it.fileSize || 0;
+        doneCount++;
+        pendingSheetBatch.push({
+          no_sep: it.noSep,
+          jenis_layanan: it.jenisLayanan,
+          tgl_entry: it.tglEntry,
+          link_gdrive: driveUrl
+        });
+        refreshMasterProgress_('Selesai unggah ' + doneCount + '/' + totalCount + ' · ' + it.noSep);
+
+        if (pendingSheetBatch.length >= 12) {
+          flushBatchToSheet_(false);
+        }
+      } catch (eItem) {
+        if (!masterJob.cancelled) {
+          failedCount++;
+          loadedByIdx[idx] = it.fileSize || 0;
+          refreshMasterProgress_('Gagal pada ' + it.noSep + ': ' + (eItem && eItem.message ? eItem.message : String(eItem)));
+        }
+      } finally {
+        clearInterval(pollTimer);
+        delete activeXhrJobs[idx];
+      }
+    };
+
+    try {
+      const CONCURRENCY = 3;
+      const workers = [];
+      for (let w = 0; w < Math.min(CONCURRENCY, totalCount); w++) {
+        workers.push((async function() {
+          while (!masterJob.cancelled) {
+            const idx = nextIdx++;
+            if (idx >= totalCount) break;
+            await uploadSingleItem_(idx);
+          }
+        })());
+      }
+      await Promise.all(workers);
+
+      // Final flush sisa berkas ke Sheet LUPIS
+      if (pendingSheetBatch.length > 0) {
+        masterJob.status = 'finalizing';
+        renderArsipBgUploadDock_();
+        await flushBatchToSheet_(true);
+      }
+
+      if (masterJob.cancelled) {
+        masterJob.status = 'cancelled';
+        masterJob.detailText = 'Dibatalkan (' + doneCount + '/' + totalCount + ' sempat tersimpan).';
+      } else if (failedCount > 0 && doneCount === 0) {
+        masterJob.status = 'error';
+        masterJob.detailText = 'Semua berkas (' + failedCount + ') gagal diunggah.';
+      } else {
+        masterJob.status = 'done';
+        masterJob.percent = 100;
+        masterJob.loadedBytes = totalBytesAll;
+        masterJob.speedBps = 0;
+        masterJob.detailText = 'Selesai: ' + doneCount + ' PDF diunggah · ' + savedUpdatedTotal + ' cocok diperbarui · ' + savedCreatedTotal + ' baris baru' + (failedCount ? (' · ' + failedCount + ' gagal') : '');
+      }
+      renderArsipBgUploadDock_();
+      if (typeof showToast === 'function' && !masterJob.cancelled) {
+        showToast(masterJob.detailText, failedCount > 0 ? 'warning' : 'success');
+      }
+    } finally {
+      _lupisBulkRunActive = false;
+    }
+  }
+
+  async function sinkronDriveLupis() {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menjalankan Sinkron Drive LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    const btn = document.getElementById('btnSinkronDriveLupis');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan LUPIS...';
+    }
+    try {
+      const res = await runGasLupisCall_('syncLupisDriveFilesToSheet', {
+        actorRole: currentUser ? currentUser.role : '',
+        actorUsername: currentUser ? currentUser.username : 'lupis'
+      }, 'SYNC_DRIVE');
+
+      if (res && res.success) {
+        loadLupisFromServer(false);
+        showInfoDialog(
+          res.message || 'Sinkron Drive LUPIS selesai.',
+          'Sinkron Drive LUPIS Berhasil'
+        );
+      } else {
+        showInfoDialog((res && res.message) || 'Gagal menyinkronkan folder Drive LUPIS.', 'Sinkron LUPIS Gagal');
+      }
+    } catch (err) {
+      showInfoDialog('Error saat Sinkron Drive LUPIS: ' + (err && err.message ? err.message : String(err)), 'Error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml || '<i class="fa-brands fa-google-drive"></i> Sinkron Drive LUPIS';
+      }
+    }
   }
 
   // ============================================================================
