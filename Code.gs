@@ -9670,8 +9670,10 @@ function resolveFallbackTglAcuanFromSep_(noSep) {
 function classifyDriveTrailCategory_(trailUpper) {
   const u = String(trailUpper || '').trim().toUpperCase();
   const inKronis = Boolean(u && (/(?:^|\/|\s)OBAT[\s_-]*KRONIS(?:\/|\s|$)/.test(u) || u.indexOf('OBAT_KRONIS') !== -1));
-  const inLupis = Boolean(u && (/(?:^|\/|\s)LUPIS(?:\/|\s|$)/.test(u) || u.indexOf('/LUPIS') !== -1));
-  const inCbgs = Boolean(u && (/(?:^|\/|\s)CBGS(?:\/|\s|$)/.test(u) || u.indexOf('CBGS') !== -1));
+  const inLupis = Boolean(u && (/(?:^|\/|\s)(?:BERKAS[\s_-]*)?LUPIS(?:\/|\s|$)/.test(u) || u.indexOf('/LUPIS') !== -1 || u.indexOf('BERKAS_LUPIS') !== -1));
+  const inArsip = Boolean(u && (/(?:^|\/|\s)ARSIP[\s_-]*SURAT(?:\/|\s|$)/.test(u) || u.indexOf('ARSIP_SURAT') !== -1 || u.indexOf('ARSIP SURAT') !== -1));
+  const isNonCbgsDomain = Boolean(inKronis || inLupis || inArsip);
+  const inCbgs = Boolean(!isNonCbgsDomain && u && (/(?:^|\/|\s)CBGS(?:\/|\s|$)/.test(u) || u.indexOf('CBGS') !== -1));
   const inPending = Boolean(u && (/(?:^|\/|\s)PENDING(?:\/|\s|$)/.test(u) || u.indexOf('PENDING') !== -1));
   const inSusulan = Boolean(!inPending && u && (/(?:^|\/|\s)SUSULAN(?:\/|\s|$)/.test(u) || u.indexOf('SUSULAN') !== -1));
   const inReguler = Boolean(!inPending && !inSusulan && u && (/(?:^|\/|\s)REGULER(?:\/|\s|$)/.test(u) || u.indexOf('REGULER') !== -1));
@@ -9681,6 +9683,8 @@ function classifyDriveTrailCategory_(trailUpper) {
   return {
     inKronis: inKronis,
     inLupis: inLupis,
+    inArsip: inArsip,
+    isNonCbgsDomain: isNonCbgsDomain,
     inCbgs: inCbgs,
     inPending: inPending,
     inSusulan: inSusulan,
@@ -9695,6 +9699,8 @@ function inspectDriveFileLocationByUrlOrId_(fileOrIdOrUrl) {
     fileId: '',
     inKronis: false,
     inLupis: false,
+    inArsip: false,
+    isNonCbgsDomain: false,
     inCbgs: false,
     inPending: false,
     inSusulan: false,
@@ -9729,6 +9735,8 @@ function inspectDriveFileLocationByUrlOrId_(fileOrIdOrUrl) {
     const cls = classifyDriveTrailCategory_(trailUpper);
     res.inKronis = cls.inKronis;
     res.inLupis = cls.inLupis;
+    res.inArsip = cls.inArsip;
+    res.isNonCbgsDomain = cls.isNonCbgsDomain;
     res.inCbgs = cls.inCbgs;
     res.inPending = cls.inPending;
     res.inSusulan = cls.inSusulan;
@@ -9755,9 +9763,24 @@ function moveDriveFileToTargetFolder_(fileIdOrUrl, routingInfo, rootFolder, fold
       return { moved: false, protectedCrossSep: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
     }
 
-    // Proteksi keras pada CBGS: JANGAN PERNAH memindahkan file Reguler/Susulan ke Pending atau sebaliknya
+    // Proteksi keras lintas-domain (LUPIS / Obat_Kronis / Arsip_Surat vs CBGS) serta Reguler/Susulan vs Pending
     const curLoc = inspectDriveFileLocationByUrlOrId_(file);
-    if (!routingInfo.isKronisDomain) {
+    const targetDomUpper = String(routingInfo.folderDomain || '').trim().toUpperCase();
+    const targetIsLupis = Boolean(routingInfo.isLupisDomain || targetDomUpper === 'LUPIS');
+    const targetIsKronis = Boolean(routingInfo.isKronisDomain || targetDomUpper === 'OBAT_KRONIS');
+    const targetIsCbgs = !targetIsLupis && !targetIsKronis;
+
+    if (targetIsCbgs && curLoc.isNonCbgsDomain) {
+      return { moved: false, protectedCrossDomain: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+    }
+    if (targetIsLupis && (curLoc.inKronis || curLoc.inArsip)) {
+      return { moved: false, protectedCrossDomain: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+    }
+    if (targetIsKronis && (curLoc.inLupis || curLoc.inArsip)) {
+      return { moved: false, protectedCrossDomain: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
+    }
+
+    if (targetIsCbgs) {
       if ((curLoc.inReguler || curLoc.inSusulan) && routingInfo.isPendingFolder) {
         return { moved: false, protectedCrossCategory: true, url: 'https://drive.google.com/file/d/' + fileId + '/view' };
       }
@@ -11779,6 +11802,10 @@ function buildFastDriveClaimIndex_(rootFolders, options) {
 
   function registerCandidateFile_(key, fileUrl, score, trailUpper, rawFileName, fileId) {
     if (!key) return;
+    const trailCat = classifyDriveTrailCategory_(trailUpper);
+    // Isolasi penuh: berkas di dalam LUPIS, Obat_Kronis, dan Arsip_Surat dilarang masuk indeks CBGS
+    if (trailCat.isNonCbgsDomain) return;
+
     const prevScore = priorityScoreMap[key] || 0;
     if (score >= prevScore) {
       fileMap[key] = fileUrl;
@@ -11792,7 +11819,6 @@ function buildFastDriveClaimIndex_(rootFolders, options) {
       };
     }
 
-    const trailCat = classifyDriveTrailCategory_(trailUpper);
     const metaEntry = {
       url: fileUrl,
       score: score,
@@ -12003,7 +12029,7 @@ function buildFastDriveClaimIndex_(rootFolders, options) {
           rawFileName: fileName
         };
 
-        if (!skipSepMap && matchedClaimTrail !== null) {
+        if (!skipSepMap && matchedClaimTrail !== null && !classifyDriveTrailCategory_(trailUpper).isNonCbgsDomain) {
           const dotIdx = fileName.lastIndexOf('.');
           const rawName = (dotIdx !== -1 ? fileName.substring(0, dotIdx) : fileName).trim().toLowerCase();
           if (!rawName) continue;
@@ -12072,8 +12098,11 @@ function buildFastDriveClaimIndex_(rootFolders, options) {
 function ensureTargetHierarchicalFolderIdFast_(rootFolder, routingInfo, fastFolderIdCache, fastIndex, driveFolderCache) {
   if (!routingInfo) return '';
   const rootId = rootFolder ? rootFolder.getId() : '';
-  const domainSegment = String(routingInfo.folderDomain || (routingInfo.isKronisDomain ? 'Obat_Kronis' : 'CBGS')).trim();
-  const stageSegment = (!routingInfo.isKronisDomain && routingInfo.isPendingFolder && routingInfo.folderTahapPending) ? routingInfo.folderTahapPending : '';
+  const targetDomUpper = String(routingInfo.folderDomain || '').trim().toUpperCase();
+  const isLupis = Boolean(routingInfo.isLupisDomain || targetDomUpper === 'LUPIS');
+  const isKronis = Boolean(routingInfo.isKronisDomain || targetDomUpper === 'OBAT_KRONIS');
+  const domainSegment = String(routingInfo.folderDomain || (isLupis ? 'LUPIS' : (isKronis ? 'Obat_Kronis' : 'CBGS'))).trim();
+  const stageSegment = (!isKronis && !isLupis && routingInfo.isPendingFolder && routingInfo.folderTahapPending) ? routingInfo.folderTahapPending : '';
   const layananSegment = String(routingInfo.folderLayananName || '').trim();
   const cacheKey = [
     rootId,
@@ -12199,9 +12228,21 @@ function fastMoveDriveFilesBatch_(moveItems, primaryRootFolder, fastIndex, fastF
           continue;
         }
       }
-      if (meta && meta.trailUpper && !item.routingInfo.isKronisDomain) {
+      if (meta && meta.trailUpper) {
         const trailCls = classifyDriveTrailCategory_(meta.trailUpper);
-        if (((trailCls.inReguler || trailCls.inSusulan) && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder)) {
+        const itemDomUpper = String(item.routingInfo.folderDomain || '').trim().toUpperCase();
+        const itemIsLupis = Boolean(item.routingInfo.isLupisDomain || itemDomUpper === 'LUPIS');
+        const itemIsKronis = Boolean(item.routingInfo.isKronisDomain || itemDomUpper === 'OBAT_KRONIS');
+        const itemIsCbgs = !itemIsLupis && !itemIsKronis;
+
+        if ((itemIsCbgs && trailCls.isNonCbgsDomain) ||
+            (itemIsLupis && (trailCls.inKronis || trailCls.inArsip)) ||
+            (itemIsKronis && (trailCls.inLupis || trailCls.inArsip))) {
+          alreadyValidCount++;
+          results.push({ item: item, moved: false, alreadyValid: true, protectedCrossDomain: true, error: false });
+          continue;
+        }
+        if (itemIsCbgs && (((trailCls.inReguler || trailCls.inSusulan) && item.routingInfo.isPendingFolder) || (trailCls.inPending && !item.routingInfo.isPendingFolder))) {
           alreadyValidCount++;
           results.push({ item: item, moved: false, alreadyValid: true, protectedCrossCategory: true, error: false });
           continue;
@@ -12398,6 +12439,63 @@ function syncDriveFilesToSheet(actorRole) {
     }
   });
 
+  // Muat peta kepemilikan File ID dari Sheet LUPIS & Obat_Kronis agar tidak pernah tertaut ke CBGS
+  // dan agar berkas yang terlanjur berpindah ke CBGS dapat dikembalikan otomatis ke folder domain aslinya.
+  const nonCbgsOwnedMap = {};
+  try {
+    const sheetLupisSync = ss.getSheetByName(SHEET_LUPIS);
+    if (sheetLupisSync && sheetLupisSync.getLastRow() > 1) {
+      const lCol = Math.max(sheetLupisSync.getLastColumn(), LUPIS_HEADERS.length);
+      const lVals = sheetLupisSync.getRange(2, 1, sheetLupisSync.getLastRow() - 1, lCol).getDisplayValues();
+      for (let li = 0; li < lVals.length; li++) {
+        const lr = lVals[li];
+        const lUrl = findDriveLinkInRow_(lr, 8);
+        const lFid = extractDriveFileIdFromUrl_(lUrl);
+        if (!lFid) continue;
+        existingLinkFileIdSet[lFid] = true;
+        const lSep = String(lr[1] || '').trim() || 'BERKAS_LUPIS';
+        const lTgl = formatDateStr(lr[4], lSep) || new Date().toISOString().slice(0, 10);
+        const lNote = String(lr[6] || '').trim();
+        const lStatus = String(lr[7] || '').trim().toUpperCase();
+        const lIsPending = Boolean(lStatus === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(lNote));
+        nonCbgsOwnedMap[lFid] = {
+          domain: 'LUPIS',
+          fileId: lFid,
+          url: lUrl,
+          noSep: lSep,
+          routingInfo: resolveLupisDriveRouting_(lSep, lTgl, 'AUTO', lIsPending, '.pdf')
+        };
+      }
+    }
+  } catch (eReadLupisOwn) {}
+
+  try {
+    const sheetKronisSync = ss.getSheetByName(SHEET_KRONIS);
+    if (sheetKronisSync && sheetKronisSync.getLastRow() > 1) {
+      const kCol = Math.max(sheetKronisSync.getLastColumn(), 11);
+      const kVals = sheetKronisSync.getRange(2, 1, sheetKronisSync.getLastRow() - 1, kCol).getDisplayValues();
+      for (let ki = 0; ki < kVals.length; ki++) {
+        const kr = kVals[ki];
+        const kUrl = findDriveLinkInRow_(kr, 8);
+        const kFid = extractDriveFileIdFromUrl_(kUrl);
+        if (!kFid || nonCbgsOwnedMap[kFid]) continue;
+        existingLinkFileIdSet[kFid] = true;
+        const kSep = String(kr[1] || '').trim() || String(kr[0] || '').trim() || 'BERKAS_KRONIS';
+        const kTgl = formatDateStr(kr[4], kSep) || new Date().toISOString().slice(0, 10);
+        const kNote = String(kr[6] || '').trim();
+        const kStatus = String(kr[7] || '').trim().toUpperCase();
+        const kIsPending = Boolean(kStatus === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(kNote));
+        nonCbgsOwnedMap[kFid] = {
+          domain: 'OBAT_KRONIS',
+          fileId: kFid,
+          url: kUrl,
+          noSep: kSep,
+          routingInfo: resolveKronisDriveRouting_(kSep, kTgl, 'AUTO', kIsPending, '.pdf')
+        };
+      }
+    }
+  } catch (eReadKronisOwn) {}
+
   // 1. Indeks Kilat Google Drive via Drive REST API v3 (otomatis fallback ke DriveApp bila gagal)
   const fastIndex = buildFastDriveClaimIndex_(rootFolders, { targetFileIdSet: existingLinkFileIdSet, maxApiMs: 90000 });
   let fileMap = fastIndex.usedFastApi ? fastIndex.fileMap : {};
@@ -12416,6 +12514,10 @@ function syncDriveFilesToSheet(actorRole) {
   if (!fastIndex.usedFastApi) {
     function registerCandidateFile_(key, fileUrl, score, trailUpper, rawFileName, fileId) {
       if (!key) return;
+      const trailCat = classifyDriveTrailCategory_(trailUpper);
+      // Isolasi penuh: berkas di folder LUPIS, Obat_Kronis, dan Arsip_Surat tidak boleh masuk indeks CBGS
+      if (trailCat.isNonCbgsDomain) return;
+
       const prevScore = priorityScoreMap[key] || 0;
       if (score >= prevScore) {
         fileMap[key] = fileUrl;
@@ -12428,7 +12530,6 @@ function syncDriveFilesToSheet(actorRole) {
           fileId: fileId
         };
       }
-      const trailCat = classifyDriveTrailCategory_(trailUpper);
       const metaEntry = {
         url: fileUrl,
         score: score,
@@ -12470,6 +12571,10 @@ function syncDriveFilesToSheet(actorRole) {
       visitedFolderIds[fId] = true;
 
       const currentTrail = (pathTrail ? pathTrail + "/" : "") + String(folder.getName() || "").toUpperCase();
+      // Isolasi penuh: lewati subfolder LUPIS, Obat_Kronis, dan Arsip_Surat saat pemindaian CBGS
+      if (classifyDriveTrailCategory_(currentTrail).isNonCbgsDomain) {
+        return;
+      }
       const isInPendingFolder = currentTrail.includes("PENDING");
       const isInPendingBatch2 = isInPendingFolder && (
         currentTrail.includes("TAHAP_2") ||
@@ -12576,12 +12681,43 @@ function syncDriveFilesToSheet(actorRole) {
   let movedFilesCount = 0;
   let alreadyExactCount = 0;
   let skippedValidSheetLinkCount = 0;
+  let detachedNonCbgsLinksCount = 0;
+  let restoredNonCbgsFilesCount = 0;
   const driveFolderCache = {};
   const fastFolderIdCache = {};
   const primaryRootFolder = rootFolders[0];
   const existingSepSet = {};
   const pendingRelocateItems = [];
   const pendingRelocateSeenIds = {};
+  const restoredNonCbgsSeenIds = {};
+
+  function queueRestoreNonCbgsFile_(fileId, ownedEntry) {
+    if (!fileId || !ownedEntry || !ownedEntry.routingInfo || restoredNonCbgsSeenIds[fileId]) return;
+    const meta = fileMetaByIdMap[fileId] || null;
+    const curCat = meta ? classifyDriveTrailCategory_(meta.trailUpper) : inspectDriveFileLocationByUrlOrId_(fileId);
+    const alreadyInRightDomain =
+      (ownedEntry.domain === 'LUPIS' && curCat.inLupis) ||
+      (ownedEntry.domain === 'OBAT_KRONIS' && curCat.inKronis);
+    if (alreadyInRightDomain) return;
+
+    restoredNonCbgsSeenIds[fileId] = true;
+    if (fastIndex.usedFastApi) {
+      if (!pendingRelocateSeenIds[fileId]) {
+        pendingRelocateSeenIds[fileId] = true;
+        pendingRelocateItems.push({ fileId: fileId, routingInfo: ownedEntry.routingInfo, isNonCbgsRestore: true });
+      }
+    } else {
+      const resMove = moveDriveFileToTargetFolder_(fileId, ownedEntry.routingInfo, primaryRootFolder, driveFolderCache);
+      if (resMove && resMove.moved) {
+        restoredNonCbgsFilesCount++;
+        fileMetaByIdMap[fileId] = {
+          trailUpper: getExpectedTrailSuffix_(ownedEntry.routingInfo),
+          parentCount: 1,
+          rawFileName: (meta && meta.rawFileName) || ownedEntry.routingInfo.finalFileName
+        };
+      }
+    }
+  }
 
   // Verifikasi apakah Link_GDrive yang sudah tertera pada Sheet benar & sesuai dengan baris klaim
   function isExistingSheetLinkValidAndMatching_(
@@ -12597,8 +12733,12 @@ function syncDriveFilesToSheet(actorRole) {
     const fileId = extractDriveFileIdFromUrl_(currentLink);
     if (!fileId) return false;
 
+    // Tolak otomatis bila link di Sheet CBGS ternyata milik Sheet LUPIS/Obat_Kronis atau berada di folder non-CBGS
+    if (nonCbgsOwnedMap[fileId]) return false;
+
     const meta = fileMetaByIdMap[fileId] || null;
-    const cat = meta ? classifyDriveTrailCategory_(meta.trailUpper) : { inPending: false, inReguler: false };
+    const cat = meta ? classifyDriveTrailCategory_(meta.trailUpper) : { inPending: false, inReguler: false, isNonCbgsDomain: false };
+    if (cat.isNonCbgsDomain) return false;
 
     if (isPendingSheet) {
       if (isLegacyRegularLinkOnPending || cat.inReguler) return false;
@@ -12640,6 +12780,11 @@ function syncDriveFilesToSheet(actorRole) {
     const fileId = extractDriveFileIdFromUrl_(fileUrl);
     if (!fileId) return fileUrl;
 
+    // Proteksi keras: jangan pernah memindahkan file milik LUPIS / Obat_Kronis / Arsip_Surat ke folder CBGS
+    if (nonCbgsOwnedMap[fileId]) {
+      return fileUrl;
+    }
+
     const meta = fileMetaByIdMap[fileId];
     if (meta && meta.rawFileName) {
       const fileCanonSep = extractCanonicalBpjsSep(String(meta.rawFileName || '')).toLowerCase();
@@ -12665,6 +12810,9 @@ function syncDriveFilesToSheet(actorRole) {
 
     if (meta && meta.trailUpper) {
       const metaCat = classifyDriveTrailCategory_(meta.trailUpper);
+      if (metaCat.isNonCbgsDomain) {
+        return fileUrl;
+      }
       // Proteksi anti cross-move: jangan memindahkan file Reguler/Susulan ke Pending atau Pending ke Reguler/Susulan
       if (((metaCat.inReguler || metaCat.inSusulan) && routingInfo.isPendingFolder) || (metaCat.inPending && !routingInfo.isPendingFolder)) {
         return fileUrl;
@@ -12899,6 +13047,13 @@ function syncDriveFilesToSheet(actorRole) {
       } else {
         const curFileIdCheck = extractDriveFileIdFromUrl_(currentLink);
         const curMetaCheck = curFileIdCheck ? fileMetaByIdMap[curFileIdCheck] : null;
+        const ownedByNonCbgs = curFileIdCheck ? nonCbgsOwnedMap[curFileIdCheck] : null;
+        const isNonCbgsTrailLink = Boolean(curMetaCheck && classifyDriveTrailCategory_(curMetaCheck.trailUpper).isNonCbgsDomain);
+        const isLeakedNonCbgsLink = Boolean(currentLink && (ownedByNonCbgs || isNonCbgsTrailLink));
+        if (ownedByNonCbgs && curFileIdCheck) {
+          queueRestoreNonCbgsFile_(curFileIdCheck, ownedByNonCbgs);
+        }
+
         const curFileCanonSep = (curMetaCheck && curMetaCheck.rawFileName)
           ? extractCanonicalBpjsSep(String(curMetaCheck.rawFileName || '')).toLowerCase()
           : '';
@@ -12910,12 +13065,14 @@ function syncDriveFilesToSheet(actorRole) {
           linkChanged = true;
           sheetModified = true;
           updatedCount++;
-        } else if (isCrossSepMismatchedLink) {
-          // Lepaskan tautan PDF yang namanya milik No. SEP lain agar tidak tertempel silang atau memindahkan folder SEP lain
+          if (isLeakedNonCbgsLink) detachedNonCbgsLinksCount++;
+        } else if (isLeakedNonCbgsLink || isCrossSepMismatchedLink) {
+          // Lepaskan tautan PDF milik LUPIS / Obat_Kronis / Arsip_Surat atau SEP lain dari baris CBGS
           effectiveLink = "";
           row[idxLink] = "";
           linkChanged = true;
           sheetModified = true;
+          if (isLeakedNonCbgsLink) detachedNonCbgsLinksCount++;
         }
 
         // Hanya migrasikan PDF yang baru ditautkan (sebelumnya tidak ada) atau yang baru diperbaiki (tidak sesuai)
@@ -13048,7 +13205,9 @@ function syncDriveFilesToSheet(actorRole) {
 
       const currentPendFileId = extractDriveFileIdFromUrl_(currentLink);
       const currentPendMeta = currentPendFileId ? fileMetaByIdMap[currentPendFileId] : null;
-      const currentPendCat = currentPendMeta ? classifyDriveTrailCategory_(currentPendMeta.trailUpper) : { inPending: false, inReguler: false };
+      const currentPendCat = currentPendMeta ? classifyDriveTrailCategory_(currentPendMeta.trailUpper) : { inPending: false, inReguler: false, isNonCbgsDomain: false };
+      const pendOwnedByNonCbgs = currentPendFileId ? nonCbgsOwnedMap[currentPendFileId] : null;
+      const isPendLeakedNonCbgs = Boolean(currentLink && (pendOwnedByNonCbgs || currentPendCat.isNonCbgsDomain));
       const isLegacyRegularLinkOnPending = Boolean(
         currentLink && (
           currentPendCat.inReguler ||
@@ -13078,16 +13237,21 @@ function syncDriveFilesToSheet(actorRole) {
         alreadyExactCount++;
         skippedValidSheetLinkCount++;
       } else {
+        if (pendOwnedByNonCbgs && currentPendFileId) {
+          queueRestoreNonCbgsFile_(currentPendFileId, pendOwnedByNonCbgs);
+        }
         if (matchedPendUrl) {
           effectiveLink = matchedPendUrl;
           r[19] = matchedPendUrl;
           pModified = true;
           updatedCount++;
-        } else if (isLegacyRegularLinkOnPending) {
-          // Lepaskan tautan Reguler yang sempat tersalin ke Klaim_Pending agar terpisah total sampai ada PDF revisi
+          if (isPendLeakedNonCbgs) detachedNonCbgsLinksCount++;
+        } else if (isPendLeakedNonCbgs || isLegacyRegularLinkOnPending) {
+          // Lepaskan tautan non-CBGS (LUPIS/Kronis/Arsip) atau tautan Reguler warisan dari Klaim_Pending
           effectiveLink = "";
           r[19] = "";
           pModified = true;
+          if (isPendLeakedNonCbgs) detachedNonCbgsLinksCount++;
         }
 
         const effPendFileId = extractDriveFileIdFromUrl_(effectiveLink);
@@ -13142,6 +13306,18 @@ function syncDriveFilesToSheet(actorRole) {
     }
   }
 
+  // Pastikan seluruh berkas LUPIS & Obat_Kronis yang fisiknya sempat terlanjur pindah ke folder CBGS ikut dikembalikan
+  try {
+    const ownedNonCbgsIds = Object.keys(nonCbgsOwnedMap);
+    for (let oi = 0; oi < ownedNonCbgsIds.length; oi++) {
+      const oFid = ownedNonCbgsIds[oi];
+      const oMeta = fileMetaByIdMap[oFid];
+      if (oMeta && classifyDriveTrailCategory_(oMeta.trailUpper).inCbgs) {
+        queueRestoreNonCbgsFile_(oFid, nonCbgsOwnedMap[oFid]);
+      }
+    }
+  } catch (eScanRestore) {}
+
   // Eksekusi relokasi kilat batch awal hanya untuk berkas baru/tidak sesuai yang masuk antrean
   let remainingRelocateItems = pendingRelocateItems.slice();
   if (fastIndex.usedFastApi && pendingRelocateItems.length > 0) {
@@ -13157,6 +13333,14 @@ function syncDriveFilesToSheet(actorRole) {
     );
     movedFilesCount += fastBatchRes.movedCount;
     alreadyExactCount += fastBatchRes.alreadyValidCount;
+    if (Array.isArray(fastBatchRes.results)) {
+      for (let ri = 0; ri < fastBatchRes.results.length; ri++) {
+        const rr = fastBatchRes.results[ri];
+        if (rr && rr.moved && rr.item && rr.item.isNonCbgsRestore) {
+          restoredNonCbgsFilesCount++;
+        }
+      }
+    }
     remainingRelocateItems = pendingRelocateItems.slice(fastBatchRes.processedCount);
   }
   const remainingRelocateFileIds = remainingRelocateItems.map(function(it) { return it.fileId; });
@@ -13169,7 +13353,7 @@ function syncDriveFilesToSheet(actorRole) {
 
   SpreadsheetApp.flush();
 
-  if ((updatedCount > 0 || statusRefreshedCount > 0 || repairedCellsCount > 0 || movedFilesCount > 0) && typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
+  if ((updatedCount > 0 || statusRefreshedCount > 0 || repairedCellsCount > 0 || movedFilesCount > 0 || detachedNonCbgsLinksCount > 0) && typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
     try {
       syncSheetsToSupabaseAfterMutation_(ss, [SHEET_INAP, SHEET_JALAN, SHEET_PENDING]);
     } catch (eSbDriveSync) {}
@@ -13186,6 +13370,9 @@ function syncDriveFilesToSheet(actorRole) {
   const infoPendingDedup = (pendingDedupStats && (pendingDedupStats.trashedFolders > 0 || pendingDedupStats.renamedFolders > 0))
     ? (" | Folder duplikat CBGS/Pending dirapikan: " + pendingDedupStats.trashedFolders + " folder duplikat dihapus ke Trash & " + pendingDedupStats.movedFiles + " PDF dipindahkan aman")
     : "";
+  const infoNonCbgsRecovery = (detachedNonCbgsLinksCount > 0 || restoredNonCbgsFilesCount > 0)
+    ? (" | Isolasi Domain: " + detachedNonCbgsLinksCount + " tautan LUPIS/Kronis dilepas dari CBGS & " + restoredNonCbgsFilesCount + " file PDF dikembalikan ke folder LUPIS/Obat_Kronis")
+    : "";
   const infoTimeGuard = scanStoppedByTimeGuard ? " (Sebagian folder disimpan lebih dulu agar bebas timeout; klik sekali lagi untuk melanjutkan sisa folder)" : "";
 
   return {
@@ -13197,15 +13384,17 @@ function syncDriveFilesToSheet(actorRole) {
     movedFilesCount: movedFilesCount,
     alreadyExactCount: alreadyExactCount,
     skippedValidSheetLinkCount: skippedValidSheetLinkCount,
+    detachedNonCbgsLinksCount: detachedNonCbgsLinksCount,
+    restoredNonCbgsFilesCount: restoredNonCbgsFilesCount,
     remainingToRelocateCount: remainingToRelocateCount,
     remainingRelocateFileIds: remainingRelocateFileIds,
     statusRefreshedCount: statusRefreshedCount,
     scanStoppedByTimeGuard: scanStoppedByTimeGuard,
     pendingDedupStats: pendingDedupStats,
     message:
-      "Sinkronisasi selesai dalam " + elapsedSec + " detik (" + modeNote + ")! Terdeteksi " + totalDriveFiles + " berkas di Drive: " +
+      "Sinkronisasi selesai dalam " + elapsedSec + " detik (" + modeNote + ")! Terdeteksi " + totalDriveFiles + " berkas CBGS di Drive: " +
       updatedCount + " berkas baru/tidak sesuai ditautkan ke SEP dan " +
-      statusRefreshedCount + " status klaim diperbarui" + infoPendingDedup + infoMoved + infoExact + infoRepaired + infoTimeGuard + "."
+      statusRefreshedCount + " status klaim diperbarui" + infoNonCbgsRecovery + infoPendingDedup + infoMoved + infoExact + infoRepaired + infoTimeGuard + "."
   };
 }
 
@@ -13629,6 +13818,7 @@ function batchRelocateDriveFiles(options) {
   const seenFileIds = {};
   const pendingActiveSepSet = {};
   const regularSheetFileIds = {};
+  const nonCbgsOwnedFileIds = {};
   let skippedKonsulBayi = 0;
   let skippedValidSheetLinkCount = 0;
 
@@ -13636,6 +13826,19 @@ function batchRelocateDriveFiles(options) {
   const includeCbgsNonPending = (categoryFilter === 'ALL' || categoryFilter === 'CBGS' || categoryFilter === 'REGULER' || categoryFilter === 'SUSULAN');
   const includeKronis = (categoryFilter === 'ALL' || categoryFilter === 'OBAT_KRONIS' || categoryFilter === 'KRONIS');
   const includeLupis = (categoryFilter === 'ALL' || categoryFilter === 'LUPIS');
+
+  // Catat seluruh File ID milik Sheet LUPIS & Obat_Kronis terlebih dahulu agar CBGS tidak pernah mengklaim file non-CBGS
+  [sheetLupis, sheetKronis].forEach(function(ncSheet) {
+    if (!ncSheet || ncSheet.getLastRow() <= 1) return;
+    const lr = ncSheet.getLastRow();
+    const lc = Math.max(ncSheet.getLastColumn(), 11);
+    const vals = ncSheet.getRange(2, 1, lr - 1, lc).getDisplayValues();
+    for (let x = 0; x < vals.length; x++) {
+      const fUrl = findDriveLinkInRow_(vals[x], 8);
+      const fId = extractDriveFileIdFromUrl_(fUrl);
+      if (fId) nonCbgsOwnedFileIds[fId] = true;
+    }
+  });
 
   // Catat semua File ID milik sheet Reguler lebih dahulu agar file Reguler tidak pernah tersentuh oleh kandidat Pending
   [
@@ -13650,7 +13853,7 @@ function batchRelocateDriveFiles(options) {
     for (let x = 0; x < vals.length; x++) {
       const fUrl = findDriveLinkInRow_(vals[x], idxLk);
       const fId = extractDriveFileIdFromUrl_(fUrl);
-      if (fId) regularSheetFileIds[fId] = true;
+      if (fId && !nonCbgsOwnedFileIds[fId]) regularSheetFileIds[fId] = true;
     }
   });
 
@@ -13674,7 +13877,7 @@ function batchRelocateDriveFiles(options) {
 
       const linkUrl = findDriveLinkInRow_(r, 19);
       const fileId = extractDriveFileIdFromUrl_(linkUrl);
-      if (!fileId || seenFileIds[fileId] || regularSheetFileIds[fileId]) continue;
+      if (!fileId || seenFileIds[fileId] || regularSheetFileIds[fileId] || nonCbgsOwnedFileIds[fileId]) continue;
       if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
         skippedValidSheetLinkCount++;
         continue;
@@ -13738,7 +13941,7 @@ function batchRelocateDriveFiles(options) {
 
         const linkUrl = findDriveLinkInRow_(r, idxLink);
         const fileId = extractDriveFileIdFromUrl_(linkUrl);
-        if (!fileId || seenFileIds[fileId]) continue;
+        if (!fileId || seenFileIds[fileId] || nonCbgsOwnedFileIds[fileId]) continue;
         if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
           skippedValidSheetLinkCount++;
           continue;
