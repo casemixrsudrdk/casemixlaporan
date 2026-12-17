@@ -3949,7 +3949,7 @@
     }
 
     function parseSbUserRolesList_(rawRoleInput) {
-      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Notulen', 'Viewer (Read-Only)'];
+      const canonical = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Akses LUPIS', 'Notulen', 'Viewer (Read-Only)'];
       const parts = Array.isArray(rawRoleInput)
         ? rawRoleInput
         : String(rawRoleInput || '').split(/[,;/|+]+/);
@@ -3961,6 +3961,7 @@
         else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
         else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
         else if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) seen['Akses Kronis'] = true;
+        else if (s === 'akses lupis' || s === 'lupis' || s.indexOf('lupis') !== -1) seen['Akses LUPIS'] = true;
         else if (s === 'notulen' || s === 'notulensi' || s === 'notulis' || s === 'akses notulensi' || s.indexOf('notulen') !== -1 || s.indexOf('notulis') !== -1) seen['Notulen'] = true;
         else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
       });
@@ -5486,6 +5487,14 @@
             <span class="sidebar-count-pill" id="side-count-kronis">0</span>
           </button>
 
+          <button type="button" id="nav-side-lupis" class="sidebar-link" title="Kelengkapan Berkas LUPIS / Luar Paket INA-CBG (Sheet LUPIS)" onclick="switchMainPage('LUPIS', 'LUPIS'); closeMobileSidebar();">
+            <span class="sidebar-link-left">
+              <i class="fa-solid fa-kit-medical"></i>
+              <span>Berkas LUPIS</span>
+            </span>
+            <span class="sidebar-count-pill" id="side-count-lupis">0</span>
+          </button>
+
           <button type="button" id="nav-side-timeline" class="sidebar-link kronis-scoped-hidden" title="Timeline Kerja & Kalender Deadline Casemix" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA'); closeMobileSidebar();">
             <span class="sidebar-link-left">
               <i class="fa-regular fa-calendar-check"></i>
@@ -6400,6 +6409,11 @@
                   <span class="tab-label-txt">Berkas Kronis</span>
                   <span class="tab-count-txt" id="tab-count-kronis">(0)</span>
                 </button>
+                <button type="button" id="tab-view-lupis" class="view-tab-btn" title="Kelengkapan Berkas LUPIS / Luar Paket INA-CBG (Sheet LUPIS)" onclick="switchMainPage('LUPIS', 'LUPIS')">
+                  <i class="fa-solid fa-kit-medical" style="color:#4338ca;"></i>
+                  <span class="tab-label-txt">Berkas LUPIS</span>
+                  <span class="tab-count-txt" id="tab-count-lupis">(0)</span>
+                </button>
                 <button type="button" id="tab-view-notulensi" class="view-tab-btn" title="Notulensi Pertemuan Rapat Otomatis (Sheet Notulensi_Rapat)" onclick="switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT')">
                   <i class="fa-solid fa-microphone-lines" style="color:#0284c7;"></i>
                   <span class="tab-label-txt">Notulensi Rapat</span>
@@ -6885,6 +6899,217 @@
                 </button>
                 <span class="small fw-bold mono-num px-2" id="kr-page-num-badge">Hal 1 / 1</span>
                 <button type="button" class="btn-donezo-soft py-1 px-2.5" id="kr-btn-next" onclick="gantiHalamanKronis(1)">
+                  Berikutnya <i class="fa-solid fa-chevron-right"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL KHUSUS AKSES LUPIS: KELENGKAPAN BERKAS LUPIS / LUAR PAKET INA-CBG (SHEET: LUPIS) -->
+        <div id="panel-berkas-lupis" class="mb-4 d-none">
+          <!-- 4 Kartu Ringkasan KPI Rekap & Kelengkapan Berkas LUPIS -->
+          <div class="row g-2.5 mb-3">
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('ALL')" title="Klik untuk menampilkan seluruh berkas LUPIS">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-muted" style="font-size:0.68rem;">Total Berkas LUPIS</span>
+                  <span class="kpi-icon-sq" style="background:#e0e7ff; color:#4338ca; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-kit-medical"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num text-dark mt-1" id="lp-stat-total">0</div>
+                <div class="small text-muted" style="font-size:0.72rem;" id="lp-stat-pdf-sub">Sudah PDF Drive: 0 · Tanpa PDF: 0</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('ALL')" title="Total Akumulasi Biaya Tagihan LUPIS sesuai periode">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#4338ca;">Total Biaya Tagihan</span>
+                  <span class="kpi-icon-sq" style="background:#eef2ff; color:#4338ca; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-sack-dollar"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num mt-1" style="color:#3730a3;" id="lp-stat-tagihan">Rp 0</div>
+                <div class="small text-muted" style="font-size:0.72rem;" id="lp-stat-tagihan-avg">Rata-rata: Rp 0 / berkas</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('LENGKAP')" title="Klik untuk memfilter berkas LUPIS yang sudah LENGKAP">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Lengkap (Sudah PDF &amp; Cek)</span>
+                  <span class="kpi-icon-sq" style="background:#dcfce7; color:#15803d; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-circle-check"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num text-success mt-1" id="lp-stat-lengkap">0</div>
+                <div class="small text-success fw-semibold" style="font-size:0.72rem;" id="lp-stat-lengkap-pct">0% berkas LUPIS lengkap</div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('BELUM LENGKAP')" title="Klik untuk memfilter berkas LUPIS yang BELUM LENGKAP / Ada Note">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold text-danger" style="font-size:0.68rem;">Belum Lengkap / Ada Note</span>
+                  <span class="kpi-icon-sq" style="background:#fee2e2; color:#dc2626; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num text-danger mt-1" id="lp-stat-belum">0</div>
+                <div class="small text-danger" style="font-size:0.72rem;" id="lp-stat-belum-sub">Perlu tindak lanjut / kelengkapan berkas</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kartu Utama Filter, Rekap Harian & Tabel Rekap LUPIS -->
+          <div class="surface-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+              <div>
+                <div class="d-flex align-items-center gap-2">
+                  <h6 class="fw-bold mb-0 text-dark" style="font-size:1.02rem;">
+                    <i class="fa-solid fa-kit-medical me-2" style="color:#4338ca;"></i>
+                    Rekap &amp; Monitoring Kelengkapan Berkas LUPIS (Luar Paket INA-CBG)
+                  </h6>
+                  <span class="small text-muted mono-num" id="lp-table-count-label">(0 berkas)</span>
+                </div>
+                <small class="text-muted d-block mt-1">
+                  Sheet <b>LUPIS</b> (<b>Jenis Layanan, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note</b>) · Mencakup <b>Ambulans</b>, Alat Bantu Kesehatan, Kantong Darah, CAPD · Folder Drive <code>LUPIS / [Reguler|Susulan|Pending] / YYYY / YYYY-MM / Tanggal</code> (Bebas Ukuran PDF).
+                </small>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn-donezo-primary py-1.5 px-3 lupis-mutasi-control" style="font-size:0.78rem; background:#4338ca; border-color:#4338ca;" onclick="bukaModalBerkasLupis(null)">
+                  <i class="fa-solid fa-plus"></i> Tambah Berkas LUPIS
+                </button>
+                <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 lupis-mutasi-control" style="font-size:0.76rem; background:#eef2ff; border-color:#c7d2fe; color:#3730a3; cursor:pointer;" title="Import / Perbarui file Rekap LUPIS (.xlsx / .xls / .csv) ke Sheet LUPIS">
+                  <i class="fa-solid fa-file-import"></i> Import Rekap LUPIS
+                  <input type="file" id="excel_lupis_upload" accept=".xlsx, .xls, .csv" class="d-none" onchange="uploadExcelLupis(event)">
+                </label>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" onclick="unduhTemplateExcelLupis()" title="Unduh template Excel sesuai format Rekap LUPIS (JENIS LAYANAN, NO.SEP/KUNJUNGAN, NO KARTU, NAMA, TGL ENTRY, BY TAGIHAN, NOTE)">
+                  <i class="fa-solid fa-download text-secondary"></i> Template
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem; background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="exportExcelBerkasLupis()" title="Export Rekap Kelengkapan Berkas LUPIS beserta Tabel Jumlah Berkas per Tanggal ke Excel (.xlsx)">
+                  <i class="fa-solid fa-file-excel text-success"></i> Export Rekap Excel
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 lupis-mutasi-control" style="font-size:0.75rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="bukaModalRapikanDriveMassal('LUPIS')" title="Migrasi & Rapikan file PDF LUPIS ke struktur LUPIS / [Reguler|Susulan|Pending] / Tahun / Bulan / Tanggal">
+                  <i class="fa-solid fa-folder-tree text-primary"></i> Migrasi Drive LUPIS
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5 lupis-mutasi-control" style="font-size:0.75rem; background:#fff1f2; border-color:#fecdd3; color:#be123c;" id="btnResetLupisSheet" onclick="kosongkanSemuaBerkasLupis()" title="Kosongkan / Reset seluruh baris di Sheet LUPIS sebelum import ulang">
+                  <i class="fa-regular fa-trash-can"></i> Reset Sheet
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-2.5" style="font-size:0.75rem;" id="btnRefreshLupisSheet" onclick="loadLupisFromServer(true)" title="Tarik ulang data terbaru dari Sheet LUPIS di Google Spreadsheet">
+                  <i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Baris Filter Periode & Status Kelengkapan Berkas LUPIS -->
+            <div class="row g-2 align-items-end pb-3 mb-3 border-bottom">
+              <div class="col-xl-2 col-md-3 col-6">
+                <label class="form-label-xs">Tahun Entry</label>
+                <select id="lp-filter-tahun" class="form-select form-select-sm fw-semibold mono-num" onchange="onChangeFilterPeriodeLupis()">
+                  <option value="ALL">Semua Tahun</option>
+                </select>
+              </div>
+              <div class="col-xl-2 col-md-3 col-6">
+                <label class="form-label-xs">Bulan Entry</label>
+                <select id="lp-filter-bulan" class="form-select form-select-sm fw-semibold" onchange="onChangeFilterPeriodeLupis()">
+                  <option value="ALL">Semua Bulan</option>
+                  <option value="01">Januari</option>
+                  <option value="02">Februari</option>
+                  <option value="03">Maret</option>
+                  <option value="04">April</option>
+                  <option value="05">Mei</option>
+                  <option value="06">Juni</option>
+                  <option value="07">Juli</option>
+                  <option value="08">Agustus</option>
+                  <option value="09">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="col-xl-2 col-md-3 col-6">
+                <label class="form-label-xs">Tgl Entry</label>
+                <select id="lp-filter-hari" class="form-select form-select-sm fw-semibold mono-num" onchange="renderLupisPageUI(true)">
+                  <option value="ALL">Semua Tgl</option>
+                  <option value="01">Tgl 01</option><option value="02">Tgl 02</option><option value="03">Tgl 03</option><option value="04">Tgl 04</option><option value="05">Tgl 05</option>
+                  <option value="06">Tgl 06</option><option value="07">Tgl 07</option><option value="08">Tgl 08</option><option value="09">Tgl 09</option><option value="10">Tgl 10</option>
+                  <option value="11">Tgl 11</option><option value="12">Tgl 12</option><option value="13">Tgl 13</option><option value="14">Tgl 14</option><option value="15">Tgl 15</option>
+                  <option value="16">Tgl 16</option><option value="17">Tgl 17</option><option value="18">Tgl 18</option><option value="19">Tgl 19</option><option value="20">Tgl 20</option>
+                  <option value="21">Tgl 21</option><option value="22">Tgl 22</option><option value="23">Tgl 23</option><option value="24">Tgl 24</option><option value="25">Tgl 25</option>
+                  <option value="26">Tgl 26</option><option value="27">Tgl 27</option><option value="28">Tgl 28</option><option value="29">Tgl 29</option><option value="30">Tgl 30</option>
+                  <option value="31">Tgl 31</option>
+                </select>
+              </div>
+              <div class="col-xl-3 col-md-3 col-6">
+                <label class="form-label-xs">Filter Status / Note / PDF</label>
+                <select id="lp-filter-status" class="form-select form-select-sm fw-semibold" onchange="renderLupisPageUI(true)">
+                  <option value="ALL">Semua Status Kelengkapan</option>
+                  <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
+                  <option value="BELUM LENGKAP">BELUM LENGKAP / Ada Note</option>
+                  <option value="ADA_NOTE">Memiliki Catatan NOTE</option>
+                  <option value="SUDAH_PDF">Sudah Upload File PDF Drive</option>
+                  <option value="TANPA_PDF">Belum Upload File PDF Drive</option>
+                </select>
+              </div>
+              <div class="col-xl-3 col-md-12">
+                <label class="form-label-xs">Cari Jenis Layanan / SEP / No Kartu / Nama / Note</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                  <input type="text" id="lp-filter-search" class="form-control" placeholder="Ambulans, Kacamata, No SEP, Nama..." oninput="renderLupisPageUI(true)">
+                  <button type="button" class="btn btn-outline-secondary" onclick="resetFilterBerkasLupis()" title="Reset semua filter LUPIS">
+                    <i class="fa-solid fa-rotate-left"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Rekap Jumlah Berkas per Tanggal Entry (Klik chip tanggal untuk memfilter harian) -->
+            <div class="p-2.5 rounded-3 border bg-light mb-3" id="lp-daily-rekap-box">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
+                <span class="small fw-bold text-dark"><i class="fa-regular fa-calendar-days me-1.5" style="color:#4338ca;"></i>Ringkasan Jumlah Berkas LUPIS per Tanggal Entry</span>
+                <span class="small text-muted" id="lp-daily-rekap-meta">Klik tanggal untuk memfilter harian</span>
+              </div>
+              <div class="d-flex flex-wrap gap-1.5" id="lp-daily-rekap-strip">
+                <span class="small text-muted">Belum ada data LUPIS pada periode ini.</span>
+              </div>
+            </div>
+
+            <!-- Tabel Utama Rekap & Kelengkapan Berkas LUPIS -->
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0" style="font-size:0.8rem;">
+                <thead style="background:#f8fafc;">
+                  <tr>
+                    <th class="text-center" style="width:46px;">NO</th>
+                    <th style="min-width:165px;">JENIS LAYANAN</th>
+                    <th style="min-width:175px;">NO.SEP / KUNJUNGAN</th>
+                    <th style="min-width:125px;">NO KARTU</th>
+                    <th style="min-width:190px;">NAMA PASIEN</th>
+                    <th class="text-center" style="min-width:105px;">TGL ENTRY</th>
+                    <th class="text-end" style="min-width:120px;">BY TAGIHAN</th>
+                    <th style="min-width:230px;">NOTE</th>
+                    <th class="text-center" style="min-width:170px;">STATUS &amp; PDF DRIVE</th>
+                    <th class="text-center" style="width:130px;">AKSI</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-berkas-lupis">
+                  <tr>
+                    <td colspan="10" class="text-center py-4 text-muted">Memuat data kelengkapan berkas LUPIS...</td>
+                  </tr>
+                </tbody>
+                <tfoot id="tfoot-berkas-lupis"></tfoot>
+              </table>
+            </div>
+
+            <!-- Paginasi Tabel LUPIS -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 mt-2 border-top">
+              <div class="small text-muted mono-num" id="lp-page-info">Menampilkan 0 - 0 dari 0 berkas LUPIS</div>
+              <div class="d-flex align-items-center gap-1.5">
+                <button type="button" class="btn-donezo-soft py-1 px-2.5" id="lp-btn-prev" onclick="gantiHalamanLupis(-1)">
+                  <i class="fa-solid fa-chevron-left"></i> Sebelumnya
+                </button>
+                <span class="small fw-bold mono-num px-2" id="lp-page-num-badge">Hal 1 / 1</span>
+                <button type="button" class="btn-donezo-soft py-1 px-2.5" id="lp-btn-next" onclick="gantiHalamanLupis(1)">
                   Berikutnya <i class="fa-solid fa-chevron-right"></i>
                 </button>
               </div>
@@ -8785,6 +9010,10 @@
                     <span style="color:#0f766e;" class="fw-bold">Akses Kronis</span>
                   </label>
                   <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
+                    <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Akses LUPIS" onchange="syncManageRoleHiddenInput_()">
+                    <span style="color:#4338ca;" class="fw-bold">Akses LUPIS</span>
+                  </label>
+                  <label class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 bg-white border fw-semibold" style="font-size:0.75rem; cursor:pointer;">
                     <input type="checkbox" class="form-check-input m-0 manage-role-checkbox" value="Notulen" onchange="syncManageRoleHiddenInput_()">
                     <span style="color:#0284c7;" class="fw-bold">Notulen</span>
                   </label>
@@ -9976,12 +10205,13 @@
           <div class="col-md-5">
             <label class="form-label fw-bold">Filter Kategori Berkas yang Dimigrasikan</label>
             <select id="batchDriveCategoryFilter" class="form-select form-select-sm fw-bold">
-              <option value="ALL">Semua Berkas (CBGS Pasien &amp; Obat Kronis)</option>
+              <option value="ALL">Semua Berkas (CBGS Pasien, Obat Kronis &amp; LUPIS)</option>
               <option value="CBGS">Semua Klaim Pasien (CBGS: Reguler, Susulan &amp; Pending)</option>
               <option value="REGULER">Khusus CBGS Reguler</option>
               <option value="SUSULAN">Khusus CBGS Susulan (Lintas Bulan)</option>
               <option value="PENDING">Khusus CBGS Pending</option>
               <option value="OBAT_KRONIS">Khusus Obat Kronis (Reguler, Susulan &amp; Pending)</option>
+              <option value="LUPIS">Khusus LUPIS / Luar Paket INA-CBG (Reguler, Susulan &amp; Pending)</option>
             </select>
           </div>
           <div class="col-md-7 d-flex flex-wrap gap-2 justify-content-md-end">
@@ -10579,6 +10809,157 @@
           <button type="button" class="btn-donezo-outline" data-bs-dismiss="modal">Batal</button>
           <button type="submit" id="btnSimpanBerkasKronis" class="btn-donezo-primary" style="background:#0f766e; border-color:#0f766e;">
             <i class="fa-solid fa-floppy-disk"></i> Simpan Berkas Kronis
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KHUSUS AKSES LUPIS: KELENGKAPAN BERKAS & UPLOAD PDF LUPIS (LUAR PAKET INA-CBG) -->
+<div class="modal fade" id="modalBerkasLupis" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background:linear-gradient(135deg, #312e81 0%, #4338ca 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <span class="kpi-icon-sq me-1" style="background:rgba(255,255,255,0.16); color:#c7d2fe; border-radius:50%;">
+            <i class="fa-solid fa-kit-medical"></i>
+          </span>
+          <div>
+            <h5 class="modal-title mb-0 text-white" style="font-size:1rem;" id="modalBerkasLupisTitle">Kelengkapan Berkas LUPIS</h5>
+            <div style="font-size:0.72rem; color:#e0e7ff;">Sheet <code>LUPIS</code> · Luar Paket INA-CBG (Ambulans, Alkes, Kantong Darah, CAPD) &amp; Upload PDF Bebas Ukuran</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="formBerkasLupis" onsubmit="simpanBerkasLupisModal(event)">
+        <div class="modal-body">
+          <input type="hidden" id="lp_row_number" value="">
+          <input type="hidden" id="lp_existing_link" value="">
+
+          <!-- BAGIAN 1: DATA REKAP LUPIS -->
+          <div class="modal-bento-card p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+              <div class="fw-bold text-dark" style="font-size:0.86rem;">
+                <i class="fa-solid fa-id-card-clip me-1.5" style="color:#4338ca;"></i>Data Kunjungan &amp; Tagihan LUPIS
+              </div>
+              <span class="small text-muted">Luar Paket INA-CBG</span>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-5">
+                <label class="form-label fw-bold">JENIS LAYANAN LUPIS *</label>
+                <input type="text" id="lp_jenis_layanan" list="lupisJenisLayananDatalist" class="form-control form-control-sm fw-bold" placeholder="Contoh: Ambulans, Kacamata, Kantong Darah..." required oninput="updateLupisDrivePathPreview()">
+                <datalist id="lupisJenisLayananDatalist">
+                  <option value="Ambulans"></option>
+                  <option value="Kacamata"></option>
+                  <option value="Alat Bantu Dengar"></option>
+                  <option value="Prothesa Alat Gerak"></option>
+                  <option value="Prothesa Gigi"></option>
+                  <option value="Korset Tulang Belakang"></option>
+                  <option value="Collar Neck"></option>
+                  <option value="Kruk"></option>
+                  <option value="Kantong Darah"></option>
+                  <option value="CAPD"></option>
+                </datalist>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">NO.SEP / KUNJUNGAN *</label>
+                <input type="text" id="lp_no_sep" class="form-control form-control-sm mono-num fw-bold" placeholder="Contoh: 0131R0411126V000046" required oninput="updateLupisDrivePathPreview()">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">NO KARTU BPJS</label>
+                <input type="text" id="lp_no_kartu" class="form-control form-control-sm mono-num" placeholder="Contoh: 0001466507349">
+              </div>
+              <div class="col-12">
+                <div class="d-flex flex-wrap gap-1 align-items-center">
+                  <span class="small text-muted me-1" style="font-size:0.69rem;">Pilih Cepat Layanan:</span>
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Ambulans')">Ambulans</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Kacamata')">Kacamata</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Alat Bantu Dengar')">Alat Bantu Dengar</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Prothesa Alat Gerak')">Prothesa Alat Gerak</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Prothesa Gigi')">Prothesa Gigi</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Korset Tulang Belakang')">Korset</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Collar Neck')">Collar Neck</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Kruk')">Kruk</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('Kantong Darah')">Kantong Darah</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.68rem;" onclick="pilihJenisLayananLupisChip('CAPD')">CAPD</button>
+                </div>
+              </div>
+              <div class="col-md-5">
+                <label class="form-label fw-bold">NAMA PASIEN *</label>
+                <input type="text" id="lp_nama_pasien" class="form-control form-control-sm fw-semibold" placeholder="Nama Lengkap Pasien" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold">TGL ENTRY / PELAYANAN *</label>
+                <input type="date" id="lp_tgl_entry" class="form-control form-control-sm mono-num" required onchange="updateLupisDrivePathPreview()">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">BY TAGIHAN (Rp)</label>
+                <input type="text" id="lp_by_tagihan" class="form-control form-control-sm mono-num fw-bold text-end" placeholder="Contoh: 350.000" oninput="formatKronisTagihanInputUI(this)">
+              </div>
+            </div>
+          </div>
+
+          <!-- BAGIAN 2: NOTE, STATUS KELENGKAPAN & UPLOAD PDF LUPIS -->
+          <div class="modal-bento-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+              <div class="fw-bold text-dark" style="font-size:0.86rem;">
+                <i class="fa-solid fa-cloud-arrow-up me-1.5" style="color:#4338ca;"></i>Kelengkapan Berkas, Catatan Note &amp; Dokumen PDF (Bebas Ukuran)
+              </div>
+              <span class="small fw-bold" style="color:#4338ca;">Super Admin &amp; Akses LUPIS</span>
+            </div>
+
+            <div class="row g-2.5">
+              <div class="col-md-6">
+                <label class="form-label fw-bold text-primary">Mode Kategori Folder Drive (LUPIS)</label>
+                <select id="lp_drive_kategori" class="form-select form-select-sm fw-bold" onchange="updateLupisDrivePathPreview()">
+                  <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan)</option>
+                  <option value="REGULER">Folder Reguler (LUPIS / Reguler / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="SUSULAN">Folder Susulan (LUPIS / Susulan / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="PENDING">Folder Pending (LUPIS / Pending / Tahun / YYYY-MM / Tanggal)</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
+                <select id="lp_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="updateLupisDrivePathPreview()">
+                  <option value="LENGKAP">LENGKAP (Tanpa Note / Sudah Lengkap)</option>
+                  <option value="BELUM LENGKAP">BELUM LENGKAP (Ada Note / Kekurangan)</option>
+                </select>
+                <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala, atau <b>LENGKAP</b> jika tanpa Note.</div>
+              </div>
+
+              <div class="col-md-12">
+                <div id="lp_drive_path_preview" class="p-2 rounded-3 border bg-light small mono-num text-secondary">
+                  Folder Drive: <b>LUPIS / [Reguler | Susulan | Pending] / Tahun / YYYY-MM / Tanggal / No_SEP.pdf</b>
+                </div>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label fw-bold">Upload / Ganti File PDF Berkas LUPIS <span class="text-success fw-normal">(Bebas Ukuran · Langsung ke Drive)</span></label>
+                <input type="file" id="lp_file_upload" class="form-control form-control-sm" accept=".pdf,image/*" onchange="updateLupisDrivePathPreview()">
+                <div class="form-text small" id="lp_current_file_info">Pilih file PDF scan berkas LUPIS (SEP, Surat Rujukan/Ambulans, Resep/Legalisir Alkes, Kuitansi/Bukti Serah Terima).</div>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label fw-bold text-danger">NOTE (Catatan Kendala / Kekurangan Berkas LUPIS)</label>
+                <input type="text" id="lp_note_kendala" class="form-control form-control-sm" placeholder="Contoh: SURAT RUJUKAN AMBULANS BELUM ADA / BUKTI SERAH TERIMA BELUM DILAMPIRKAN..." oninput="onLupisNoteInputChangedUI()">
+                <div class="d-flex flex-wrap gap-1.5 mt-1.5">
+                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Note Cepat:</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendLupisNoteChip('SEP BELUM DILAMPIRKAN')">+ SEP Belum Dilampirkan</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendLupisNoteChip('SURAT RUJUKAN / BUKTI AMBULANS BELUM ADA')">+ Surat Rujukan / Bukti Ambulans</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendLupisNoteChip('RESEP / LEGALISIR ALKES BELUM ADA')">+ Resep / Legalisir Alkes</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendLupisNoteChip('BUKTI SERAH TERIMA / KUITANSI BELUM ADA')">+ Bukti Serah Terima / Kuitansi</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2" style="font-size:0.68rem;" onclick="appendLupisNoteChip('UBAH INPUTAN BILLING LUPIS')">+ Ubah Inputan Billing LUPIS</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer d-flex justify-content-between align-items-center">
+          <button type="button" class="btn-donezo-outline" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" id="btnSimpanBerkasLupis" class="btn-donezo-primary" style="background:#4338ca; border-color:#4338ca;">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Berkas LUPIS
           </button>
         </div>
       </form>
@@ -11301,7 +11682,7 @@
   document.addEventListener('DOMContentLoaded', initAppClient);
   window.onload = initAppClient;
 
-  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Notulen', 'Viewer (Read-Only)'];
+  const CANONICAL_ROLES_UI_ = ['Super Admin', 'Admin Berkas', 'Coder', 'Akses Kronis', 'Akses LUPIS', 'Notulen', 'Viewer (Read-Only)'];
 
   function parseUserRolesListUI_(rawInput) {
     const parts = Array.isArray(rawInput)
@@ -11315,6 +11696,7 @@
       else if (s === 'admin berkas' || s === 'berkas' || s.indexOf('berkas') !== -1) seen['Admin Berkas'] = true;
       else if (s === 'coder' || s.indexOf('coder') !== -1) seen['Coder'] = true;
       else if (s === 'akses kronis' || s === 'kronis' || s.indexOf('kronis') !== -1) seen['Akses Kronis'] = true;
+      else if (s === 'akses lupis' || s === 'lupis' || s.indexOf('lupis') !== -1) seen['Akses LUPIS'] = true;
       else if (s === 'notulen' || s === 'notulensi' || s === 'notulis' || s === 'akses notulensi' || s.indexOf('notulen') !== -1 || s.indexOf('notulis') !== -1) seen['Notulen'] = true;
       else if (s.indexOf('viewer') !== -1 || s.indexOf('monitor') !== -1 || s.indexOf('read') !== -1) seen['Viewer (Read-Only)'] = true;
     });
@@ -11339,6 +11721,12 @@
     return r === 'akses kronis' || r === 'kronis' || r.indexOf('kronis') !== -1;
   }
 
+  function isAksesLupisUser_() {
+    if (!currentUser || !currentUser.role) return false;
+    const r = String(currentUser.role).trim().toLowerCase();
+    return r === 'akses lupis' || r === 'lupis' || r.indexOf('lupis') !== -1;
+  }
+
   function isNotulenUser_() {
     if (!currentUser || !currentUser.role) return false;
     const r = String(currentUser.role).trim().toLowerCase();
@@ -11357,6 +11745,12 @@
     return r === 'super admin' || r === 'akses kronis' || r.indexOf('kronis') !== -1;
   }
 
+  function canMutateLupisUI_() {
+    if (!currentUser || !currentUser.role) return false;
+    const r = String(currentUser.role).trim().toLowerCase();
+    return r === 'super admin' || r === 'akses lupis' || r.indexOf('lupis') !== -1;
+  }
+
   function isSuperAdminUser_() {
     if (!currentUser || !currentUser.role) return false;
     return String(currentUser.role).trim().toLowerCase() === 'super admin';
@@ -11371,21 +11765,23 @@
   function applyGlobalRolePermissionsUI() {
     const isViewer = isViewerUser_();
     const isKronisOnly = isAksesKronisUser_();
+    const isLupisOnly = isAksesLupisUser_();
     const isNotulenOnly = isNotulenUser_();
     const isAdminBerkasOnly = isAdminBerkasUser_();
     const canPdfReview = canAccessPdfReview_();
     const canMutateKronis = canMutateKronisUI_();
+    const canMutateLupis = canMutateLupisUI_();
 
     document.querySelectorAll('.mutasi-only-control').forEach(function(el) {
-      if (isViewer || isKronisOnly || isNotulenOnly) el.classList.add('d-none');
+      if (isViewer || isKronisOnly || isLupisOnly || isNotulenOnly) el.classList.add('d-none');
       else el.classList.remove('d-none');
     });
     document.querySelectorAll('.berkas-super-only-control').forEach(function(el) {
-      if (canPdfReview && !isKronisOnly && !isNotulenOnly) el.classList.remove('d-none');
+      if (canPdfReview && !isKronisOnly && !isLupisOnly && !isNotulenOnly) el.classList.remove('d-none');
       else el.classList.add('d-none');
     });
     document.querySelectorAll('.kronis-scoped-hidden').forEach(function(el) {
-      if (isKronisOnly) {
+      if (isKronisOnly || isLupisOnly) {
         el.classList.add('d-none');
       } else if (isNotulenOnly) {
         if (el.id === 'nav-side-notulensi') el.classList.remove('d-none');
@@ -11393,7 +11789,7 @@
       } else if (isAdminBerkasOnly && el.id === 'nav-side-notulensi') {
         el.classList.add('d-none');
       } else {
-        if (!el.classList.contains('mutasi-only-control') || (!isViewer && !isKronisOnly && !isNotulenOnly)) {
+        if (!el.classList.contains('mutasi-only-control') || (!isViewer && !isKronisOnly && !isLupisOnly && !isNotulenOnly)) {
           el.classList.remove('d-none');
         }
       }
@@ -11402,57 +11798,73 @@
       if (canMutateKronis) el.classList.remove('d-none');
       else el.classList.add('d-none');
     });
+    document.querySelectorAll('.lupis-mutasi-control').forEach(function(el) {
+      if (canMutateLupis) el.classList.remove('d-none');
+      else el.classList.add('d-none');
+    });
 
     const navSideKronis = document.getElementById('nav-side-kronis');
     if (navSideKronis) {
-      if (isNotulenOnly || isAdminBerkasOnly) navSideKronis.classList.add('d-none');
+      if (isNotulenOnly || isAdminBerkasOnly || isLupisOnly) navSideKronis.classList.add('d-none');
       else navSideKronis.classList.remove('d-none');
+    }
+    const navSideLupis = document.getElementById('nav-side-lupis');
+    if (navSideLupis) {
+      if (isNotulenOnly || isAdminBerkasOnly || isKronisOnly) navSideLupis.classList.add('d-none');
+      else navSideLupis.classList.remove('d-none');
     }
     const navSideNotulensi = document.getElementById('nav-side-notulensi');
     if (navSideNotulensi) {
-      if (isKronisOnly || isAdminBerkasOnly) navSideNotulensi.classList.add('d-none');
+      if (isKronisOnly || isLupisOnly || isAdminBerkasOnly) navSideNotulensi.classList.add('d-none');
       else navSideNotulensi.classList.remove('d-none');
     }
     const navSideArsipSurat = document.getElementById('nav-side-arsip-surat');
     if (navSideArsipSurat) {
-      if (isKronisOnly || isNotulenOnly) navSideArsipSurat.classList.add('d-none');
+      if (isKronisOnly || isLupisOnly || isNotulenOnly) navSideArsipSurat.classList.add('d-none');
       else navSideArsipSurat.classList.remove('d-none');
     }
     const tabKronis = document.getElementById('tab-view-kronis');
     if (tabKronis) {
-      if (isAdminBerkasOnly) tabKronis.classList.add('d-none');
+      if (isAdminBerkasOnly || isLupisOnly) tabKronis.classList.add('d-none');
       else tabKronis.classList.remove('d-none');
+    }
+    const tabLupis = document.getElementById('tab-view-lupis');
+    if (tabLupis) {
+      if (isAdminBerkasOnly || isKronisOnly) tabLupis.classList.add('d-none');
+      else tabLupis.classList.remove('d-none');
     }
     const tabNotulensi = document.getElementById('tab-view-notulensi');
     if (tabNotulensi) {
-      if (isAdminBerkasOnly) tabNotulensi.classList.add('d-none');
+      if (isAdminBerkasOnly || isLupisOnly) tabNotulensi.classList.add('d-none');
       else tabNotulensi.classList.remove('d-none');
     }
     const sideGitHubBtn = document.getElementById('side-nav-github-sync');
     if (sideGitHubBtn) {
-      if (isNotulenOnly || isKronisOnly) sideGitHubBtn.classList.add('d-none');
+      if (isNotulenOnly || isKronisOnly || isLupisOnly) sideGitHubBtn.classList.add('d-none');
       else sideGitHubBtn.classList.remove('d-none');
     }
     const topGitHubBtn = document.getElementById('btnTopbarGitHubSync');
     if (topGitHubBtn) {
-      if (isNotulenOnly || isKronisOnly) topGitHubBtn.classList.add('d-none');
+      if (isNotulenOnly || isKronisOnly || isLupisOnly) topGitHubBtn.classList.add('d-none');
       else topGitHubBtn.classList.remove('d-none');
     }
     const tlBanner = document.getElementById('banner-timeline-countdown');
     if (tlBanner) {
-      if (isNotulenOnly || isKronisOnly) tlBanner.classList.add('d-none');
+      if (isNotulenOnly || isKronisOnly || isLupisOnly) tlBanner.classList.add('d-none');
       else tlBanner.classList.remove('d-none');
     }
     const topSearch = document.getElementById('topSearchInput');
     if (topSearch) {
       topSearch.placeholder = isNotulenOnly
         ? 'Cari judul rapat, pimpinan, ringkasan, atau keputusan notulensi...'
-        : 'Cari SEP, No. RM, Pasien, DPJP, RS Rujukan...';
+        : (isLupisOnly
+            ? 'Cari Jenis Layanan LUPIS, Ambulans, No. SEP, Pasien...'
+            : 'Cari SEP, No. RM, Pasien, DPJP, RS Rujukan...');
     }
 
     const promoDriveCard = document.querySelector('.sidebar-promo-card');
     if (promoDriveCard) {
-      if (isKronisOnly || isNotulenOnly) promoDriveCard.classList.add('d-none');
+      if (isKronisOnly || isLupisOnly || isNotulenOnly) promoDriveCard.classList.add('d-none');
       else promoDriveCard.classList.remove('d-none');
     }
 
@@ -11508,7 +11920,11 @@
       if (typeof switchMainPage === 'function') {
         switchMainPage('KRONIS', 'OBAT_KRONIS');
       }
-    } else if (isAdminBerkasOnly && typeof activeMainPage !== 'undefined' && (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI')) {
+    } else if (isLupisOnly && typeof activeMainPage !== 'undefined' && activeMainPage !== 'LUPIS') {
+      if (typeof switchMainPage === 'function') {
+        switchMainPage('LUPIS', 'LUPIS');
+      }
+    } else if (isAdminBerkasOnly && typeof activeMainPage !== 'undefined' && (activeMainPage === 'KRONIS' || activeMainPage === 'LUPIS' || activeMainPage === 'NOTULENSI')) {
       if (typeof switchMainPage === 'function') {
         switchMainPage('DASHBOARD', 'ALL');
       }
@@ -11522,7 +11938,7 @@
         badgeBg: '#dcfce7',
         badgeColor: '#065f46',
         borderColor: '#10b981',
-        desc: 'Akses penuh: Kelola Akun Pengguna, Import & Rekonsiliasi Data, Edit Koding & Tarif, Cek Ulang & Validasi Massal Isi PDF, serta Hapus Data.'
+        desc: 'Akses penuh: Kelola Akun Pengguna, Import & Rekonsiliasi Data, Edit Koding & Tarif, Cek Ulang & Validasi Massal Isi PDF, Obat Kronis, LUPIS, serta Hapus Data.'
       };
     }
     if (roleName === 'Admin Berkas') {
@@ -11550,6 +11966,15 @@
         badgeColor: '#0f766e',
         borderColor: '#2dd4bf',
         desc: 'Khusus Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis): Upload & Lihat PDF Berkas Kronis, Ubah Status Lengkap / Belum Lengkap & Keterangan Berkas.'
+      };
+    }
+    if (roleName === 'Akses LUPIS') {
+      return {
+        icon: 'fa-kit-medical',
+        badgeBg: '#e0e7ff',
+        badgeColor: '#3730a3',
+        borderColor: '#6366f1',
+        desc: 'Khusus Kelengkapan Berkas LUPIS / Luar Paket INA-CBG (Sheet LUPIS): Kelola layanan Ambulans, Alkes, Kantong Darah, CAPD, Upload PDF Bebas Ukuran ke Drive, Import/Export Excel & Status Kelengkapan.'
       };
     }
     if (roleName === 'Notulen') {
@@ -11650,7 +12075,10 @@
       switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
     } else if (isAksesKronisUser_()) {
       switchMainPage('KRONIS', 'OBAT_KRONIS');
-    } else if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI') {
+    } else if (isAksesLupisUser_()) {
+      if (typeof loadLupisFromServer === 'function') loadLupisFromServer(false);
+      switchMainPage('LUPIS', 'LUPIS');
+    } else if (activeMainPage === 'KRONIS' || activeMainPage === 'LUPIS' || activeMainPage === 'NOTULENSI') {
       if (!_hasLoadedFreshFromServer && typeof loadData === 'function') {
         loadData(false, null, null, false, true);
       }
@@ -12122,9 +12550,11 @@
                   ? 'background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc;'
                   : (rName === 'Akses Kronis'
                       ? 'background:#ccfbf1; color:#0f766e; border:1px solid #5eead4;'
-                      : (rName === 'Notulen'
-                          ? 'background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;'
-                          : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;'))));
+                      : (rName === 'Akses LUPIS'
+                          ? 'background:#e0e7ff; color:#3730a3; border:1px solid #818cf8;'
+                          : (rName === 'Notulen'
+                              ? 'background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;'
+                              : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;')))));
         return '<span class="badge me-1 mb-0.5 fw-bold" style="font-size:0.68rem; ' + bg + '">' + escapeHtmlUI(rName) + '</span>';
       }).join('');
       const deleteBtn = isSelf
@@ -17223,9 +17653,17 @@
         loadObatKronisFromServer(false);
       }
       switchMainPage('KRONIS', 'OBAT_KRONIS');
+    } else if (isAksesLupisUser_()) {
+      if (typeof loadLupisFromServer === 'function') {
+        loadLupisFromServer(false);
+      }
+      switchMainPage('LUPIS', 'LUPIS');
     } else {
       if (!isAdminBerkasUser_() && typeof loadObatKronisFromServer === 'function') {
         loadObatKronisFromServer(false);
+      }
+      if (!isAdminBerkasUser_() && typeof loadLupisFromServer === 'function') {
+        loadLupisFromServer(false);
       }
       loadData(false, null, null, false, true);
     }
@@ -17962,6 +18400,9 @@
           loadData(true);
           if (typeof loadObatKronisDataUI === 'function' && (catFilter === 'ALL' || catFilter === 'OBAT_KRONIS')) {
             loadObatKronisDataUI(true);
+          }
+          if (typeof loadLupisFromServer === 'function' && (catFilter === 'ALL' || catFilter === 'LUPIS')) {
+            loadLupisFromServer(false);
           }
         }
       })
@@ -20854,7 +21295,10 @@
     } else if (isAksesKronisUser_() && pageTarget !== 'KRONIS') {
       pageTarget = 'KRONIS';
       mode = 'OBAT_KRONIS';
-    } else if (isAdminBerkasUser_() && (pageTarget === 'KRONIS' || pageTarget === 'NOTULENSI' || mode === 'OBAT_KRONIS' || mode === 'NOTULENSI_RAPAT')) {
+    } else if (isAksesLupisUser_() && pageTarget !== 'LUPIS') {
+      pageTarget = 'LUPIS';
+      mode = 'LUPIS';
+    } else if (isAdminBerkasUser_() && (pageTarget === 'KRONIS' || pageTarget === 'LUPIS' || pageTarget === 'NOTULENSI' || mode === 'OBAT_KRONIS' || mode === 'LUPIS' || mode === 'NOTULENSI_RAPAT')) {
       pageTarget = 'DASHBOARD';
       mode = 'ALL';
     }
@@ -20866,6 +21310,9 @@
     if (activeDashboardView === 'OBAT_KRONIS' || activeMainPage === 'KRONIS') {
       activeMainPage = 'KRONIS';
       activeDashboardView = 'OBAT_KRONIS';
+    } else if (activeDashboardView === 'LUPIS' || activeMainPage === 'LUPIS') {
+      activeMainPage = 'LUPIS';
+      activeDashboardView = 'LUPIS';
     } else if (activeDashboardView === 'NOTULENSI_RAPAT' || activeMainPage === 'NOTULENSI') {
       activeMainPage = 'NOTULENSI';
       activeDashboardView = 'NOTULENSI_RAPAT';
@@ -20895,6 +21342,8 @@
     currentPage = 1;
     if (activeMainPage === 'KRONIS') {
       if (typeof renderObatKronisPageUI === 'function') renderObatKronisPageUI(false);
+    } else if (activeMainPage === 'LUPIS') {
+      if (typeof renderLupisPageUI === 'function') renderLupisPageUI(false);
     } else if (activeMainPage === 'NOTULENSI') {
       if (typeof renderNotulensiRapatPageUI === 'function') renderNotulensiRapatPageUI(false);
     } else if (activeMainPage === 'ARSIP_SURAT') {
@@ -20910,6 +21359,8 @@
   function switchDashboardView(mode) {
     if (mode === 'OBAT_KRONIS' || mode === 'KRONIS') {
       switchMainPage('KRONIS', 'OBAT_KRONIS');
+    } else if (mode === 'LUPIS') {
+      switchMainPage('LUPIS', 'LUPIS');
     } else if (mode === 'NOTULENSI_RAPAT' || mode === 'NOTULENSI') {
       switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT');
     } else if (mode === 'ARSIP_SURAT') {
@@ -20933,6 +21384,7 @@
     const tabPending = document.getElementById('tab-view-pending');
     const tabTimeline = document.getElementById('tab-view-timeline');
     const tabKronis = document.getElementById('tab-view-kronis');
+    const tabLupis = document.getElementById('tab-view-lupis');
     const tabNotulensi = document.getElementById('tab-view-notulensi');
 
     const navSideAll = document.getElementById('nav-side-all');
@@ -20942,6 +21394,7 @@
     const navSidePending = document.getElementById('nav-side-pending');
     const navSideTimeline = document.getElementById('nav-side-timeline');
     const navSideKronis = document.getElementById('nav-side-kronis');
+    const navSideLupis = document.getElementById('nav-side-lupis');
     const navSideNotulensi = document.getElementById('nav-side-notulensi');
     const navSideArsipSurat = document.getElementById('nav-side-arsip-surat');
 
@@ -20951,6 +21404,7 @@
     const panelKonsul = document.getElementById('panel-khusus-konsul');
     const panelTimeline = document.getElementById('panel-timeline-kerja');
     const panelKronis = document.getElementById('panel-berkas-kronis');
+    const panelLupis = document.getElementById('panel-berkas-lupis');
     const panelNotulensi = document.getElementById('panel-notulensi-rapat');
     const panelArsipSurat = document.getElementById('panel-arsip-surat');
     const panelAnalisa = document.getElementById('panel-analisa-utama');
@@ -20963,33 +21417,38 @@
     const monSubBadge = document.getElementById('monitoring-page-subtitle-badge');
 
     const isKronisScoped = isAksesKronisUser_();
+    const isLupisScoped = isAksesLupisUser_();
     const isNotulenScoped = isNotulenUser_();
     const isAdminBerkasScoped = isAdminBerkasUser_();
-    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis, tabNotulensi].forEach(el => {
+    [tabDashboard, tabAll, tabUtama, tabKonsul, tabPending, tabTimeline, tabKronis, tabLupis, tabNotulensi].forEach(el => {
       if (el) {
-        const hideTab = isAdminBerkasScoped && (el === tabKronis || el === tabNotulensi);
+        const hideTab =
+          (isAdminBerkasScoped && (el === tabKronis || el === tabLupis || el === tabNotulensi)) ||
+          (isKronisScoped && el !== tabKronis) ||
+          (isLupisScoped && el !== tabLupis);
         el.className = 'view-tab-btn' + (hideTab ? ' d-none' : '');
       }
     });
-    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideNotulensi, navSideArsipSurat].forEach(el => {
+    [navSideAll, navSideMonitoring, navSideUtama, navSideKonsul, navSidePending, navSideTimeline, navSideKronis, navSideLupis, navSideNotulensi, navSideArsipSurat].forEach(el => {
       if (el) {
         const keepHidden =
           (isKronisScoped && el !== navSideKronis) ||
+          (isLupisScoped && el !== navSideLupis) ||
           (isNotulenScoped && el !== navSideNotulensi) ||
-          (isAdminBerkasScoped && (el === navSideKronis || el === navSideNotulensi));
-        const baseScopedClass = (el !== navSideKronis) ? ' kronis-scoped-hidden' : '';
+          (isAdminBerkasScoped && (el === navSideKronis || el === navSideLupis || el === navSideNotulensi));
+        const baseScopedClass = (el !== navSideKronis && el !== navSideLupis) ? ' kronis-scoped-hidden' : '';
         el.className = 'sidebar-link' + baseScopedClass + (keepHidden ? ' d-none' : '');
       }
     });
 
     const tlBanner = document.getElementById('banner-timeline-countdown');
     if (tlBanner) {
-      if (isKronisScoped || isNotulenScoped) tlBanner.classList.add('d-none');
+      if (isKronisScoped || isLupisScoped || isNotulenScoped) tlBanner.classList.add('d-none');
       else tlBanner.classList.remove('d-none');
     }
 
     if (cardMainPeriodFilter) {
-      if (activeMainPage === 'KRONIS' || activeMainPage === 'NOTULENSI' || activeMainPage === 'ARSIP_SURAT' || isKronisScoped || isNotulenScoped) {
+      if (activeMainPage === 'KRONIS' || activeMainPage === 'LUPIS' || activeMainPage === 'NOTULENSI' || activeMainPage === 'ARSIP_SURAT' || isKronisScoped || isLupisScoped || isNotulenScoped) {
         cardMainPeriodFilter.classList.add('d-none');
       } else {
         cardMainPeriodFilter.classList.remove('d-none');
@@ -20998,6 +21457,7 @@
 
     if (panelNotulensi) panelNotulensi.classList.add('d-none');
     if (panelArsipSurat) panelArsipSurat.classList.add('d-none');
+    if (panelLupis) panelLupis.classList.add('d-none');
 
     if (activeMainPage === 'KRONIS') {
       if (tabKronis) tabKronis.className = 'view-tab-btn active';
@@ -21014,6 +21474,22 @@
 
       if (monMainTitle) monMainTitle.innerText = 'Monitoring Kelengkapan Berkas Obat Kronis';
       if (monSubBadge) monSubBadge.innerText = 'Sheet Obat_Kronis · Fokus Upload PDF & Verifikasi Kelengkapan Berkas';
+    } else if (activeMainPage === 'LUPIS') {
+      if (tabLupis) tabLupis.className = 'view-tab-btn active';
+      if (navSideLupis) navSideLupis.className = 'sidebar-link active';
+
+      if (headerDashboard) headerDashboard.classList.add('d-none');
+      if (headerMonitoring) headerMonitoring.classList.remove('d-none');
+      if (sectionKpiCards) sectionKpiCards.classList.add('d-none');
+      if (panelAnalisa) panelAnalisa.classList.add('d-none');
+      if (panelKonsul) panelKonsul.classList.add('d-none');
+      if (panelTimeline) panelTimeline.classList.add('d-none');
+      if (panelKronis) panelKronis.classList.add('d-none');
+      if (panelLupis) panelLupis.classList.remove('d-none');
+      if (sectionMonitoringTable) sectionMonitoringTable.classList.add('d-none');
+
+      if (monMainTitle) monMainTitle.innerText = 'Monitoring Kelengkapan Berkas LUPIS (Luar Paket INA-CBG)';
+      if (monSubBadge) monSubBadge.innerText = 'Sheet LUPIS · Ambulans, Alat Bantu Kesehatan, Kantong Darah & Upload PDF Bebas Ukuran';
     } else if (activeMainPage === 'NOTULENSI') {
       if (tabNotulensi) tabNotulensi.className = 'view-tab-btn active';
       if (navSideNotulensi) navSideNotulensi.classList.add('active');
@@ -31316,6 +31792,899 @@
       } catch (errParse) {
         e.target.value = '';
         showInfoDialog('Gagal membaca file Excel/CSV Rekap Kronis: ' + errParse.message, 'Error File');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ============================================================================
+  // MODUL CLIENT AKSES LUPIS — KELENGKAPAN BERKAS LUPIS / LUAR PAKET INA-CBG (Sheet: LUPIS)
+  // Kolom: Jenis_Layanan, No_SEP, No_Kartu, Nama_Pasien, Tgl_Entry, By_Tagihan, Note_Kendala, Status_Kelengkapan, Link_GDrive
+  // ============================================================================
+  let _lupisList = [];
+  let _lupisFiltered = [];
+  let _lupisCurrentPage = 1;
+  const LUPIS_PAGE_SIZE_ = 50;
+  const LUPIS_LS_KEY_ = 'casemix_lupis_cache_v1';
+  let modalBerkasLupisInst = null;
+
+  function normalizeLupisItemShape_(item) {
+    const it = item || {};
+    const jenisLayanan = String(it.jenis_layanan || it.layanan || it.jenis_alkes || '').trim() || '-';
+    const noSep = String(it.no_sep || '').trim().toUpperCase() || '-';
+    const noKartu = String(it.no_kartu || it.no_rm || '').trim() || '-';
+    const namaPasien = String(it.nama_pasien || '').trim().toUpperCase() || '-';
+    const tglEntry = normalizeKronisDateClient_(it.tgl_entry || it.tgl_pelayanan, noSep, '') || String(it.tgl_entry || '').trim() || '-';
+    const byTagihan = parseKronisTagihanClient_(it.by_tagihan);
+    const noteKendala = String(it.note_kendala !== undefined ? it.note_kendala : (it.keterangan_berkas || '')).trim();
+    const rawSt = String(it.status_kelengkapan || '').trim().toUpperCase();
+    const statusKelengkapan = (rawSt === 'BELUM LENGKAP')
+      ? 'BELUM LENGKAP'
+      : (rawSt === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP'));
+    const linkGdrive = String(it.link_gdrive || '').trim();
+    return {
+      row_number: Number(it.row_number) || 0,
+      jenis_layanan: jenisLayanan,
+      no_sep: noSep,
+      no_kartu: noKartu,
+      nama_pasien: namaPasien,
+      tgl_entry: tglEntry,
+      by_tagihan: byTagihan,
+      note_kendala: noteKendala,
+      status_kelengkapan: statusKelengkapan,
+      link_gdrive: linkGdrive,
+      updated_at: String(it.updated_at || '').trim(),
+      updated_by: String(it.updated_by || '').trim()
+    };
+  }
+
+  function sortLupisListAscending_(list) {
+    return (list || []).slice().sort(function(a, b) {
+      const ta = String(a.tgl_entry || '9999-99-99');
+      const tb = String(b.tgl_entry || '9999-99-99');
+      if (ta !== tb) return ta.localeCompare(tb);
+      const ja = String(a.jenis_layanan || '');
+      const jb = String(b.jenis_layanan || '');
+      if (ja !== jb) return ja.localeCompare(jb);
+      return String(a.no_sep || '').localeCompare(String(b.no_sep || ''));
+    });
+  }
+
+  function loadLupisCacheLocal_() {
+    try {
+      const raw = localStorage.getItem(LUPIS_LS_KEY_);
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        _lupisList = sortLupisListAscending_(arr.map(normalizeLupisItemShape_));
+        updateLupisNavCountersUI_();
+      }
+    } catch (e) {}
+  }
+
+  function saveLupisCacheLocal_() {
+    try {
+      localStorage.setItem(LUPIS_LS_KEY_, JSON.stringify(_lupisList || []));
+    } catch (e) {}
+  }
+
+  function updateLupisNavCountersUI_() {
+    const cnt = (_lupisList || []).length;
+    const elSide = document.getElementById('side-count-lupis');
+    if (elSide) elSide.innerText = cnt;
+    const elTab = document.getElementById('tab-count-lupis');
+    if (elTab) elTab.innerText = '(' + cnt + ')';
+  }
+
+  function syncLupisYearDropdownUI_() {
+    const sel = document.getElementById('lp-filter-tahun');
+    if (!sel) return;
+    const prev = sel.value || 'ALL';
+    const yearsMap = {};
+    (_lupisList || []).forEach(function(it) {
+      const m = String(it.tgl_entry || '').match(/^(\d{4})-/);
+      if (m) yearsMap[m[1]] = true;
+    });
+    const curYear = String(new Date().getFullYear());
+    yearsMap[curYear] = true;
+    const sortedYears = Object.keys(yearsMap).sort().reverse();
+    sel.innerHTML = '<option value="ALL">Semua Tahun</option>' +
+      sortedYears.map(function(y) { return '<option value="' + y + '">' + y + '</option>'; }).join('');
+    sel.value = (prev !== 'ALL' && yearsMap[prev]) ? prev : 'ALL';
+  }
+
+  function loadLupisFromServer(showFeedback) {
+    loadLupisCacheLocal_();
+    syncLupisYearDropdownUI_();
+    if (activeMainPage === 'LUPIS') renderLupisPageUI(false);
+
+    const btnRef = document.getElementById('btnRefreshLupisSheet');
+    if (btnRef && showFeedback) {
+      btnRef.disabled = true;
+      btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memuat...';
+    }
+
+    runGasArsipCall_('getLupisData')
+      .then(function(res) {
+        if (btnRef) {
+          btnRef.disabled = false;
+          btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+        }
+        if (res && res.success && Array.isArray(res.items)) {
+          _lupisList = sortLupisListAscending_(res.items.map(normalizeLupisItemShape_));
+          saveLupisCacheLocal_();
+          updateLupisNavCountersUI_();
+          syncLupisYearDropdownUI_();
+          if (activeMainPage === 'LUPIS') renderLupisPageUI(false);
+          if (showFeedback) {
+            showInfoDialog('Berhasil memuat ' + _lupisList.length + ' berkas LUPIS terbaru dari Sheet LUPIS.', 'Data LUPIS Disegarkan');
+          }
+        } else if (showFeedback) {
+          showInfoDialog((res && res.message) || 'Gagal memuat data Sheet LUPIS.', 'Info LUPIS');
+        }
+      })
+      .catch(function(err) {
+        if (btnRef) {
+          btnRef.disabled = false;
+          btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+        }
+        if (showFeedback) {
+          showInfoDialog('Gagal mengambil data LUPIS: ' + (err && err.message ? err.message : String(err)), 'Kendala LUPIS');
+        }
+      });
+  }
+
+  function onChangeFilterPeriodeLupis() {
+    renderLupisPageUI(true);
+  }
+
+  function quickFilterStatusLupis(statusVal) {
+    const sel = document.getElementById('lp-filter-status');
+    if (sel) sel.value = statusVal || 'ALL';
+    renderLupisPageUI(true);
+  }
+
+  function filterLupisByExactYmd(ymd) {
+    const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return;
+    const selY = document.getElementById('lp-filter-tahun');
+    const selM = document.getElementById('lp-filter-bulan');
+    const selD = document.getElementById('lp-filter-hari');
+    if (selY && selM && selD) {
+      if (selY.value === m[1] && selM.value === m[2] && selD.value === m[3]) {
+        selD.value = 'ALL';
+      } else {
+        selY.value = m[1];
+        selM.value = m[2];
+        selD.value = m[3];
+      }
+    }
+    renderLupisPageUI(true);
+  }
+
+  function resetFilterBerkasLupis() {
+    ['lp-filter-tahun', 'lp-filter-bulan', 'lp-filter-hari', 'lp-filter-status'].forEach(function(id) {
+      const el = document.getElementById(id);
+      if (el) el.value = 'ALL';
+    });
+    const inp = document.getElementById('lp-filter-search');
+    if (inp) inp.value = '';
+    renderLupisPageUI(true);
+  }
+
+  function renderLupisDailyRekapStrip_(yearMonthMatched, activeDayFilter) {
+    const strip = document.getElementById('lp-daily-rekap-strip');
+    const meta = document.getElementById('lp-daily-rekap-meta');
+    if (!strip) return;
+
+    const countsByDay = {};
+    (yearMonthMatched || []).forEach(function(it) {
+      const d = String(it.tgl_entry || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      if (!countsByDay[d]) countsByDay[d] = { total: 0, belum: 0, tagihan: 0 };
+      countsByDay[d].total++;
+      if (it.status_kelengkapan !== 'LENGKAP') countsByDay[d].belum++;
+      countsByDay[d].tagihan += parseKronisTagihanClient_(it.by_tagihan);
+    });
+
+    const days = Object.keys(countsByDay).sort();
+    if (days.length === 0) {
+      strip.innerHTML = '<span class="small text-muted">Belum ada data LUPIS pada periode yang dipilih.</span>';
+      if (meta) meta.innerText = '0 hari aktif';
+      return;
+    }
+
+    if (meta) meta.innerText = days.length + ' tanggal entry aktif · klik untuk filter harian';
+    strip.innerHTML = days.map(function(d) {
+      const info = countsByDay[d];
+      const dayNum = d.slice(8, 10);
+      const isSelected = activeDayFilter && activeDayFilter !== 'ALL' && dayNum === activeDayFilter;
+      const cls = isSelected
+        ? 'btn btn-sm fw-bold mono-num py-0.5 px-2 text-white'
+        : 'btn btn-sm btn-outline-secondary fw-semibold mono-num py-0.5 px-2 bg-white';
+      const sty = isSelected ? 'font-size:0.72rem; background:#4338ca; border-color:#4338ca;' : 'font-size:0.72rem;';
+      return (
+        '<button type="button" class="' + cls + '" style="' + sty + '" onclick="filterLupisByExactYmd(\'' + d + '\')" ' +
+          'title="' + formatKronisDateDisplay_(d) + ' · ' + info.total + ' berkas · Tagihan: ' + formatKronisRupiah_(info.tagihan, true) + '">' +
+          formatKronisDateDisplay_(d).slice(0, 6) + ': <b>' + info.total + '</b>' +
+          (info.belum > 0 ? ' <span class="' + (isSelected ? 'text-warning' : 'text-danger') + '">(' + info.belum + '!)</span>' : '') +
+        '</button>'
+      );
+    }).join('');
+  }
+
+  function renderLupisPageUI(resetPage) {
+    if (resetPage) _lupisCurrentPage = 1;
+    updateLupisNavCountersUI_();
+
+    const fTahun = (document.getElementById('lp-filter-tahun') || {}).value || 'ALL';
+    const fBulan = (document.getElementById('lp-filter-bulan') || {}).value || 'ALL';
+    const fHari = (document.getElementById('lp-filter-hari') || {}).value || 'ALL';
+    const fStatus = (document.getElementById('lp-filter-status') || {}).value || 'ALL';
+    const fSearch = String((document.getElementById('lp-filter-search') || {}).value || '').trim().toLowerCase();
+
+    const ymMatched = (_lupisList || []).filter(function(it) {
+      const d = String(it.tgl_entry || '');
+      if (fTahun !== 'ALL' && d.slice(0, 4) !== fTahun) return false;
+      if (fBulan !== 'ALL' && d.slice(5, 7) !== fBulan) return false;
+      return true;
+    });
+
+    renderLupisDailyRekapStrip_(ymMatched, fHari);
+
+    _lupisFiltered = ymMatched.filter(function(it) {
+      const d = String(it.tgl_entry || '');
+      if (fHari !== 'ALL' && d.slice(8, 10) !== fHari) return false;
+
+      if (fStatus === 'LENGKAP' && it.status_kelengkapan !== 'LENGKAP') return false;
+      if (fStatus === 'BELUM LENGKAP' && it.status_kelengkapan === 'LENGKAP') return false;
+      if (fStatus === 'ADA_NOTE' && !it.note_kendala) return false;
+      if (fStatus === 'SUDAH_PDF' && !(it.link_gdrive && it.link_gdrive.indexOf('http') === 0)) return false;
+      if (fStatus === 'TANPA_PDF' && (it.link_gdrive && it.link_gdrive.indexOf('http') === 0)) return false;
+
+      if (fSearch) {
+        const hay = [it.jenis_layanan, it.no_sep, it.no_kartu, it.nama_pasien, it.tgl_entry, it.note_kendala].join(' ').toLowerCase();
+        if (hay.indexOf(fSearch) === -1) return false;
+      }
+      return true;
+    });
+
+    let totalTagihan = 0;
+    let countLengkap = 0;
+    let countBelum = 0;
+    let countPdf = 0;
+    _lupisFiltered.forEach(function(it) {
+      totalTagihan += parseKronisTagihanClient_(it.by_tagihan);
+      if (it.status_kelengkapan === 'LENGKAP') countLengkap++;
+      else countBelum++;
+      if (it.link_gdrive && it.link_gdrive.indexOf('http') === 0) countPdf++;
+    });
+
+    const total = _lupisFiltered.length;
+    const pctLengkap = total > 0 ? Math.round((countLengkap / total) * 100) : 0;
+    const avgTagihan = total > 0 ? Math.round(totalTagihan / total) : 0;
+
+    const setTxt = function(id, v) { const el = document.getElementById(id); if (el) el.innerText = v; };
+    setTxt('lp-stat-total', total.toLocaleString('id-ID'));
+    setTxt('lp-stat-pdf-sub', 'Sudah PDF Drive: ' + countPdf + ' · Tanpa PDF: ' + (total - countPdf));
+    setTxt('lp-stat-tagihan', formatKronisRupiah_(totalTagihan, true));
+    setTxt('lp-stat-tagihan-avg', 'Rata-rata: ' + formatKronisRupiah_(avgTagihan, true) + ' / berkas');
+    setTxt('lp-stat-lengkap', countLengkap.toLocaleString('id-ID'));
+    setTxt('lp-stat-lengkap-pct', pctLengkap + '% berkas LUPIS lengkap');
+    setTxt('lp-stat-belum', countBelum.toLocaleString('id-ID'));
+    setTxt('lp-stat-belum-sub', countBelum > 0 ? 'Perlu tindak lanjut / kelengkapan berkas' : 'Seluruh berkas LUPIS pada filter ini lengkap');
+    setTxt('lp-table-count-label', '(' + total.toLocaleString('id-ID') + ' berkas)');
+
+    renderLupisTableRows_();
+  }
+
+  function renderLupisTableRows_() {
+    const tbody = document.getElementById('tbody-berkas-lupis');
+    const tfoot = document.getElementById('tfoot-berkas-lupis');
+    if (!tbody) return;
+
+    const canMutate = canMutateLupisUI_();
+    const total = _lupisFiltered.length;
+    const totalPages = Math.max(1, Math.ceil(total / LUPIS_PAGE_SIZE_));
+    if (_lupisCurrentPage > totalPages) _lupisCurrentPage = totalPages;
+    if (_lupisCurrentPage < 1) _lupisCurrentPage = 1;
+
+    const startIdx = (_lupisCurrentPage - 1) * LUPIS_PAGE_SIZE_;
+    const pageSlice = _lupisFiltered.slice(startIdx, startIdx + LUPIS_PAGE_SIZE_);
+
+    const pageInfo = document.getElementById('lp-page-info');
+    if (pageInfo) {
+      pageInfo.innerText = total === 0
+        ? 'Menampilkan 0 - 0 dari 0 berkas LUPIS'
+        : ('Menampilkan ' + (startIdx + 1) + ' - ' + (startIdx + pageSlice.length) + ' dari ' + total + ' berkas LUPIS');
+    }
+    const pageBadge = document.getElementById('lp-page-num-badge');
+    if (pageBadge) pageBadge.innerText = 'Hal ' + _lupisCurrentPage + ' / ' + totalPages;
+    const btnPrev = document.getElementById('lp-btn-prev');
+    const btnNext = document.getElementById('lp-btn-next');
+    if (btnPrev) btnPrev.disabled = (_lupisCurrentPage <= 1);
+    if (btnNext) btnNext.disabled = (_lupisCurrentPage >= totalPages);
+
+    if (pageSlice.length === 0) {
+      tbody.innerHTML =
+        '<tr><td colspan="10" class="text-center py-5 text-muted">' +
+          '<div class="fw-semibold mb-1">Belum ada data berkas LUPIS pada filter ini.</div>' +
+          (canMutate
+            ? '<button type="button" class="btn btn-sm text-white mt-2" style="background:#4338ca;" onclick="bukaModalBerkasLupis(null)"><i class="fa-solid fa-plus me-1"></i>Tambah Berkas LUPIS Pertama</button>'
+            : '<div class="small">Hanya Super Admin &amp; Akses LUPIS yang dapat menambah/mengedit data LUPIS.</div>') +
+        '</td></tr>';
+      if (tfoot) tfoot.innerHTML = '';
+      return;
+    }
+
+    let pageTagihanSum = 0;
+    tbody.innerHTML = pageSlice.map(function(it, i) {
+      const globalIdx = startIdx + i;
+      const tagVal = parseKronisTagihanClient_(it.by_tagihan);
+      pageTagihanSum += tagVal;
+      const isLengkap = it.status_kelengkapan === 'LENGKAP';
+      const hasPdf = Boolean(it.link_gdrive && it.link_gdrive.indexOf('http') === 0);
+
+      const statusBtnHtml = canMutate
+        ? ('<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold ' + (isLengkap ? 'btn-success' : 'btn-danger') + '" style="font-size:0.7rem;" onclick="toggleCepatStatusBerkasLupis(' + globalIdx + ')" title="Klik untuk ubah cepat status Lengkap / Belum Lengkap">' +
+            (isLengkap ? '<i class="fa-solid fa-check me-1"></i>LENGKAP' : '<i class="fa-solid fa-triangle-exclamation me-1"></i>BELUM LENGKAP') +
+          '</button>')
+        : ('<span class="fw-bold ' + (isLengkap ? 'text-success' : 'text-danger') + '" style="font-size:0.72rem;">' + (isLengkap ? 'LENGKAP' : 'BELUM LENGKAP') + '</span>');
+
+      const pdfHtml = hasPdf
+        ? ('<a href="' + escapeHtmlUI(it.link_gdrive) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-0 px-2 mt-1 d-inline-flex align-items-center gap-1" style="font-size:0.69rem;"><i class="fa-solid fa-file-pdf"></i> Buka PDF</a>')
+        : '<div class="small text-muted mt-1" style="font-size:0.68rem;">Belum ada PDF</div>';
+
+      const actionHtml = canMutate
+        ? ('<div class="d-inline-flex gap-1">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2" onclick="bukaModalBerkasLupis(' + globalIdx + ')" title="Edit / Upload PDF LUPIS"><i class="fa-solid fa-pen-to-square"></i></button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger py-0.5 px-2" onclick="hapusBarisBerkasLupis(' + globalIdx + ')" title="Hapus Baris LUPIS"><i class="fa-regular fa-trash-can"></i></button>' +
+          '</div>')
+        : '<span class="small text-muted">Read-Only</span>';
+
+      return (
+        '<tr>' +
+          '<td class="text-center mono-num text-muted">' + (globalIdx + 1) + '</td>' +
+          '<td class="fw-bold" style="color:#3730a3;">' + escapeHtmlUI(it.jenis_layanan) + '</td>' +
+          '<td class="mono-num fw-semibold">' + escapeHtmlUI(it.no_sep) + '</td>' +
+          '<td class="mono-num text-secondary">' + escapeHtmlUI(it.no_kartu) + '</td>' +
+          '<td class="fw-semibold text-dark">' + escapeHtmlUI(it.nama_pasien) + '</td>' +
+          '<td class="text-center mono-num">' + escapeHtmlUI(formatKronisDateDisplay_(it.tgl_entry)) + '</td>' +
+          '<td class="text-end mono-num fw-bold">' + formatKronisRupiah_(tagVal, true) + '</td>' +
+          '<td class="' + (it.note_kendala ? 'text-danger fw-semibold' : 'text-muted') + '" style="font-size:0.76rem;">' + (it.note_kendala ? escapeHtmlUI(it.note_kendala) : '-') + '</td>' +
+          '<td class="text-center"><div>' + statusBtnHtml + '</div>' + pdfHtml + '</td>' +
+          '<td class="text-center">' + actionHtml + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    if (tfoot) {
+      tfoot.innerHTML =
+        '<tr style="background:#eef2ff;">' +
+          '<td colspan="6" class="text-end fw-bold" style="color:#312e81;">TOTAL TAGIHAN HALAMAN INI (' + pageSlice.length + ' BERKAS)</td>' +
+          '<td class="text-end mono-num fw-bold" style="color:#312e81;">' + formatKronisRupiah_(pageTagihanSum, true) + '</td>' +
+          '<td colspan="3"></td>' +
+        '</tr>';
+    }
+  }
+
+  function gantiHalamanLupis(delta) {
+    _lupisCurrentPage += Number(delta) || 0;
+    renderLupisTableRows_();
+  }
+
+  function pilihJenisLayananLupisChip(label) {
+    const el = document.getElementById('lp_jenis_layanan');
+    if (el) {
+      el.value = label;
+      el.focus();
+      updateLupisDrivePathPreview();
+    }
+  }
+
+  function onLupisNoteInputChangedUI() {
+    const noteEl = document.getElementById('lp_note_kendala');
+    const stEl = document.getElementById('lp_status_kelengkapan');
+    if (!noteEl || !stEl) return;
+    stEl.value = String(noteEl.value || '').trim() ? 'BELUM LENGKAP' : 'LENGKAP';
+    updateLupisDrivePathPreview();
+  }
+
+  function appendLupisNoteChip(label) {
+    const noteEl = document.getElementById('lp_note_kendala');
+    if (!noteEl) return;
+    const cur = String(noteEl.value || '').trim();
+    if (cur.toUpperCase().indexOf(label.toUpperCase()) === -1) {
+      noteEl.value = cur ? (cur + ' / ' + label) : label;
+    }
+    onLupisNoteInputChangedUI();
+  }
+
+  function updateLupisDrivePathPreview() {
+    const previewEl = document.getElementById('lp_drive_path_preview');
+    if (!previewEl) return;
+    const noSep = String((document.getElementById('lp_no_sep') || {}).value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'No_SEP';
+    const tgl = String((document.getElementById('lp_tgl_entry') || {}).value || '').trim() || new Date().toISOString().slice(0, 10);
+    const katMode = String((document.getElementById('lp_drive_kategori') || {}).value || 'AUTO').toUpperCase();
+    const stVal = String((document.getElementById('lp_status_kelengkapan') || {}).value || 'LENGKAP').toUpperCase();
+    const noteVal = String((document.getElementById('lp_note_kendala') || {}).value || '');
+    const tahun = /^\d{4}/.test(tgl) ? tgl.slice(0, 4) : String(new Date().getFullYear());
+    const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
+    const nowYm = new Date().toISOString().slice(0, 7);
+
+    let folderKat = 'Reguler';
+    if (katMode === 'PENDING') folderKat = 'Pending';
+    else if (katMode === 'SUSULAN') folderKat = 'Susulan';
+    else if (katMode === 'REGULER') folderKat = 'Reguler';
+    else {
+      if (stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal)) folderKat = 'Pending';
+      else if (ym < nowYm) folderKat = 'Susulan';
+    }
+    previewEl.innerHTML = 'Folder Drive: <b>LUPIS / ' + folderKat + ' / ' + tahun + ' / ' + ym + ' / ' + tgl + ' / ' + escapeHtmlUI(noSep) + '.pdf</b>';
+  }
+
+  function bukaModalBerkasLupis(filteredIdx) {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menambah/mengedit data LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    const el = document.getElementById('modalBerkasLupis');
+    if (!el) return;
+    if (!modalBerkasLupisInst) modalBerkasLupisInst = new bootstrap.Modal(el);
+
+    const item = (filteredIdx !== null && filteredIdx !== undefined && _lupisFiltered[filteredIdx])
+      ? _lupisFiltered[filteredIdx]
+      : null;
+
+    const titleEl = document.getElementById('modalBerkasLupisTitle');
+    if (titleEl) titleEl.innerText = item ? 'Edit Kelengkapan Berkas LUPIS' : 'Tambah Berkas LUPIS Baru';
+
+    document.getElementById('lp_row_number').value = item ? String(item.row_number || '') : '';
+    document.getElementById('lp_existing_link').value = item ? String(item.link_gdrive || '') : '';
+    document.getElementById('lp_jenis_layanan').value = item && item.jenis_layanan !== '-' ? item.jenis_layanan : '';
+    document.getElementById('lp_no_sep').value = item && item.no_sep !== '-' ? item.no_sep : '';
+    document.getElementById('lp_no_kartu').value = item && item.no_kartu !== '-' ? item.no_kartu : '';
+    document.getElementById('lp_nama_pasien').value = item && item.nama_pasien !== '-' ? item.nama_pasien : '';
+    document.getElementById('lp_tgl_entry').value = (item && /^\d{4}-\d{2}-\d{2}$/.test(item.tgl_entry)) ? item.tgl_entry : new Date().toISOString().slice(0, 10);
+    document.getElementById('lp_by_tagihan').value = (item && item.by_tagihan > 0) ? Number(item.by_tagihan).toLocaleString('id-ID') : '';
+    document.getElementById('lp_note_kendala').value = item ? String(item.note_kendala || '') : '';
+    document.getElementById('lp_status_kelengkapan').value = item ? (item.status_kelengkapan || 'LENGKAP') : 'LENGKAP';
+    document.getElementById('lp_drive_kategori').value = 'AUTO';
+    const fileInp = document.getElementById('lp_file_upload');
+    if (fileInp) fileInp.value = '';
+    const infoEl = document.getElementById('lp_current_file_info');
+    if (infoEl) {
+      infoEl.innerHTML = (item && item.link_gdrive && item.link_gdrive.indexOf('http') === 0)
+        ? ('PDF saat ini: <a href="' + escapeHtmlUI(item.link_gdrive) + '" target="_blank" rel="noopener noreferrer" class="fw-bold">Buka PDF Terpasang</a> · Unggah file baru untuk mengganti (bebas ukuran).')
+        : 'Pilih file PDF scan berkas LUPIS (SEP, Surat Rujukan/Ambulans, Resep/Legalisir Alkes, Kuitansi/Bukti Serah Terima).';
+    }
+    updateLupisDrivePathPreview();
+    modalBerkasLupisInst.show();
+  }
+
+  async function simpanBerkasLupisModal(e) {
+    if (e) e.preventDefault();
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menyimpan data LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+
+    const btn = document.getElementById('btnSimpanBerkasLupis');
+    const oldHtml = btn ? btn.innerHTML : 'Simpan Berkas LUPIS';
+    const setBusy = function(label) {
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> ' + label;
+      }
+    };
+    const clearBusy = function() {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+      }
+    };
+
+    const payload = {
+      row_number: Number(document.getElementById('lp_row_number').value) || 0,
+      existing_link: String(document.getElementById('lp_existing_link').value || '').trim(),
+      jenis_layanan: String(document.getElementById('lp_jenis_layanan').value || '').trim(),
+      no_sep: String(document.getElementById('lp_no_sep').value || '').trim().toUpperCase(),
+      no_kartu: String(document.getElementById('lp_no_kartu').value || '').trim(),
+      nama_pasien: String(document.getElementById('lp_nama_pasien').value || '').trim().toUpperCase(),
+      tgl_entry: String(document.getElementById('lp_tgl_entry').value || '').trim(),
+      by_tagihan: parseKronisTagihanClient_(document.getElementById('lp_by_tagihan').value),
+      note_kendala: String(document.getElementById('lp_note_kendala').value || '').trim(),
+      status_kelengkapan: String(document.getElementById('lp_status_kelengkapan').value || 'LENGKAP').trim(),
+      drive_kategori: String(document.getElementById('lp_drive_kategori').value || 'AUTO').trim(),
+      actorRole: currentUser ? currentUser.role : '',
+      actorUsername: currentUser ? currentUser.username : 'lupis'
+    };
+
+    const fileInp = document.getElementById('lp_file_upload');
+    const fileObj = (fileInp && fileInp.files && fileInp.files[0]) ? fileInp.files[0] : null;
+
+    setBusy(fileObj ? 'Mengunggah PDF ke Drive...' : 'Menyimpan ke Sheet LUPIS...');
+    try {
+      if (fileObj) {
+        let uploadedDirect = false;
+        const mimeType = fileObj.type || 'application/pdf';
+        const isPendingHint = Boolean(
+          payload.status_kelengkapan === 'BELUM LENGKAP' &&
+          /PENDING|REVISI|KURANG|KENDALA/i.test(payload.note_kendala)
+        );
+        try {
+          const sessRes = await runGasArsipCall_('initLupisPdfDriveUploadSession', {
+            actorRole: payload.actorRole,
+            fileName: fileObj.name,
+            totalBytes: fileObj.size,
+            mimeType: mimeType,
+            noSep: payload.no_sep,
+            tglEntry: payload.tgl_entry,
+            driveKategori: payload.drive_kategori,
+            isPendingHint: isPendingHint,
+            origin: window.location.origin
+          });
+          if (sessRes && sessRes.success && sessRes.uploadUrl) {
+            const job = {
+              id: 'lupis_' + Date.now(),
+              title: 'Berkas LUPIS · ' + (payload.no_sep || fileObj.name),
+              tag: payload.jenis_layanan || 'LUPIS',
+              modeLabel: 'Langsung ke Drive',
+              totalBytes: fileObj.size,
+              loadedBytes: 0,
+              pct: 5,
+              status: 'running',
+              detailText: 'Mengunggah langsung ke Google Drive (Bebas ukuran)...',
+              aborted: false,
+              xhr: null
+            };
+            if (typeof _arsipBgUploadJobs !== 'undefined' && Array.isArray(_arsipBgUploadJobs)) {
+              _arsipBgUploadJobs.unshift(job);
+              if (typeof renderArsipBgUploadDock_ === 'function') renderArsipBgUploadDock_();
+            }
+            const putRes = await uploadArsipDirectToDriveXhr_(sessRes.uploadUrl, fileObj, mimeType, job);
+            if (putRes && putRes.id) {
+              payload.uploaded_drive_link = 'https://drive.google.com/file/d/' + putRes.id + '/view';
+              payload.uploaded_folder_path = sessRes.folderPath || '';
+              uploadedDirect = true;
+              job.pct = 100;
+              job.status = 'done';
+              job.detailText = 'Selesai disimpan di ' + (sessRes.folderPath || 'LUPIS');
+              if (typeof renderArsipBgUploadDock_ === 'function') renderArsipBgUploadDock_();
+            }
+          }
+        } catch (directErr) {
+          if (fileObj.size > 25 * 1024 * 1024) {
+            throw new Error('Gagal mengunggah PDF besar (>25 MB) langsung ke Drive: ' + (directErr && directErr.message ? directErr.message : String(directErr)));
+          }
+        }
+
+        if (!uploadedDirect) {
+          setBusy('Mengirim PDF (Mode Kompatibel)...');
+          const b64 = await new Promise(function(resolve, reject) {
+            const fr = new FileReader();
+            fr.onload = function() {
+              const s = String(fr.result || '');
+              const idx = s.indexOf(',');
+              resolve(idx !== -1 ? s.slice(idx + 1) : s);
+            };
+            fr.onerror = function() { reject(new Error('Gagal membaca file PDF.')); };
+            fr.readAsDataURL(fileObj);
+          });
+          payload.fileData = b64;
+          payload.fileMime = mimeType;
+          payload.fileName = fileObj.name;
+        }
+      }
+
+      setBusy('Menyimpan ke Sheet LUPIS...');
+      const saveRes = await runGasArsipCall_('saveLupisRecord', payload);
+      clearBusy();
+      if (saveRes && saveRes.success) {
+        if (modalBerkasLupisInst) modalBerkasLupisInst.hide();
+        loadLupisFromServer(false);
+        showInfoDialog(saveRes.message || 'Berkas LUPIS berhasil disimpan.', 'Berhasil Disimpan');
+      } else {
+        showInfoDialog((saveRes && saveRes.message) || 'Gagal menyimpan berkas LUPIS.', 'Simpan Gagal');
+      }
+    } catch (err) {
+      clearBusy();
+      showInfoDialog('Gagal menyimpan berkas LUPIS:\n' + (err && err.message ? err.message : String(err)), 'Kendala Simpan LUPIS');
+    }
+  }
+
+  function toggleCepatStatusBerkasLupis(filteredIdx) {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat mengubah status berkas LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    const item = _lupisFiltered[filteredIdx];
+    if (!item) return;
+    const nextStatus = item.status_kelengkapan === 'LENGKAP' ? 'BELUM LENGKAP' : 'LENGKAP';
+    showConfirmDialog(
+      'Ubah status kelengkapan berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') menjadi ' + nextStatus + '?',
+      function() {
+        runGasArsipCall_('saveLupisRecord', {
+          row_number: item.row_number,
+          existing_link: item.link_gdrive,
+          jenis_layanan: item.jenis_layanan,
+          no_sep: item.no_sep,
+          no_kartu: item.no_kartu,
+          nama_pasien: item.nama_pasien,
+          tgl_entry: item.tgl_entry,
+          by_tagihan: item.by_tagihan,
+          note_kendala: nextStatus === 'LENGKAP' ? '' : item.note_kendala,
+          status_kelengkapan: nextStatus,
+          actorRole: currentUser ? currentUser.role : '',
+          actorUsername: currentUser ? currentUser.username : 'lupis'
+        }).then(function(res) {
+          if (res && res.success) {
+            loadLupisFromServer(false);
+          } else {
+            showInfoDialog((res && res.message) || 'Gagal mengubah status LUPIS.', 'Gagal');
+          }
+        }).catch(function(err) {
+          showInfoDialog('Error ubah status LUPIS: ' + (err && err.message ? err.message : String(err)), 'Error');
+        });
+      }
+    );
+  }
+
+  function hapusBarisBerkasLupis(filteredIdx) {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menghapus data LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    const item = _lupisFiltered[filteredIdx];
+    if (!item) return;
+    showConfirmDialog(
+      'Hapus baris berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') dari Sheet LUPIS?',
+      function() {
+        runGasArsipCall_('deleteLupisRecord', {
+          row_number: item.row_number,
+          no_sep: item.no_sep,
+          actorRole: currentUser ? currentUser.role : ''
+        }).then(function(res) {
+          if (res && res.success) {
+            loadLupisFromServer(false);
+            showInfoDialog(res.message || 'Baris LUPIS berhasil dihapus.', 'Berhasil');
+          } else {
+            showInfoDialog((res && res.message) || 'Gagal menghapus baris LUPIS.', 'Gagal');
+          }
+        }).catch(function(err) {
+          showInfoDialog('Error hapus LUPIS: ' + (err && err.message ? err.message : String(err)), 'Error');
+        });
+      }
+    );
+  }
+
+  function kosongkanSemuaBerkasLupis() {
+    if (!canMutateLupisUI_()) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat mereset Sheet LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+    showConfirmDialog(
+      'PERINGATAN: Kosongkan seluruh baris data pada Sheet LUPIS? (File PDF di Google Drive tidak ikut terhapus). Lanjutkan?',
+      function() {
+        runGasArsipCall_('clearAllLupisRecords', {
+          actorRole: currentUser ? currentUser.role : ''
+        }).then(function(res) {
+          if (res && res.success) {
+            _lupisList = [];
+            saveLupisCacheLocal_();
+            syncLupisYearDropdownUI_();
+            renderLupisPageUI(true);
+            showInfoDialog(res.message || 'Sheet LUPIS berhasil dikosongkan.', 'Reset Berhasil');
+          } else {
+            showInfoDialog((res && res.message) || 'Gagal mereset Sheet LUPIS.', 'Gagal');
+          }
+        }).catch(function(err) {
+          showInfoDialog('Error reset Sheet LUPIS: ' + (err && err.message ? err.message : String(err)), 'Error');
+        });
+      }
+    );
+  }
+
+  function unduhTemplateExcelLupis() {
+    const aoa = [
+      ['JENIS LAYANAN', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE'],
+      ['Ambulans', '0131R0411126V000101', '0001466507349', 'TN CONTOH PASIEN AMBULANS', '2026-11-05', 450000, ''],
+      ['Kacamata', '0131R0411126V000102', '0002899123456', 'NY CONTOH PASIEN KACAMATA', '2026-11-05', 300000, 'RESEP / LEGALISIR ALKES BELUM ADA'],
+      ['Kantong Darah', '0131R0411126V000103', '0003112233445', 'TN CONTOH PASIEN DARAH', '2026-11-06', 360000, '']
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 24 }, { wch: 24 }, { wch: 18 }, { wch: 30 }, { wch: 14 }, { wch: 15 }, { wch: 36 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template_LUPIS');
+    XLSX.writeFile(wb, 'Template_Rekap_LUPIS_RSUD.xlsx');
+  }
+
+  function exportExcelBerkasLupis() {
+    if (!_lupisFiltered || _lupisFiltered.length === 0) {
+      showInfoDialog('Tidak ada baris data LUPIS untuk diekspor pada filter saat ini.', 'Export Kosong');
+      return;
+    }
+    const rows = [
+      ['NO', 'JENIS LAYANAN', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA PASIEN', 'TGL ENTRY', 'BY TAGIHAN', 'NOTE', 'STATUS KELENGKAPAN', 'LINK GDRIVE']
+    ];
+    const dailyMap = {};
+    _lupisFiltered.forEach(function(it, idx) {
+      const tagVal = parseKronisTagihanClient_(it.by_tagihan);
+      rows.push([
+        idx + 1,
+        it.jenis_layanan,
+        it.no_sep,
+        it.no_kartu,
+        it.nama_pasien,
+        it.tgl_entry,
+        tagVal,
+        it.note_kendala || '',
+        it.status_kelengkapan,
+        it.link_gdrive || ''
+      ]);
+      const dKey = it.tgl_entry || 'Tanpa Tanggal';
+      if (!dailyMap[dKey]) dailyMap[dKey] = { total: 0, lengkap: 0, belum: 0, tagihan: 0 };
+      dailyMap[dKey].total++;
+      if (it.status_kelengkapan === 'LENGKAP') dailyMap[dKey].lengkap++;
+      else dailyMap[dKey].belum++;
+      dailyMap[dKey].tagihan += tagVal;
+    });
+
+    const dailyRows = [['TGL ENTRY', 'JUMLAH BERKAS', 'LENGKAP', 'BELUM LENGKAP', 'TOTAL TAGIHAN (Rp)']];
+    Object.keys(dailyMap).sort().forEach(function(d) {
+      const info = dailyMap[d];
+      dailyRows.push([d, info.total, info.lengkap, info.belum, info.tagihan]);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const wsMain = XLSX.utils.aoa_to_sheet(rows);
+    wsMain['!cols'] = [{ wch: 6 }, { wch: 24 }, { wch: 24 }, { wch: 18 }, { wch: 30 }, { wch: 14 }, { wch: 15 }, { wch: 32 }, { wch: 18 }, { wch: 42 }];
+    const wsDaily = XLSX.utils.aoa_to_sheet(dailyRows);
+    wsDaily['!cols'] = [{ wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, wsMain, 'Rekap_LUPIS');
+    XLSX.utils.book_append_sheet(wb, wsDaily, 'Rekap_Per_Tanggal');
+    XLSX.writeFile(wb, 'Rekap_Berkas_LUPIS_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  }
+
+  function parseLupisWorkbookToBatch_(workbook) {
+    const out = [];
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) return out;
+    const ws = workbook.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    if (!aoa || aoa.length < 2) return out;
+
+    let headerRowIdx = 0;
+    const colMap = { jenis: -1, sep: -1, kartu: -1, nama: -1, tgl: -1, tagihan: -1, note: -1, status: -1, link: -1 };
+    for (let r = 0; r < Math.min(10, aoa.length); r++) {
+      const row = aoa[r] || [];
+      let hits = 0;
+      const tmp = { jenis: -1, sep: -1, kartu: -1, nama: -1, tgl: -1, tagihan: -1, note: -1, status: -1, link: -1 };
+      for (let c = 0; c < row.length; c++) {
+        const h = String(row[c] || '').trim().toUpperCase().replace(/\s+/g, ' ');
+        if (!h) continue;
+        if (tmp.jenis === -1 && /JENIS|LAYANAN|ALKES|LUPIS|ITEM/.test(h)) { tmp.jenis = c; hits++; }
+        else if (tmp.sep === -1 && /SEP|KUNJUNGAN/.test(h)) { tmp.sep = c; hits++; }
+        else if (tmp.kartu === -1 && /KARTU|BPJS|PESERTA|NO_RM/.test(h)) { tmp.kartu = c; hits++; }
+        else if (tmp.nama === -1 && /NAMA/.test(h)) { tmp.nama = c; hits++; }
+        else if (tmp.tgl === -1 && /TGL|TANGGAL|ENTRY/.test(h)) { tmp.tgl = c; hits++; }
+        else if (tmp.tagihan === -1 && /TAGIHAN|BIAYA|TARIF|NOMINAL|RP/.test(h)) { tmp.tagihan = c; hits++; }
+        else if (tmp.note === -1 && /NOTE|CATATAN|KENDALA|KET/.test(h)) { tmp.note = c; hits++; }
+        else if (tmp.status === -1 && /STATUS/.test(h)) { tmp.status = c; hits++; }
+        else if (tmp.link === -1 && /LINK|DRIVE|URL/.test(h)) { tmp.link = c; hits++; }
+      }
+      if (hits >= 3) {
+        headerRowIdx = r;
+        Object.assign(colMap, tmp);
+        break;
+      }
+    }
+
+    if (colMap.jenis === -1 && colMap.sep === -1 && colMap.nama === -1) {
+      colMap.jenis = 0; colMap.sep = 1; colMap.kartu = 2; colMap.nama = 3; colMap.tgl = 4; colMap.tagihan = 5; colMap.note = 6;
+    }
+
+    for (let r = headerRowIdx + 1; r < aoa.length; r++) {
+      const row = aoa[r] || [];
+      const jenis = colMap.jenis >= 0 ? String(row[colMap.jenis] || '').trim() : '';
+      const sep = colMap.sep >= 0 ? String(row[colMap.sep] || '').trim().toUpperCase() : '';
+      const kartu = colMap.kartu >= 0 ? String(row[colMap.kartu] || '').trim() : '';
+      const nama = colMap.nama >= 0 ? String(row[colMap.nama] || '').trim().toUpperCase() : '';
+      if (!jenis && !sep && !nama) continue;
+      if (/^TOTAL$/i.test(jenis) || /^TOTAL$/i.test(sep) || /^TOTAL$/i.test(nama)) continue;
+
+      const rawTgl = colMap.tgl >= 0 ? row[colMap.tgl] : '';
+      const tglEntry = normalizeKronisDateClient_(rawTgl, sep, '') || '';
+      const byTagihan = colMap.tagihan >= 0 ? parseKronisTagihanClient_(row[colMap.tagihan]) : 0;
+      const noteKendala = colMap.note >= 0 ? String(row[colMap.note] || '').trim() : '';
+      const rawSt = colMap.status >= 0 ? String(row[colMap.status] || '').trim().toUpperCase() : '';
+      const statusKelengkapan = (rawSt === 'BELUM LENGKAP')
+        ? 'BELUM LENGKAP'
+        : (rawSt === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP'));
+      const linkGdrive = colMap.link >= 0 ? String(row[colMap.link] || '').trim() : '';
+
+      out.push({
+        jenis_layanan: jenis || '-',
+        no_sep: sep || '-',
+        no_kartu: kartu || '-',
+        nama_pasien: nama || '-',
+        tgl_entry: tglEntry,
+        by_tagihan: byTagihan,
+        note_kendala: noteKendala,
+        status_kelengkapan: statusKelengkapan,
+        link_gdrive: linkGdrive
+      });
+    }
+    return out;
+  }
+
+  function uploadExcelLupis(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    if (!canMutateLupisUI_()) {
+      e.target.value = '';
+      showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat mengimpor data LUPIS.', 'Akses Dibatasi');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const parsedBatch = parseLupisWorkbookToBatch_(workbook);
+        e.target.value = '';
+        if (parsedBatch.length === 0) {
+          showInfoDialog('Tidak ditemukan baris data Rekap LUPIS (JENIS LAYANAN / NO.SEP / NAMA) yang valid pada file tersebut. Silakan gunakan Template LUPIS.', 'Format Tidak Dikenali');
+          return;
+        }
+
+        let totalTagihanBatch = 0;
+        let countLengkap = 0;
+        parsedBatch.forEach(function(it) {
+          totalTagihanBatch += parseKronisTagihanClient_(it.by_tagihan);
+          if (it.status_kelengkapan === 'LENGKAP') countLengkap++;
+        });
+
+        showConfirmDialog(
+          'Ditemukan ' + parsedBatch.length + ' berkas LUPIS dari "' + file.name + '" ' +
+          '(Total Tagihan: ' + formatKronisRupiah_(totalTagihanBatch, true) + ' · Lengkap: ' + countLengkap + ' · Belum Lengkap: ' + (parsedBatch.length - countLengkap) + '). ' +
+          'Simpan ke Sheet LUPIS sekarang?',
+          function() {
+            const btnRef = document.getElementById('btnRefreshLupisSheet');
+            if (btnRef) {
+              btnRef.disabled = true;
+              btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengimpor...';
+            }
+            google.script.run
+              .withSuccessHandler(function(res) {
+                if (btnRef) {
+                  btnRef.disabled = false;
+                  btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+                }
+                if (res && res.success) {
+                  loadLupisFromServer(false);
+                  showInfoDialog(res.message || 'Import Rekap LUPIS selesai.', 'Import LUPIS Berhasil');
+                } else {
+                  showInfoDialog((res && res.message) || 'Gagal mengimpor data LUPIS.', 'Import Gagal');
+                }
+              })
+              .withFailureHandler(function(err) {
+                if (btnRef) {
+                  btnRef.disabled = false;
+                  btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
+                }
+                showInfoDialog('Error server saat import LUPIS: ' + (err && err.message ? err.message : String(err)), 'Error');
+              })
+              .importLupisBatch(parsedBatch, {
+                username: currentUser ? currentUser.username : 'lupis',
+                role: currentUser ? currentUser.role : ''
+              });
+          }
+        );
+      } catch (errParse) {
+        e.target.value = '';
+        showInfoDialog('Gagal membaca file Excel/CSV LUPIS: ' + errParse.message, 'Error File');
       }
     };
     reader.readAsArrayBuffer(file);
