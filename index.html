@@ -1121,6 +1121,92 @@
       color: #1d5cff;
     }
 
+    .sidebar-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .sidebar-group-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--donezo-ink-700, #334155);
+      border-radius: 13px;
+      padding: 0.56rem 0.8rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: left;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+      cursor: pointer;
+    }
+
+    .sidebar-group-toggle:hover {
+      background: rgba(20, 122, 81, 0.08);
+      color: var(--donezo-green-dark);
+    }
+
+    .sidebar-group.has-active > .sidebar-group-toggle {
+      background: rgba(20, 122, 81, 0.10);
+      color: var(--donezo-green-dark);
+      border-color: rgba(20, 122, 81, 0.18);
+    }
+
+    .sidebar-group-toggle .sidebar-group-chevron {
+      font-size: 0.68rem;
+      opacity: 0.68;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      flex-shrink: 0;
+    }
+
+    .sidebar-group.is-open > .sidebar-group-toggle .sidebar-group-chevron {
+      transform: rotate(180deg);
+      opacity: 1;
+    }
+
+    .sidebar-submenu {
+      display: none;
+      flex-direction: column;
+      gap: 0.16rem;
+      margin: 0.12rem 0 0.28rem 1.05rem;
+      padding-left: 0.6rem;
+      border-left: 1px solid var(--donezo-border, #e2e8f0);
+    }
+
+    .sidebar-group.is-open > .sidebar-submenu {
+      display: flex;
+    }
+
+    .sidebar-submenu .sidebar-link {
+      padding: 0.48rem 0.68rem;
+      font-size: 0.785rem;
+      border-radius: 11px;
+    }
+
+    body.dark-mode .sidebar-group-toggle {
+      color: #cbd5e1;
+    }
+
+    body.dark-mode .sidebar-group-toggle:hover {
+      background: rgba(45, 212, 191, 0.10);
+      color: #a7f3d0;
+    }
+
+    body.dark-mode .sidebar-group.has-active > .sidebar-group-toggle {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.28);
+    }
+
+    body.dark-mode .sidebar-submenu {
+      border-left-color: rgba(148, 163, 184, 0.22);
+    }
+
     .sidebar-count-pill {
       background: #e6f9f0;
       color: #059669;
@@ -1245,6 +1331,16 @@
         padding: 0;
         overflow: hidden;
         pointer-events: none;
+        display: none !important;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .sidebar-group-toggle {
+        justify-content: center;
+        padding: 0.66rem 0;
+        gap: 0;
+      }
+      .donezo-sidebar:not(.sidebar-expanded) .sidebar-group-toggle .sidebar-link-left > span,
+      .donezo-sidebar:not(.sidebar-expanded) .sidebar-group-chevron,
+      .donezo-sidebar:not(.sidebar-expanded) .sidebar-submenu {
         display: none !important;
       }
       .donezo-sidebar:not(.sidebar-expanded) .sidebar-promo-card {
@@ -5448,90 +5544,126 @@
             </span>
           </button>
 
-          <button type="button" id="nav-side-monitoring" class="sidebar-link kronis-scoped-hidden" title="Tabel Monitoring" onclick="switchMainPage('MONITORING', 'ALL'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-heart-pulse"></i>
-              <span>Tabel Monitoring</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-monitoring">0</span>
-          </button>
+          <!-- GRUP 1: KLAIM CBGS -->
+          <div class="sidebar-group is-open" id="sb-group-cbgs" data-sb-group="cbgs">
+            <button type="button" class="sidebar-group-toggle" aria-expanded="true" title="Klaim CBGS" onclick="toggleSidebarGroupUI('cbgs')">
+              <span class="sidebar-link-left">
+                <i class="fa-solid fa-hospital-user"></i>
+                <span>Klaim CBGS</span>
+              </span>
+              <i class="fa-solid fa-chevron-down sidebar-group-chevron"></i>
+            </button>
+            <div class="sidebar-submenu">
+              <button type="button" id="nav-side-monitoring" class="sidebar-link kronis-scoped-hidden" title="Tabel Monitoring" onclick="switchMainPage('MONITORING', 'ALL'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-heart-pulse"></i>
+                  <span>Tabel Monitoring</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-monitoring">0</span>
+              </button>
 
-          <button type="button" id="nav-side-utama" class="sidebar-link kronis-scoped-hidden" title="Berkas SEP Utama" onclick="switchMainPage('MONITORING', 'SEP_UTAMA'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-file-shield"></i>
-              <span>Berkas SEP Utama</span>
-            </span>
-          </button>
+              <button type="button" id="nav-side-utama" class="sidebar-link kronis-scoped-hidden" title="Berkas SEP Utama" onclick="switchMainPage('MONITORING', 'SEP_UTAMA'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-file-shield"></i>
+                  <span>Berkas SEP Utama</span>
+                </span>
+              </button>
 
-          <button type="button" id="nav-side-konsul" class="sidebar-link kronis-scoped-hidden" title="Konsul Internal" onclick="switchMainPage('KONSUL', 'KONSUL'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-user-doctor"></i>
-              <span>Konsul Internal</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-konsul">0</span>
-          </button>
+              <button type="button" id="nav-side-konsul" class="sidebar-link kronis-scoped-hidden" title="Konsul Internal" onclick="switchMainPage('KONSUL', 'KONSUL'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-user-doctor"></i>
+                  <span>Konsul Internal</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-konsul">0</span>
+              </button>
 
-          <button type="button" id="nav-side-pending" class="sidebar-link kronis-scoped-hidden" title="Kasus Pending" onclick="switchMainPage('MONITORING', 'PENDING'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-hourglass-half"></i>
-              <span>Kasus Pending</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-pending">0</span>
-          </button>
+              <button type="button" id="nav-side-pending" class="sidebar-link kronis-scoped-hidden" title="Kasus Pending" onclick="switchMainPage('MONITORING', 'PENDING'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-hourglass-half"></i>
+                  <span>Kasus Pending</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-pending">0</span>
+              </button>
+            </div>
+          </div>
 
-          <button type="button" id="nav-side-kronis" class="sidebar-link" title="Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis)" onclick="switchMainPage('KRONIS', 'OBAT_KRONIS'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-file-prescription"></i>
-              <span>Berkas Obat Kronis</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-kronis">0</span>
-          </button>
+          <!-- GRUP 2: BERKAS KHUSUS -->
+          <div class="sidebar-group" id="sb-group-khusus" data-sb-group="khusus">
+            <button type="button" class="sidebar-group-toggle" aria-expanded="false" title="Berkas Khusus (Kronis, LUPIS, Arsip)" onclick="toggleSidebarGroupUI('khusus')">
+              <span class="sidebar-link-left">
+                <i class="fa-solid fa-briefcase-medical"></i>
+                <span>Berkas Khusus</span>
+              </span>
+              <i class="fa-solid fa-chevron-down sidebar-group-chevron"></i>
+            </button>
+            <div class="sidebar-submenu">
+              <button type="button" id="nav-side-kronis" class="sidebar-link" title="Kelengkapan Berkas Obat Kronis (Sheet Obat_Kronis)" onclick="switchMainPage('KRONIS', 'OBAT_KRONIS'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-file-prescription"></i>
+                  <span>Berkas Obat Kronis</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-kronis">0</span>
+              </button>
 
-          <button type="button" id="nav-side-lupis" class="sidebar-link" title="Kelengkapan Berkas LUPIS / Luar Paket INA-CBG (Sheet LUPIS)" onclick="switchMainPage('LUPIS', 'LUPIS'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-kit-medical"></i>
-              <span>Berkas LUPIS</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-lupis">0</span>
-          </button>
+              <button type="button" id="nav-side-lupis" class="sidebar-link" title="Kelengkapan Berkas LUPIS / Luar Paket INA-CBG (Sheet LUPIS)" onclick="switchMainPage('LUPIS', 'LUPIS'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-kit-medical"></i>
+                  <span>Berkas LUPIS</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-lupis">0</span>
+              </button>
 
-          <button type="button" id="nav-side-timeline" class="sidebar-link kronis-scoped-hidden" title="Timeline Kerja & Kalender Deadline Casemix" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-regular fa-calendar-check"></i>
-              <span>Timeline Kerja</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-timeline">0</span>
-          </button>
+              <button type="button" id="nav-side-arsip-surat" class="sidebar-link kronis-scoped-hidden" title="Arsip Surat Pengajuan Klaim, BAHV, FPK, BAST &amp; Dispute (CBGS, LUPIS, Kronis)" onclick="switchMainPage('ARSIP_SURAT', 'ARSIP_SURAT'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-folder-open"></i>
+                  <span>Arsip Surat &amp; BAHV</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-arsip-surat">0</span>
+              </button>
+            </div>
+          </div>
 
-          <button type="button" id="nav-side-notulensi" class="sidebar-link kronis-scoped-hidden" title="Notulensi Pertemuan Rapat Otomatis (Sheet Notulensi_Rapat)" onclick="switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-microphone-lines"></i>
-              <span>Notulensi Rapat</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-notulensi">0</span>
-          </button>
+          <!-- GRUP 3: ADMINISTRASI -->
+          <div class="sidebar-group" id="sb-group-admin" data-sb-group="admin">
+            <button type="button" class="sidebar-group-toggle" aria-expanded="false" title="Administrasi, Timeline, Notulensi &amp; Master ICD" onclick="toggleSidebarGroupUI('admin')">
+              <span class="sidebar-link-left">
+                <i class="fa-solid fa-clipboard-list"></i>
+                <span>Administrasi</span>
+              </span>
+              <i class="fa-solid fa-chevron-down sidebar-group-chevron"></i>
+            </button>
+            <div class="sidebar-submenu">
+              <button type="button" id="nav-side-timeline" class="sidebar-link kronis-scoped-hidden" title="Timeline Kerja &amp; Kalender Deadline Casemix" onclick="switchMainPage('TIMELINE', 'TIMELINE_KERJA'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-regular fa-calendar-check"></i>
+                  <span>Timeline Kerja</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-timeline">0</span>
+              </button>
 
-          <button type="button" id="nav-side-arsip-surat" class="sidebar-link kronis-scoped-hidden" title="Arsip Surat Pengajuan Klaim, BAHV, FPK, BAST &amp; Dispute (CBGS, LUPIS, Kronis)" onclick="switchMainPage('ARSIP_SURAT', 'ARSIP_SURAT'); closeMobileSidebar();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-folder-open"></i>
-              <span>Arsip Surat &amp; BAHV</span>
-            </span>
-            <span class="sidebar-count-pill" id="side-count-arsip-surat">0</span>
-          </button>
+              <button type="button" id="nav-side-notulensi" class="sidebar-link kronis-scoped-hidden" title="Notulensi Pertemuan Rapat Otomatis (Sheet Notulensi_Rapat)" onclick="switchMainPage('NOTULENSI', 'NOTULENSI_RAPAT'); closeMobileSidebar();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-microphone-lines"></i>
+                  <span>Notulensi Rapat</span>
+                </span>
+                <span class="sidebar-count-pill" id="side-count-notulensi">0</span>
+              </button>
 
-          <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-code-merge"></i>
-              <span>Import Gabungan SIMRS</span>
-            </span>
-          </button>
+              <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Import Gabungan (Histori Kunjungan + Validasi Casemix)" onclick="closeMobileSidebar(); bukaModalImportGabungan();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-code-merge"></i>
+                  <span>Import Gabungan SIMRS</span>
+                </span>
+              </button>
 
-          <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Master ICD e-Klaim" onclick="closeMobileSidebar(); bukaModalMasterIcd();">
-            <span class="sidebar-link-left">
-              <i class="fa-solid fa-book-medical"></i>
-              <span>Master ICD e-Klaim</span>
-            </span>
-          </button>
+              <button type="button" class="sidebar-link mutasi-only-control kronis-scoped-hidden" title="Master ICD e-Klaim" onclick="closeMobileSidebar(); bukaModalMasterIcd();">
+                <span class="sidebar-link-left">
+                  <i class="fa-solid fa-book-medical"></i>
+                  <span>Master ICD e-Klaim</span>
+                </span>
+              </button>
+            </div>
+          </div>
         </nav>
 
         <div class="sidebar-section-label mt-3">General &amp; Akun</div>
@@ -11524,6 +11656,58 @@
     toggleSidebarExpanded();
   }
 
+  let _activeSidebarGroupKey = 'cbgs';
+
+  function setSidebarOpenGroupUI_(groupKey) {
+    _activeSidebarGroupKey = groupKey || '';
+    document.querySelectorAll('.sidebar-group').forEach(function(grp) {
+      const key = grp.getAttribute('data-sb-group') || '';
+      const isOpen = Boolean(groupKey && key === groupKey && !grp.classList.contains('d-none'));
+      grp.classList.toggle('is-open', isOpen);
+      const toggleBtn = grp.querySelector('.sidebar-group-toggle');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+  }
+
+  function toggleSidebarGroupUI(groupKey) {
+    const sb = document.getElementById('appSidebar');
+    if (sb && window.innerWidth >= 992 && !sb.classList.contains('sidebar-expanded')) {
+      toggleSidebarExpanded();
+      setSidebarOpenGroupUI_(groupKey);
+      return;
+    }
+    if (_activeSidebarGroupKey === groupKey) {
+      setSidebarOpenGroupUI_('');
+    } else {
+      setSidebarOpenGroupUI_(groupKey);
+    }
+  }
+
+  function syncSidebarAccordionUI_(preferredGroupKey) {
+    let detectedActiveGroup = '';
+    document.querySelectorAll('.sidebar-group').forEach(function(grp) {
+      const subItems = grp.querySelectorAll('.sidebar-submenu .sidebar-link');
+      let visibleCount = 0;
+      let hasActive = false;
+      subItems.forEach(function(btn) {
+        if (!btn.classList.contains('d-none')) visibleCount++;
+        if (btn.classList.contains('active') && !btn.classList.contains('d-none')) hasActive = true;
+      });
+      grp.classList.toggle('d-none', visibleCount === 0);
+      grp.classList.toggle('has-active', hasActive);
+      if (hasActive) detectedActiveGroup = grp.getAttribute('data-sb-group') || '';
+    });
+
+    if (detectedActiveGroup) {
+      setSidebarOpenGroupUI_(detectedActiveGroup);
+    } else if (preferredGroupKey) {
+      setSidebarOpenGroupUI_(preferredGroupKey);
+    } else {
+      // Pada halaman Dashboard Analitik, tetap tutup semua sub-grup agar rapi
+      setSidebarOpenGroupUI_('');
+    }
+  }
+
   function setMonitoringTableScale(percentVal) {
     const pct = Math.max(65, Math.min(115, parseInt(percentVal, 10) || 85));
     const ratio = pct / 100;
@@ -11842,6 +12026,10 @@
     if (sideGitHubBtn) {
       if (isNotulenOnly || isKronisOnly || isLupisOnly) sideGitHubBtn.classList.add('d-none');
       else sideGitHubBtn.classList.remove('d-none');
+    }
+    if (typeof syncSidebarAccordionUI_ === 'function') {
+      const defGrp = isKronisOnly || isLupisOnly ? 'khusus' : (isNotulenOnly ? 'admin' : '');
+      syncSidebarAccordionUI_(defGrp);
     }
     const topGitHubBtn = document.getElementById('btnTopbarGitHubSync');
     if (topGitHubBtn) {
@@ -21613,21 +21801,36 @@
       }
     }
 
+    // Sinkronkan status buka-tutup 3 grup sub-menu sidebar (grup aktif terbuka otomatis, grup lain tertutup)
+    if (typeof syncSidebarAccordionUI_ === 'function') {
+      const autoGrp =
+        (activeMainPage === 'MONITORING' || activeMainPage === 'KONSUL')
+          ? 'cbgs'
+          : (activeMainPage === 'KRONIS' || activeMainPage === 'LUPIS' || activeMainPage === 'ARSIP_SURAT')
+            ? 'khusus'
+            : (activeMainPage === 'TIMELINE' || activeMainPage === 'NOTULENSI')
+              ? 'admin'
+              : '';
+      syncSidebarAccordionUI_(autoGrp);
+    }
+
     // Trigger smooth fade-slide transition on content sections (exclude header so dropdown z-index stacking context is never affected)
     const visibleTargets =
       activeMainPage === 'DASHBOARD'
         ? [sectionKpiCards, panelAnalisa]
         : activeMainPage === 'KRONIS'
           ? [panelKronis]
-          : activeMainPage === 'NOTULENSI'
-            ? [panelNotulensi]
-            : activeMainPage === 'ARSIP_SURAT'
-              ? [panelArsipSurat]
-              : activeMainPage === 'TIMELINE'
-                ? [panelTimeline]
-                : activeMainPage === 'KONSUL'
-                  ? [panelKonsul, sectionMonitoringTable]
-                  : [sectionMonitoringTable];
+          : activeMainPage === 'LUPIS'
+            ? [panelLupis]
+            : activeMainPage === 'NOTULENSI'
+              ? [panelNotulensi]
+              : activeMainPage === 'ARSIP_SURAT'
+                ? [panelArsipSurat]
+                : activeMainPage === 'TIMELINE'
+                  ? [panelTimeline]
+                  : activeMainPage === 'KONSUL'
+                    ? [panelKonsul, sectionMonitoringTable]
+                    : [sectionMonitoringTable];
     visibleTargets.forEach(el => {
       if (el) {
         el.classList.remove('page-section-enter');
@@ -31893,6 +32096,46 @@
     sel.value = (prev !== 'ALL' && yearsMap[prev]) ? prev : 'ALL';
   }
 
+  function isMissingLupisServerFnErr_(err) {
+    const msg = (err && err.message) ? String(err.message) : String(err || '');
+    return /is not defined|tidak ditemukan|not a function|not defined/i.test(msg);
+  }
+
+  async function runGasLupisCall_(methodName, arg, lupisAction, onStatusCb) {
+    try {
+      return await runGasArsipCall_(methodName, arg);
+    } catch (err1) {
+      if (!isMissingLupisServerFnErr_(err1)) throw err1;
+      // Lapis 1: Segarkan cache Loader.gs dari GitHub secara otomatis lalu coba ulang 1x
+      try {
+        if (typeof onStatusCb === 'function') onStatusCb('Menyegarkan cache server GitHub...');
+        await runGasArsipCall_('clearGitHubLoaderCache');
+        await new Promise(function(resolve) { setTimeout(resolve, 350); });
+        return await runGasArsipCall_(methodName, arg);
+      } catch (err2) {
+        // Lapis 2: Fallback melalui dispatcher saveObatKronisRecord (_lupisAction)
+        if (lupisAction) {
+          try {
+            if (typeof onStatusCb === 'function') onStatusCb('Menyimpan via jalur cadangan LUPIS...');
+            const dispatchPayload = Object.assign(
+              {},
+              (arg && typeof arg === 'object') ? arg : {},
+              { _lupisAction: lupisAction }
+            );
+            return await runGasArsipCall_('saveObatKronisRecord', dispatchPayload);
+          } catch (err3) {
+            throw new Error(
+              'Fungsi server LUPIS (' + methodName + ') belum termuat pada server Apps Script.\n' +
+              'Pastikan Code.gs terbaru sudah di-push ke GitHub, lalu klik "Sinkronkan GitHub" di sidebar.\n' +
+              'Detail: ' + (err3 && err3.message ? err3.message : String(err3))
+            );
+          }
+        }
+        throw err2;
+      }
+    }
+  }
+
   function loadLupisFromServer(showFeedback) {
     loadLupisCacheLocal_();
     syncLupisYearDropdownUI_();
@@ -31904,7 +32147,7 @@
       btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memuat...';
     }
 
-    runGasArsipCall_('getLupisData')
+    runGasLupisCall_('getLupisData', undefined, 'GET')
       .then(function(res) {
         if (btnRef) {
           btnRef.disabled = false;
@@ -32313,7 +32556,7 @@
           /PENDING|REVISI|KURANG|KENDALA/i.test(payload.note_kendala)
         );
         try {
-          const sessRes = await runGasArsipCall_('initLupisPdfDriveUploadSession', {
+          const sessRes = await runGasLupisCall_('initLupisPdfDriveUploadSession', {
             actorRole: payload.actorRole,
             fileName: fileObj.name,
             totalBytes: fileObj.size,
@@ -32323,7 +32566,7 @@
             driveKategori: payload.drive_kategori,
             isPendingHint: isPendingHint,
             origin: window.location.origin
-          });
+          }, 'INIT_UPLOAD', setBusy);
           if (sessRes && sessRes.success && sessRes.uploadUrl) {
             const job = {
               id: 'lupis_' + Date.now(),
@@ -32333,13 +32576,13 @@
               totalBytes: fileObj.size,
               loadedBytes: 0,
               pct: 5,
-              status: 'running',
+              status: 'uploading',
               detailText: 'Mengunggah langsung ke Google Drive (Bebas ukuran)...',
               aborted: false,
               xhr: null
             };
-            if (typeof _arsipBgUploadJobs !== 'undefined' && Array.isArray(_arsipBgUploadJobs)) {
-              _arsipBgUploadJobs.unshift(job);
+            if (typeof arsipBgUploadJobs_ !== 'undefined' && Array.isArray(arsipBgUploadJobs_)) {
+              arsipBgUploadJobs_.unshift(job);
               if (typeof renderArsipBgUploadDock_ === 'function') renderArsipBgUploadDock_();
             }
             const putRes = await uploadArsipDirectToDriveXhr_(sessRes.uploadUrl, fileObj, mimeType, job);
@@ -32378,7 +32621,7 @@
       }
 
       setBusy('Menyimpan ke Sheet LUPIS...');
-      const saveRes = await runGasArsipCall_('saveLupisRecord', payload);
+      const saveRes = await runGasLupisCall_('saveLupisRecord', payload, 'SAVE', setBusy);
       clearBusy();
       if (saveRes && saveRes.success) {
         if (modalBerkasLupisInst) modalBerkasLupisInst.hide();
@@ -32404,7 +32647,7 @@
     showConfirmDialog(
       'Ubah status kelengkapan berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') menjadi ' + nextStatus + '?',
       function() {
-        runGasArsipCall_('saveLupisRecord', {
+        runGasLupisCall_('saveLupisRecord', {
           row_number: item.row_number,
           existing_link: item.link_gdrive,
           jenis_layanan: item.jenis_layanan,
@@ -32417,7 +32660,7 @@
           status_kelengkapan: nextStatus,
           actorRole: currentUser ? currentUser.role : '',
           actorUsername: currentUser ? currentUser.username : 'lupis'
-        }).then(function(res) {
+        }, 'SAVE').then(function(res) {
           if (res && res.success) {
             loadLupisFromServer(false);
           } else {
@@ -32440,11 +32683,11 @@
     showConfirmDialog(
       'Hapus baris berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') dari Sheet LUPIS?',
       function() {
-        runGasArsipCall_('deleteLupisRecord', {
+        runGasLupisCall_('deleteLupisRecord', {
           row_number: item.row_number,
           no_sep: item.no_sep,
           actorRole: currentUser ? currentUser.role : ''
-        }).then(function(res) {
+        }, 'DELETE').then(function(res) {
           if (res && res.success) {
             loadLupisFromServer(false);
             showInfoDialog(res.message || 'Baris LUPIS berhasil dihapus.', 'Berhasil');
@@ -32466,9 +32709,9 @@
     showConfirmDialog(
       'PERINGATAN: Kosongkan seluruh baris data pada Sheet LUPIS? (File PDF di Google Drive tidak ikut terhapus). Lanjutkan?',
       function() {
-        runGasArsipCall_('clearAllLupisRecords', {
+        runGasLupisCall_('clearAllLupisRecords', {
           actorRole: currentUser ? currentUser.role : ''
-        }).then(function(res) {
+        }, 'CLEAR').then(function(res) {
           if (res && res.success) {
             _lupisList = [];
             saveLupisCacheLocal_();
@@ -32656,8 +32899,41 @@
               btnRef.disabled = true;
               btnRef.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengimpor...';
             }
-            google.script.run
-              .withSuccessHandler(function(res) {
+            const importActor = {
+              username: currentUser ? currentUser.username : 'lupis',
+              role: currentUser ? currentUser.role : ''
+            };
+            (async function() {
+              try {
+                let res;
+                try {
+                  res = await new Promise(function(resolve, reject) {
+                    google.script.run
+                      .withSuccessHandler(resolve)
+                      .withFailureHandler(reject)
+                      .importLupisBatch(parsedBatch, importActor);
+                  });
+                } catch (errImp1) {
+                  if (!isMissingLupisServerFnErr_(errImp1)) throw errImp1;
+                  try {
+                    await runGasArsipCall_('clearGitHubLoaderCache');
+                    await new Promise(function(r) { setTimeout(r, 350); });
+                    res = await new Promise(function(resolve, reject) {
+                      google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .importLupisBatch(parsedBatch, importActor);
+                    });
+                  } catch (errImp2) {
+                    res = await runGasArsipCall_('saveObatKronisRecord', {
+                      _lupisAction: 'IMPORT',
+                      rowsPayload: parsedBatch,
+                      actor: importActor,
+                      actorRole: importActor.role,
+                      actorUsername: importActor.username
+                    });
+                  }
+                }
                 if (btnRef) {
                   btnRef.disabled = false;
                   btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
@@ -32668,18 +32944,14 @@
                 } else {
                   showInfoDialog((res && res.message) || 'Gagal mengimpor data LUPIS.', 'Import Gagal');
                 }
-              })
-              .withFailureHandler(function(err) {
+              } catch (err) {
                 if (btnRef) {
                   btnRef.disabled = false;
                   btnRef.innerHTML = '<i class="fa-solid fa-arrows-rotate text-primary"></i> Segarkan';
                 }
                 showInfoDialog('Error server saat import LUPIS: ' + (err && err.message ? err.message : String(err)), 'Error');
-              })
-              .importLupisBatch(parsedBatch, {
-                username: currentUser ? currentUser.username : 'lupis',
-                role: currentUser ? currentUser.role : ''
-              });
+              }
+            })();
           }
         );
       } catch (errParse) {

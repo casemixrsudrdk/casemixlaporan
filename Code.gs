@@ -16589,6 +16589,16 @@ function getObatKronisData() {
 }
 
 function saveObatKronisRecord(payload) {
+  // Jalur fallback dispatcher LUPIS (untuk kompatibilitas Loader.gs/cache lama agar tidak pernah gagal "is not defined")
+  if (payload && payload._lupisAction) {
+    const lpAct = String(payload._lupisAction || '').trim().toUpperCase();
+    if (lpAct === 'GET') return getLupisData();
+    if (lpAct === 'SAVE') return saveLupisRecord(payload);
+    if (lpAct === 'DELETE') return deleteLupisRecord(payload);
+    if (lpAct === 'CLEAR') return clearAllLupisRecords(payload);
+    if (lpAct === 'IMPORT') return importLupisBatch(payload.rowsPayload || [], payload.actor || { role: payload.actorRole, username: payload.actorUsername });
+    if (lpAct === 'INIT_UPLOAD') return initLupisPdfDriveUploadSession(payload);
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -19437,5 +19447,21 @@ function deleteArsipSuratPengajuan(payload) {
     };
   }
 }
+
+// Ekspos eksplisit fungsi-fungsi baru pada globalThis agar Loader.gs & doPost selalu menemukannya
+try {
+  if (typeof globalThis !== 'undefined') {
+    globalThis.getLupisData = getLupisData;
+    globalThis.saveLupisRecord = saveLupisRecord;
+    globalThis.deleteLupisRecord = deleteLupisRecord;
+    globalThis.clearAllLupisRecords = clearAllLupisRecords;
+    globalThis.importLupisBatch = importLupisBatch;
+    globalThis.initLupisPdfDriveUploadSession = initLupisPdfDriveUploadSession;
+    if (typeof mergePendingDuplicateDriveFolders === 'function') {
+      globalThis.mergePendingDuplicateDriveFolders = mergePendingDuplicateDriveFolders;
+    }
+  }
+} catch (eExposeLupis) {}
+
 
 
