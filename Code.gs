@@ -1,6 +1,7 @@
 const SHEET_INAP = 'Rawat_Inap';
 const SHEET_JALAN = 'Rawat_Jalan';
 const SHEET_PENDING = 'Klaim_Pending';
+const SHEET_PENDING_2 = 'Klaim_Pending_Tahap_2';
 const SHEET_USERS = 'Users';
 const SHEET_ICD10 = 'Master_ICD10';
 const SHEET_ICD9 = 'Master_ICD9';
@@ -8,6 +9,11 @@ const SHEET_TIMELINE = 'Timeline_Kerja';
 const SHEET_KRONIS = 'Obat_Kronis';
 const SHEET_OBAT_KRONIS = SHEET_KRONIS;
 const SHEET_LUPIS = 'LUPIS';
+
+function isPendingSheetName_(sheetName) {
+  const s = String(sheetName || '').trim();
+  return s === SHEET_PENDING || s === SHEET_PENDING_2;
+}
 
 const TIMELINE_HEADERS = [
   'ID_Kegiatan', 'Judul_Kegiatan', 'Tanggal_Deadline', 'Jam_Deadline',
@@ -346,11 +352,12 @@ function ensureUsersSheetExists_(ss) {
   return sheetUsers;
 }
 
-function ensurePendingSheetExists_(ss) {
+function ensurePendingSheetByName_(ss, targetName) {
   if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheetPending = ss.getSheetByName(SHEET_PENDING);
+  const sheetName = (String(targetName || '').trim() === SHEET_PENDING_2) ? SHEET_PENDING_2 : SHEET_PENDING;
+  let sheetPending = ss.getSheetByName(sheetName);
   if (!sheetPending) {
-    sheetPending = ss.insertSheet(SHEET_PENDING);
+    sheetPending = ss.insertSheet(sheetName);
     sheetPending.appendRow(PENDING_HEADERS);
   } else if (sheetPending.getLastRow() === 0) {
     sheetPending.appendRow(PENDING_HEADERS);
@@ -373,6 +380,14 @@ function ensurePendingSheetExists_(ss) {
     } catch (eHdrP) {}
   }
   return sheetPending;
+}
+
+function ensurePendingSheetExists_(ss) {
+  return ensurePendingSheetByName_(ss, SHEET_PENDING);
+}
+
+function ensurePendingSheet2Exists_(ss) {
+  return ensurePendingSheetByName_(ss, SHEET_PENDING_2);
 }
 
 // Salin otomatis kasus pending lama yang masih berada di Rawat_Inap / Rawat_Jalan ke Sheet khusus Klaim_Pending
@@ -662,9 +677,10 @@ function setupInitialSheets(forceFullRepair) {
     } catch (eHdrJ) {}
   }
 
-  // Pastikan Sheet khusus Klaim_Pending tersedia & migrasikan kasus pending lama dari sheet reguler jika baru dibuat
+  // Pastikan Sheet khusus Klaim_Pending (Tahap 1) & Klaim_Pending_Tahap_2 (Tahap 2) tersedia
   const hadPendingSheetBefore = Boolean(ss.getSheetByName(SHEET_PENDING) && ss.getSheetByName(SHEET_PENDING).getLastRow() > 1);
   const sheetPending = ensurePendingSheetExists_(ss);
+  ensurePendingSheet2Exists_(ss);
   if (!hadPendingSheetBefore || forceFullRepair) {
     migrateLegacyPendingRowsToSheet_(ss, sheetPending);
   }
@@ -4264,203 +4280,214 @@ function getClaimData(forceRepair) {
     }
   }
 
-  // 2B. Ambil Data Khusus Klaim Pending & Hasil Koreksi dari Sheet Klaim_Pending (23 Kolom)
-  let sheetPending = ss.getSheetByName(SHEET_PENDING);
-  if (sheetPending) {
+  // 2B. Ambil Data Khusus Klaim Pending & Hasil Koreksi dari Sheet Klaim_Pending (Tahap 1) & Klaim_Pending_Tahap_2 (Tahap 2)
+  const pendingHistoryList = [];
+  const pendingSheetSpecs = [
+    { sheetName: SHEET_PENDING, stageCode: 'Tahap_1' },
+    { sheetName: SHEET_PENDING_2, stageCode: 'Tahap_2' }
+  ];
+
+  pendingSheetSpecs.forEach(function(pSpec) {
+    const sheetPending = ss.getSheetByName(pSpec.sheetName);
+    if (!sheetPending) return;
     const lastRowPending = sheetPending.getLastRow();
     const lastColPending = sheetPending.getLastColumn();
-    if (lastRowPending > 1 && lastColPending > 0) {
-      const rawPending = sheetPending.getRange(1, 1, lastRowPending, lastColPending).getValues();
-      const sheetPendingName = sheetPending.getName();
-      let dirtyPendingRoomCol = false;
-      const cleanedPendingRoomColVals = [];
-      let dirtyPendingRsCol = false;
-      const cleanedPendingRsColVals = [];
-      const dirtyPendingDpjpCells = [];
-      const dirtyPendingInvalidRoomCells = [];
-      const dirtyPendingStatusCells = [];
-      const dirtyPendingStatusAkhirCells = [];
+    if (lastRowPending <= 1 || lastColPending <= 0) return;
 
-      for (let i = 1; i < rawPending.length; i++) {
-        const rawR = rawPending[i];
-        const noSep = fastCellToStr_(rawR[0]);
-        const namaPasien = fastCellToStr_(rawR[1]);
-        if (!namaPasien && !noSep) {
-          cleanedPendingRoomColVals.push([rawR[5]]);
-          if (rawR.length > 21) cleanedPendingRsColVals.push([rawR[21]]);
-          continue;
-        }
+    const rawPending = sheetPending.getRange(1, 1, lastRowPending, lastColPending).getValues();
+    const sheetPendingName = sheetPending.getName();
+    const stageCode = pSpec.stageCode;
+    let dirtyPendingRoomCol = false;
+    const cleanedPendingRoomColVals = [];
+    let dirtyPendingRsCol = false;
+    const cleanedPendingRsColVals = [];
+    const dirtyPendingDpjpCells = [];
+    const dirtyPendingInvalidRoomCells = [];
+    const dirtyPendingStatusCells = [];
+    const dirtyPendingStatusAkhirCells = [];
 
-        const rowLen = rawR.length;
-        const row = new Array(26).fill("");
-        for (let c = 0; c < Math.min(rowLen, 26); c++) {
-          row[c] = fastCellToStr_(rawR[c]);
-        }
+    for (let i = 1; i < rawPending.length; i++) {
+      const rawR = rawPending[i];
+      const noSep = fastCellToStr_(rawR[0]);
+      const namaPasien = fastCellToStr_(rawR[1]);
+      if (!namaPasien && !noSep) {
+        cleanedPendingRoomColVals.push([rawR[5]]);
+        if (rawR.length > 21) cleanedPendingRsColVals.push([rawR[21]]);
+        continue;
+      }
 
-        const jenisLayananRaw = row[3] || "Rawat Jalan";
-        let jenisLayanan = (jenisLayananRaw === "Rawat Inap" || jenisLayananRaw === "IGD" || jenisLayananRaw === "Rawat Jalan")
-          ? jenisLayananRaw
-          : (/^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(jenisLayananRaw) ? "IGD" : "Rawat Jalan");
-        const isRanapRow = (jenisLayanan === "Rawat Inap");
+      const rowLen = rawR.length;
+      const row = new Array(26).fill("");
+      for (let c = 0; c < Math.min(rowLen, 26); c++) {
+        row[c] = fastCellToStr_(rawR[c]);
+      }
 
-        const hakKelas = isRanapRow ? (row[4] || row[7] || "-") : "-";
-        let namaRuangan = row[5] || "-";
-        if (isRanapRow && namaRuangan && namaRuangan !== "-" && (isGenericRuangOrInstalasi_(namaRuangan) || isOutpatientSpecialtyLabel_(namaRuangan))) {
-          namaRuangan = "-";
-          dirtyPendingRoomCol = true;
-          cleanedPendingRoomColVals.push(["-"]);
+      const jenisLayananRaw = row[3] || "Rawat Jalan";
+      let jenisLayanan = (jenisLayananRaw === "Rawat Inap" || jenisLayananRaw === "IGD" || jenisLayananRaw === "Rawat Jalan")
+        ? jenisLayananRaw
+        : (/^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(jenisLayananRaw) ? "IGD" : "Rawat Jalan");
+      const isRanapRow = (jenisLayanan === "Rawat Inap");
+
+      const hakKelas = isRanapRow ? (row[4] || row[7] || "-") : "-";
+      let namaRuangan = row[5] || "-";
+      if (isRanapRow && namaRuangan && namaRuangan !== "-" && (isGenericRuangOrInstalasi_(namaRuangan) || isOutpatientSpecialtyLabel_(namaRuangan))) {
+        namaRuangan = "-";
+        dirtyPendingRoomCol = true;
+        cleanedPendingRoomColVals.push(["-"]);
+      } else {
+        cleanedPendingRoomColVals.push([rawR[5]]);
+      }
+      const nomorKamar = isRanapRow ? (row[6] || "-") : "-";
+      const kelasRawat = isRanapRow ? (row[7] || row[4] || "-") : "-";
+
+      const tglReg = fastFormatDate_(rawR[8], row[8], noSep);
+      const tglPlg = isRanapRow ? (fastFormatDate_(rawR[9], row[9], noSep) || tglReg) : "";
+      let tglAcuan = fastFormatDate_(rawR[10], row[10], noSep) || (isRanapRow ? tglPlg : tglReg);
+      if (!tglAcuan && noSep) {
+        const ym = extractSepYearMonth(noSep);
+        if (ym) tglAcuan = ym.year + "-" + String(ym.month).padStart(2, "0") + "-01";
+      }
+
+      const dpjpRaw = row[11] || "";
+      const dpjp = (dpjpRaw && dpjpRaw !== "-") ? normalizeDpjpName(dpjpRaw) : "-";
+      if (dpjpRaw && dpjp !== "-" && dpjp !== dpjpRaw && /jeffr[iy].*syaputra/i.test(dpjpRaw)) {
+        dirtyPendingDpjpCells.push({ r: i + 1, c: 12, v: dpjp });
+      }
+      const origPendingRoom = row[5] || "-";
+      const resolvedPendingRoom = resolveRuanganOrPoli_(jenisLayanan, namaRuangan, dpjp, nomorKamar, namaPasien, roomDbRules);
+      if (!isRanapRow && /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(resolvedPendingRoom)) {
+        jenisLayanan = "IGD";
+      }
+      if (
+        (origPendingRoom && origPendingRoom !== "-" && isInvalidRoomOrPoliValue_(origPendingRoom, namaPasien)) ||
+        (isRanapRow && (!origPendingRoom || origPendingRoom === "-" || isGenericRuangOrInstalasi_(origPendingRoom) || isOutpatientSpecialtyLabel_(origPendingRoom)) && resolvedPendingRoom !== "-")
+      ) {
+        dirtyPendingInvalidRoomCells.push({ r: i + 1, c: 6, v: resolvedPendingRoom || "-" });
+        cleanedPendingRoomColVals[cleanedPendingRoomColVals.length - 1] = [resolvedPendingRoom || "-"];
+      }
+
+      const rawTarifNum = (typeof rawR[14] === "number" && rawR[14] > 0)
+        ? Math.round(rawR[14])
+        : parseTarifNum(row[14]);
+      const sanitized = sanitizeAndRecoverRowFields_(row[12] || "", row[13] || "", rawTarifNum, masterIcdMaps);
+      const icd10 = sanitized.icd10;
+      const icd9 = sanitized.icd9;
+      const tarifNum = sanitized.tarif;
+
+      const isKonsulPend = isKonsulInternalRow(noSep, namaPasien);
+      const rawTlPendingCell = row[22] || "";
+      const rawTlPending = isInvalidTindakLanjutValue_(rawTlPendingCell) ? "" : rawTlPendingCell;
+      const isBayiPend = !isKonsulPend && isBayiSehatRow_(noSep, namaPasien, rawTlPending, jenisLayanan);
+      let isCoded = ((icd10 !== "" && icd10 !== "-") || ((isKonsulPend || isBayiPend) && icd9 !== "" && icd9 !== "-"))
+        ? "Sudah"
+        : ((String(row[18] || "").toLowerCase() === "sudah") ? "Sudah" : "Belum");
+      const link = (row[19] && /^https?:\/\//i.test(row[19])) ? row[19] : "";
+      const origRsPending = row[21] || "";
+      const rsRujukan = origRsPending ? normalizeRsRujukanName_(origRsPending, namaPasien) : "";
+      if (rawR.length > 21) {
+        if (origRsPending && origRsPending !== "-" && rsRujukan && rsRujukan !== origRsPending) {
+          dirtyPendingRsCol = true;
+          cleanedPendingRsColVals.push([rsRujukan]);
         } else {
-          cleanedPendingRoomColVals.push([rawR[5]]);
+          cleanedPendingRsColVals.push([rawR[21]]);
         }
-        const nomorKamar = isRanapRow ? (row[6] || "-") : "-";
-        const kelasRawat = isRanapRow ? (row[7] || row[4] || "-") : "-";
-
-        const tglReg = fastFormatDate_(rawR[8], row[8], noSep);
-        const tglPlg = isRanapRow ? (fastFormatDate_(rawR[9], row[9], noSep) || tglReg) : "";
-        let tglAcuan = fastFormatDate_(rawR[10], row[10], noSep) || (isRanapRow ? tglPlg : tglReg);
-        if (!tglAcuan && noSep) {
-          const ym = extractSepYearMonth(noSep);
-          if (ym) tglAcuan = ym.year + "-" + String(ym.month).padStart(2, "0") + "-01";
-        }
-
-        const dpjpRaw = row[11] || "";
-        const dpjp = (dpjpRaw && dpjpRaw !== "-") ? normalizeDpjpName(dpjpRaw) : "-";
-        if (dpjpRaw && dpjp !== "-" && dpjp !== dpjpRaw && /jeffr[iy].*syaputra/i.test(dpjpRaw)) {
-          dirtyPendingDpjpCells.push({ r: i + 1, c: 12, v: dpjp });
-        }
-        const origPendingRoom = row[5] || "-";
-        const resolvedPendingRoom = resolveRuanganOrPoli_(jenisLayanan, namaRuangan, dpjp, nomorKamar, namaPasien, roomDbRules);
-        if (!isRanapRow && /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(resolvedPendingRoom)) {
-          jenisLayanan = "IGD";
-        }
-        if (
-          (origPendingRoom && origPendingRoom !== "-" && isInvalidRoomOrPoliValue_(origPendingRoom, namaPasien)) ||
-          (isRanapRow && (!origPendingRoom || origPendingRoom === "-" || isGenericRuangOrInstalasi_(origPendingRoom) || isOutpatientSpecialtyLabel_(origPendingRoom)) && resolvedPendingRoom !== "-")
-        ) {
-          dirtyPendingInvalidRoomCells.push({ r: i + 1, c: 6, v: resolvedPendingRoom || "-" });
-          cleanedPendingRoomColVals[cleanedPendingRoomColVals.length - 1] = [resolvedPendingRoom || "-"];
-        }
-
-        const rawTarifNum = (typeof rawR[14] === "number" && rawR[14] > 0)
-          ? Math.round(rawR[14])
-          : parseTarifNum(row[14]);
-        const sanitized = sanitizeAndRecoverRowFields_(row[12] || "", row[13] || "", rawTarifNum, masterIcdMaps);
-        const icd10 = sanitized.icd10;
-        const icd9 = sanitized.icd9;
-        const tarifNum = sanitized.tarif;
-
-        const isKonsulPend = isKonsulInternalRow(noSep, namaPasien);
-        const rawTlPendingCell = row[22] || "";
-        const rawTlPending = isInvalidTindakLanjutValue_(rawTlPendingCell) ? "" : rawTlPendingCell;
-        const isBayiPend = !isKonsulPend && isBayiSehatRow_(noSep, namaPasien, rawTlPending, jenisLayanan);
-        let isCoded = ((icd10 !== "" && icd10 !== "-") || ((isKonsulPend || isBayiPend) && icd9 !== "" && icd9 !== "-"))
-          ? "Sudah"
-          : ((String(row[18] || "").toLowerCase() === "sudah") ? "Sudah" : "Belum");
-        const link = (row[19] && /^https?:\/\//i.test(row[19])) ? row[19] : "";
-        const origRsPending = row[21] || "";
-        const rsRujukan = origRsPending ? normalizeRsRujukanName_(origRsPending, namaPasien) : "";
-        if (rawR.length > 21) {
-          if (origRsPending && origRsPending !== "-" && rsRujukan && rsRujukan !== origRsPending) {
-            dirtyPendingRsCol = true;
-            cleanedPendingRsColVals.push([rsRujukan]);
-          } else {
-            cleanedPendingRsColVals.push([rawR[21]]);
-          }
-        }
-        const rujukEks = (
-          rsRujukan ||
-          (!isRujukPrbOrInternal_(rawTlPending) && (String(row[17] || "").toLowerCase() === "ya" || isExplicitRujukEksternalTindakLanjut_(rawTlPending)))
-        ) ? "Ya" : "Tidak";
-        const tindakLanjut = (rujukEks === "Ya" && (!rawTlPending || rawTlPending.toLowerCase() === "pulang"))
-          ? "Rujuk Eksternal"
-          : (rawTlPending || (rujukEks === "Ya" ? "Rujuk Eksternal" : (isBayiPend ? "Pulang (Bayi Sehat)" : "Pulang")));
-
-        const rawIsPendingCell = (String(row[15] || "").toLowerCase() === "ya") ? "Ya" : "Tidak";
-        const rawAlasanCell = row[16] || "";
-        const hasPendingPdfLink = Boolean(link && link !== "-");
-        const hasPendingEklaimData = (isKonsulPend || isBayiPend)
-          ? (isCoded === "Sudah")
-          : (isCoded === "Sudah" && tarifNum > 0);
-        const hasRevisionTagInAlasan = /\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)/i.test(rawAlasanCell);
-        const canCompletePendingRow = (rawIsPendingCell === "Tidak" || hasRevisionTagInAlasan) &&
-          ((isKonsulPend || isBayiPend) ? hasPendingEklaimData : (hasPendingPdfLink && hasPendingEklaimData));
-        const isPending = canCompletePendingRow ? "Tidak" : "Ya";
-        let alasanPending = rawAlasanCell || (isPending === "Ya" ? "Pending Verifikasi BPJS" : "[SELESAI REVISI] Telah Dikoreksi");
-        if (isPending === "Tidak" && !/^\[SELESAI\s+REVISI/i.test(alasanPending)) {
-          const cleanReasonBase = alasanPending.replace(/^\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)[^\]]*\]\s*/i, "").trim() || "Telah Dikoreksi";
-          alasanPending = "[SELESAI REVISI] " + cleanReasonBase;
-        }
-        const isRevisedPendingRow = (isPending === "Tidak");
-        const statusAkhir = evaluateStatusAkhir(tglAcuan, isCoded, tarifNum, link, "", isPending, noSep, namaPasien, isRevisedPendingRow);
-        if (rawIsPendingCell !== isPending) {
-          dirtyPendingStatusCells.push({ r: i + 1, c: 16, v: isPending });
-        }
-        if ((row[20] || "") !== statusAkhir) {
-          dirtyPendingStatusAkhirCells.push({ r: i + 1, c: 21, v: statusAkhir });
-        }
-
-        const jkPending = normalizeJenisKelamin_(row[23]);
-        const tglLahirPending = formatBirthDateStr_(rawR[24]) || formatBirthDateStr_(row[24]);
-        const usiaPending = computePatientAgeLabel_(tglLahirPending, tglReg || tglPlg || tglAcuan) || (row[25] && row[25] !== "-" ? row[25] : "");
-
-        allData.push({
-          rowNumber: i + 1,
-          sheetTarget: sheetPendingName,
-          is_pending_sheet: true,
-          is_revised_pending: isRevisedPendingRow,
-          no_sep: noSep || "-",
-          nama_pasien: namaPasien.toUpperCase().replace(/\s+/g, " "),
-          no_rm: row[2] || "-",
-          jenis_kelamin: jkPending,
-          tgl_lahir: tglLahirPending,
-          usia_pasien: usiaPending,
-          jenis_rawat: jenisLayanan,
-          hak_kelas: hakKelas,
-          kelas_rawat: kelasRawat,
-          nama_ruangan: resolvedPendingRoom,
-          nomor_kamar: nomorKamar,
-          tgl_registrasi: tglReg,
-          tgl_pulang: tglPlg,
-          tgl_acuan: tglAcuan,
-          dpjp: dpjp,
-          icd_10: icd10,
-          icd_9: icd9,
-          tarif: tarifNum,
-          status_pending: isPending,
-          alasan_pending: alasanPending,
-          rujuk_eksternal: rujukEks,
-          rs_rujukan: rsRujukan,
-          tindak_lanjut: tindakLanjut,
-          koding: isCoded,
-          ket_tidak_lengkap: buildDynamicVerificationNote_(tglAcuan, isCoded, tarifNum, link, "", isPending, noSep || "-", namaPasien, icd10, icd9, isRevisedPendingRow),
-          link: link,
-          status_akhir: statusAkhir
-        });
       }
-      if (forceRepair && dirtyPendingRoomCol && cleanedPendingRoomColVals.length === lastRowPending - 1) {
-        try {
-          sheetPending.getRange(2, 6, cleanedPendingRoomColVals.length, 1).setValues(cleanedPendingRoomColVals);
-        } catch (errCleanPendingRoom) {}
+      const rujukEks = (
+        rsRujukan ||
+        (!isRujukPrbOrInternal_(rawTlPending) && (String(row[17] || "").toLowerCase() === "ya" || isExplicitRujukEksternalTindakLanjut_(rawTlPending)))
+      ) ? "Ya" : "Tidak";
+      const tindakLanjut = (rujukEks === "Ya" && (!rawTlPending || rawTlPending.toLowerCase() === "pulang"))
+        ? "Rujuk Eksternal"
+        : (rawTlPending || (rujukEks === "Ya" ? "Rujuk Eksternal" : (isBayiPend ? "Pulang (Bayi Sehat)" : "Pulang")));
+
+      const rawIsPendingCell = (String(row[15] || "").toLowerCase() === "ya") ? "Ya" : "Tidak";
+      const rawAlasanCell = row[16] || "";
+      const hasPendingPdfLink = Boolean(link && link !== "-");
+      const hasPendingEklaimData = (isKonsulPend || isBayiPend)
+        ? (isCoded === "Sudah")
+        : (isCoded === "Sudah" && tarifNum > 0);
+      const hasRevisionTagInAlasan = /\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)/i.test(rawAlasanCell);
+      const canCompletePendingRow = (rawIsPendingCell === "Tidak" || hasRevisionTagInAlasan) &&
+        ((isKonsulPend || isBayiPend) ? hasPendingEklaimData : (hasPendingPdfLink && hasPendingEklaimData));
+      const isPending = canCompletePendingRow ? "Tidak" : "Ya";
+      let alasanPending = rawAlasanCell || (isPending === "Ya" ? "Pending Verifikasi BPJS" : "[SELESAI REVISI] Telah Dikoreksi");
+      if (isPending === "Tidak" && !/^\[SELESAI\s+REVISI/i.test(alasanPending)) {
+        const cleanReasonBase = alasanPending.replace(/^\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)[^\]]*\]\s*/i, "").trim() || "Telah Dikoreksi";
+        alasanPending = "[SELESAI REVISI] " + cleanReasonBase;
       }
-      if (forceRepair && dirtyPendingRsCol && cleanedPendingRsColVals.length === lastRowPending - 1) {
-        try {
-          sheetPending.getRange(2, 22, cleanedPendingRsColVals.length, 1).setValues(cleanedPendingRsColVals);
-        } catch (errCleanPendingRs) {}
+      const isRevisedPendingRow = (isPending === "Tidak");
+      const statusAkhir = evaluateStatusAkhir(tglAcuan, isCoded, tarifNum, link, "", isPending, noSep, namaPasien, isRevisedPendingRow);
+      if (rawIsPendingCell !== isPending) {
+        dirtyPendingStatusCells.push({ r: i + 1, c: 16, v: isPending });
       }
-      if (dirtyPendingDpjpCells.length > 0) {
-        flushDirtyDpjpCells_(sheetPending, dirtyPendingDpjpCells, rawPending, 11, true);
+      if ((row[20] || "") !== statusAkhir) {
+        dirtyPendingStatusAkhirCells.push({ r: i + 1, c: 21, v: statusAkhir });
       }
-      if (dirtyPendingInvalidRoomCells.length > 0) {
-        flushDirtyDpjpCells_(sheetPending, dirtyPendingInvalidRoomCells, rawPending, 5, true);
-      }
-      if (dirtyPendingStatusCells.length > 0) {
-        flushDirtyDpjpCells_(sheetPending, dirtyPendingStatusCells, rawPending, 15, true);
-      }
-      if (dirtyPendingStatusAkhirCells.length > 0) {
-        flushDirtyDpjpCells_(sheetPending, dirtyPendingStatusAkhirCells, rawPending, 20, true);
-      }
+
+      const jkPending = normalizeJenisKelamin_(row[23]);
+      const tglLahirPending = formatBirthDateStr_(rawR[24]) || formatBirthDateStr_(row[24]);
+      const usiaPending = computePatientAgeLabel_(tglLahirPending, tglReg || tglPlg || tglAcuan) || (row[25] && row[25] !== "-" ? row[25] : "");
+
+      const pendingItemObj = {
+        rowNumber: i + 1,
+        sheetTarget: sheetPendingName,
+        is_pending_sheet: true,
+        tahap_pending: stageCode,
+        is_revised_pending: isRevisedPendingRow,
+        no_sep: noSep || "-",
+        nama_pasien: namaPasien.toUpperCase().replace(/\s+/g, " "),
+        no_rm: row[2] || "-",
+        jenis_kelamin: jkPending,
+        tgl_lahir: tglLahirPending,
+        usia_pasien: usiaPending,
+        jenis_rawat: jenisLayanan,
+        hak_kelas: hakKelas,
+        kelas_rawat: kelasRawat,
+        nama_ruangan: resolvedPendingRoom,
+        nomor_kamar: nomorKamar,
+        tgl_registrasi: tglReg,
+        tgl_pulang: tglPlg,
+        tgl_acuan: tglAcuan,
+        dpjp: dpjp,
+        icd_10: icd10,
+        icd_9: icd9,
+        tarif: tarifNum,
+        status_pending: isPending,
+        alasan_pending: alasanPending,
+        rujuk_eksternal: rujukEks,
+        rs_rujukan: rsRujukan,
+        tindak_lanjut: tindakLanjut,
+        koding: isCoded,
+        ket_tidak_lengkap: buildDynamicVerificationNote_(tglAcuan, isCoded, tarifNum, link, "", isPending, noSep || "-", namaPasien, icd10, icd9, isRevisedPendingRow),
+        link: link,
+        status_akhir: statusAkhir
+      };
+      allData.push(pendingItemObj);
+      pendingHistoryList.push(Object.assign({}, pendingItemObj));
     }
-  }
+    if (forceRepair && dirtyPendingRoomCol && cleanedPendingRoomColVals.length === lastRowPending - 1) {
+      try {
+        sheetPending.getRange(2, 6, cleanedPendingRoomColVals.length, 1).setValues(cleanedPendingRoomColVals);
+      } catch (errCleanPendingRoom) {}
+    }
+    if (forceRepair && dirtyPendingRsCol && cleanedPendingRsColVals.length === lastRowPending - 1) {
+      try {
+        sheetPending.getRange(2, 22, cleanedPendingRsColVals.length, 1).setValues(cleanedPendingRsColVals);
+      } catch (errCleanPendingRs) {}
+    }
+    if (dirtyPendingDpjpCells.length > 0) {
+      flushDirtyDpjpCells_(sheetPending, dirtyPendingDpjpCells, rawPending, 11, true);
+    }
+    if (dirtyPendingInvalidRoomCells.length > 0) {
+      flushDirtyDpjpCells_(sheetPending, dirtyPendingInvalidRoomCells, rawPending, 5, true);
+    }
+    if (dirtyPendingStatusCells.length > 0) {
+      flushDirtyDpjpCells_(sheetPending, dirtyPendingStatusCells, rawPending, 15, true);
+    }
+    if (dirtyPendingStatusAkhirCells.length > 0) {
+      flushDirtyDpjpCells_(sheetPending, dirtyPendingStatusAkhirCells, rawPending, 20, true);
+    }
+  });
 
   // 2b. Deduplikasi Otomatis Baris Ganda & Konsolidasi 1-ke-1 Klaim_Pending dengan Sheet Reguler (Rawat_Inap / Rawat_Jalan)
   // Memastikan saat Konfirmasi Pending diupload, Siap Klaim otomatis berkurang & berpindah ke Pending tanpa menggandakan Total SEP/Tarif,
@@ -4473,6 +4500,8 @@ function getClaimData(forceRepair) {
   const seenRegByCanonicalSep = {};
   const seenRegByRawSep = {};
   const seenRegByRmDate = {};
+  const seenPendingByCanonicalSep = {};
+  const seenPendingByRawSep = {};
 
   for (let idx = 0; idx < allData.length; idx++) {
     const item = allData[idx];
@@ -4519,12 +4548,16 @@ function getClaimData(forceRepair) {
     const regRmDateLookupKey = (rmNorm && dateKey) ? (rmNorm + "|" + rowCatTag + "|" + dateKey) : "";
 
     let existingItem = (sepKey && seenBySepDpjp[sepKey]) ? seenBySepDpjp[sepKey] : null;
-    // Jika baris berasal dari Sheet Klaim_Pending, konsolidasikan 1-ke-1 dengan baris asalnya di Rawat_Inap / Rawat_Jalan!
+    // Jika baris berasal dari Sheet Klaim_Pending / Klaim_Pending_Tahap_2, konsolidasikan 1-ke-1 dengan baris asalnya di Reguler atau Tahap 1!
     if (!existingItem && isPendingRow) {
       if (isRealSep && seenRegByCanonicalSep[canonicalSep]) {
         existingItem = seenRegByCanonicalSep[canonicalSep];
       } else if (rawSepUpper && rawSepUpper !== "-" && seenRegByRawSep[rawSepUpper]) {
         existingItem = seenRegByRawSep[rawSepUpper];
+      } else if (isRealSep && seenPendingByCanonicalSep[canonicalSep]) {
+        existingItem = seenPendingByCanonicalSep[canonicalSep];
+      } else if (rawSepUpper && rawSepUpper !== "-" && seenPendingByRawSep[rawSepUpper]) {
+        existingItem = seenPendingByRawSep[rawSepUpper];
       } else if (regRmDateLookupKey && seenRegByRmDate[regRmDateLookupKey]) {
         const candReg = seenRegByRmDate[regRmDateLookupKey];
         const candRegSep = extractCanonicalBpjsSep(candReg.no_sep);
@@ -4614,11 +4647,13 @@ function getClaimData(forceRepair) {
         if ((Number(item.tarif) || 0) > 0) {
           existingItem.tarif = Number(item.tarif);
         }
-        // Pisahkan total PDF Reguler dan Pending:
+        // Pisahkan total PDF Reguler dan Pending (serta isolasi PDF Tahap 1 vs Tahap 2):
         // PDF Reguler tetap tersimpan di reguler_link_awal (folder Reguler), sedangkan link aktif Pending
-        // wajib kosong ("") sampai ada upload PDF revisi tersendiri di Klaim_Pending.
+        // wajib kosong ("") sampai ada upload PDF revisi tersendiri pada tahap terkait.
+        const isUpgradingStage1To2 = Boolean(existingItem.is_pending_sheet && existingItem.tahap_pending === 'Tahap_1' && item.tahap_pending === 'Tahap_2');
         const regLinkAwal = existingItem.reguler_link_awal || existingItem.link || "";
-        const pendOwnLink = (item.link && item.link !== regLinkAwal) ? item.link : "";
+        const prevStage1Link = isUpgradingStage1To2 ? (existingItem.link || "") : "";
+        const pendOwnLink = (item.link && item.link !== regLinkAwal && (!isUpgradingStage1To2 || item.link !== prevStage1Link)) ? item.link : "";
         existingItem.link = pendOwnLink;
         if (item.rs_rujukan && (!existingItem.rs_rujukan || isRev)) {
           existingItem.rs_rujukan = item.rs_rujukan;
@@ -4639,10 +4674,11 @@ function getClaimData(forceRepair) {
           ((isKonsulMergedPend || isBayiMergedPend) ? hasMergedPendEklaim : (hasOwnPendPdf && hasMergedPendEklaim))
         );
 
-        // Arahkan pointer baris aktif ke Klaim_Pending agar aksi Revisi & Klaimkan menyimpan ke Klaim_Pending
+        // Arahkan pointer baris aktif ke sheet pending terbaru (Klaim_Pending_Tahap_2 > Klaim_Pending) agar aksi Revisi & Klaimkan menyimpan ke sheet yang tepat
         existingItem.rowNumber = item.rowNumber;
         existingItem.sheetTarget = item.sheetTarget;
         existingItem.is_pending_sheet = true;
+        existingItem.tahap_pending = item.tahap_pending || (item.sheetTarget === SHEET_PENDING_2 ? 'Tahap_2' : 'Tahap_1');
         existingItem.is_revised_pending = effectiveIsRev;
         existingItem.status_pending = effectiveIsRev ? "Tidak" : "Ya";
         existingItem.alasan_pending = item.alasan_pending;
@@ -4751,6 +4787,13 @@ function getClaimData(forceRepair) {
       }
       if (regRmDateLookupKey && !seenRegByRmDate[regRmDateLookupKey]) {
         seenRegByRmDate[regRmDateLookupKey] = item;
+      }
+    } else {
+      if (isRealSep && !seenPendingByCanonicalSep[canonicalSep]) {
+        seenPendingByCanonicalSep[canonicalSep] = item;
+      }
+      if (rawSepUpper && rawSepUpper !== "-" && !seenPendingByRawSep[rawSepUpper]) {
+        seenPendingByRawSep[rawSepUpper] = item;
       }
     }
     if (rmDateKey) seenByRmDateDpjp[rmDateKey] = item;
@@ -5015,7 +5058,7 @@ function getClaimData(forceRepair) {
   const prunedRajalSeps = {};
   allData = allData.filter(function(item) {
     if (!item) return false;
-    if (item.jenis_rawat === "Rawat Inap" || item.is_pending_sheet || item.sheetTarget === SHEET_PENDING || item.is_bayi_sehat) {
+    if (item.jenis_rawat === "Rawat Inap" || item.is_pending_sheet || isPendingSheetName_(item.sheetTarget) || item.is_bayi_sehat) {
       return true;
     }
     const rawTlItem = String(item.tindak_lanjut || "").trim();
@@ -5069,6 +5112,40 @@ function getClaimData(forceRepair) {
     });
   }
 
+  // Lengkapi informasi klinis/unit/DPJP pada pendingHistoryList dari data Reguler bila kosong (read-only untuk Analitik & Filter Tahap 1/2)
+  if (pendingHistoryList.length > 0) {
+    for (let ph = 0; ph < pendingHistoryList.length; ph++) {
+      const pRow = pendingHistoryList[ph];
+      if (!pRow) continue;
+      const pRawSep = String(pRow.no_sep || "").trim().toUpperCase();
+      const pCanonSep = extractCanonicalBpjsSep(pRawSep);
+      const refReg = (pCanonSep && seenRegByCanonicalSep[pCanonSep]) || (pRawSep && seenRegByRawSep[pRawSep]) || null;
+      if (refReg) {
+        if ((!pRow.dpjp || pRow.dpjp === "-" || pRow.dpjp === "DPJP Pending") && refReg.dpjp && refReg.dpjp !== "-") {
+          pRow.dpjp = refReg.dpjp;
+        }
+        if ((!pRow.nama_ruangan || pRow.nama_ruangan === "-" || pRow.nama_ruangan === "Poli Rawat Jalan") && refReg.nama_ruangan && refReg.nama_ruangan !== "-") {
+          pRow.nama_ruangan = refReg.nama_ruangan;
+        }
+        if ((!pRow.hak_kelas || pRow.hak_kelas === "-") && refReg.hak_kelas && refReg.hak_kelas !== "-") {
+          pRow.hak_kelas = refReg.hak_kelas;
+        }
+        if ((!pRow.kelas_rawat || pRow.kelas_rawat === "-") && refReg.kelas_rawat && refReg.kelas_rawat !== "-") {
+          pRow.kelas_rawat = refReg.kelas_rawat;
+        }
+        if (!pRow.reguler_sheet_target) {
+          pRow.reguler_row_number = refReg.reguler_row_number || refReg.rowNumber || 0;
+          pRow.reguler_sheet_target = refReg.reguler_sheet_target || refReg.sheetTarget || "";
+          pRow.reguler_tarif_awal = refReg.reguler_tarif_awal || refReg.tarif || 0;
+          pRow.reguler_icd10_awal = refReg.reguler_icd10_awal || refReg.icd_10 || "";
+          pRow.reguler_icd9_awal = refReg.reguler_icd9_awal || refReg.icd_9 || "";
+          pRow.reguler_link_awal = refReg.reguler_link_awal || refReg.link || "";
+        }
+      }
+    }
+  }
+
+  getClaimData.__lastPendingHistory = pendingHistoryList;
   return allData;
 }
 
@@ -5078,6 +5155,7 @@ function getClaimData(forceRepair) {
  */
 function getClaimDataCompact(forceRepair) {
   const rows = getClaimData(Boolean(forceRepair));
+  const pendingHistory = Array.isArray(getClaimData.__lastPendingHistory) ? getClaimData.__lastPendingHistory : [];
   const dict = [""];
   const dictMap = { "": 0 };
 
@@ -5092,16 +5170,17 @@ function getClaimDataCompact(forceRepair) {
     return idx;
   };
 
-  const packedRows = new Array(rows.length);
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i] || {};
+  const packRowTuple_ = function(r) {
+    r = r || {};
+    const isTahap2Row = r.tahap_pending === 'Tahap_2' || r.sheetTarget === SHEET_PENDING_2;
     const flags =
       (r.is_bayi_sehat ? 1 : 0) |
       (r.status_pending === "Ya" ? 2 : 0) |
       (r.rujuk_eksternal === "Ya" ? 4 : 0) |
       (r.koding === "Sudah" ? 8 : 0) |
       (r.is_pending_sheet ? 16 : 0) |
-      (r.is_revised_pending ? 32 : 0);
+      (r.is_revised_pending ? 32 : 0) |
+      (isTahap2Row ? 64 : 0);
 
     const rawRowKet = String(r.ket_tidak_lengkap || "").trim();
     const keepKet = (r.status_pending === "Ya" || r.is_pending_sheet || (rawRowKet && !isSystemPlaceholderDeficiency_(rawRowKet)))
@@ -5147,7 +5226,16 @@ function getClaimDataCompact(forceRepair) {
     while (tuple.length > 26 && !tuple[tuple.length - 1]) {
       tuple.pop();
     }
-    packedRows[i] = tuple;
+    return tuple;
+  };
+
+  const packedRows = new Array(rows.length);
+  for (let i = 0; i < rows.length; i++) {
+    packedRows[i] = packRowTuple_(rows[i]);
+  }
+  const packedPendingHistory = new Array(pendingHistory.length);
+  for (let j = 0; j < pendingHistory.length; j++) {
+    packedPendingHistory[j] = packRowTuple_(pendingHistory[j]);
   }
 
   const roomDb = getRoomDatabaseRules_(SpreadsheetApp.getActiveSpreadsheet());
@@ -5162,7 +5250,8 @@ function getClaimDataCompact(forceRepair) {
     dict: dict,
     roomDb: roomDb,
     timelineTasks: validTimeline,
-    rows: packedRows
+    rows: packedRows,
+    pendingHistoryRows: packedPendingHistory
   };
 }
 
@@ -5890,33 +5979,45 @@ function importRegularParsedSheets(parsedSheets, options) {
       return { success: false, message: 'Sheet database Rawat_Inap atau Rawat_Jalan tidak ditemukan.' };
     }
 
-    // Load data existing Klaim_Pending ke memori agar import TXT E-Klaim bisa memperbarui kasus pending secara eksklusif tanpa mengubah Sheet Reguler
-    const sheetPendingObj = ssTarget.getSheetByName(SHEET_PENDING);
-    let pendingData = [];
-    let initialPendingRowCount = 0;
-    let pendingExistingModified = false;
-    const pendingSepExactIndicesMap = {};
-    const pendingSepCanonIndicesMap = {};
-    if (sheetPendingObj && sheetPendingObj.getLastRow() > 1) {
-      const rawPend = sheetPendingObj.getDataRange().getValues();
-      pendingData = rawPend.map(r => {
-        const p = new Array(26).fill('');
-        for (let c = 0; c < Math.min(r.length, 26); c++) p[c] = r[c];
-        return p;
-      });
-      initialPendingRowCount = pendingData.length;
-      for (let p = 1; p < pendingData.length; p++) {
-        const rawPendSep = fastCellToStr_(pendingData[p][0]).toUpperCase();
-        if (!rawPendSep || rawPendSep === '-' || isKonsulInternalRow(rawPendSep)) continue;
-        if (!pendingSepExactIndicesMap[rawPendSep]) pendingSepExactIndicesMap[rawPendSep] = [];
-        pendingSepExactIndicesMap[rawPendSep].push(p);
-        const canonPendSep = extractCanonicalBpjsSep(rawPendSep);
-        if (canonPendSep) {
-          if (!pendingSepCanonIndicesMap[canonPendSep]) pendingSepCanonIndicesMap[canonPendSep] = [];
-          pendingSepCanonIndicesMap[canonPendSep].push(p);
+    // Load data existing Klaim_Pending (Tahap 1) & Klaim_Pending_Tahap_2 (Tahap 2) ke memori agar import TXT E-Klaim bisa memperbarui kasus pending secara eksklusif tanpa mengubah Sheet Reguler
+    const loadPendingSheetMem_ = function(sName) {
+      const sh = ssTarget.getSheetByName(sName);
+      const state = {
+        sheetName: sName,
+        sheetObj: sh,
+        data: [],
+        initialRowCount: 0,
+        modified: false,
+        exactMap: {},
+        canonMap: {},
+        countedIdx: {}
+      };
+      if (sh && sh.getLastRow() > 1) {
+        const rawP = sh.getDataRange().getValues();
+        state.data = rawP.map(r => {
+          const p = new Array(26).fill('');
+          for (let c = 0; c < Math.min(r.length, 26); c++) p[c] = r[c];
+          return p;
+        });
+        state.initialRowCount = state.data.length;
+        for (let p = 1; p < state.data.length; p++) {
+          const rawPendSep = fastCellToStr_(state.data[p][0]).toUpperCase();
+          if (!rawPendSep || rawPendSep === '-' || isKonsulInternalRow(rawPendSep)) continue;
+          if (!state.exactMap[rawPendSep]) state.exactMap[rawPendSep] = [];
+          state.exactMap[rawPendSep].push(p);
+          const canonPendSep = extractCanonicalBpjsSep(rawPendSep);
+          if (canonPendSep) {
+            if (!state.canonMap[canonPendSep]) state.canonMap[canonPendSep] = [];
+            state.canonMap[canonPendSep].push(p);
+          }
         }
       }
-    }
+      return state;
+    };
+    const pending1Mem = loadPendingSheetMem_(SHEET_PENDING);
+    const pending2Mem = loadPendingSheetMem_(SHEET_PENDING_2);
+    const sheetPendingObj = pending1Mem.sheetObj;
+    const sheetPending2Obj = pending2Mem.sheetObj;
 
     // Load seluruh data existing ke memori untuk pencocokan cepat & batch write di akhir (24 Kolom Inap + 22 Kolom Jalan)
     const rawInapData = sheetInapObj.getDataRange().getValues();
@@ -7109,16 +7210,25 @@ function importRegularParsedSheets(parsedSheets, options) {
         const recoveredRowTarif = sanitizedImportRow.tarif;
 
         // ALUR KHUSUS REVISI PENDING VIA TXT E-KLAIM:
-        // Jika sumber berasal dari TXT E-Klaim dan No. SEP terdaftar di Sheet Klaim_Pending,
-        // perbarui HANYA baris di Klaim_Pending (ICD-10, ICD-9, Hak Kelas, Kelas Rawat, Tarif),
-        // otomatis tandai Selesai Koreksi (LENGKAP), dan biarkan Sheet Reguler (Rawat_Inap/Rawat_Jalan) 100% utuh!
-        if (isEklaimSourceForSheet && sheetPendingObj && rawSep && rawSep !== '-' && !isKonsulInternalRow(rawSep, cleanNamaPasien)) {
+        // Jika sumber berasal dari TXT E-Klaim dan No. SEP terdaftar di Klaim_Pending_Tahap_2 (prioritas utama) atau Klaim_Pending (Tahap 1),
+        // perbarui HANYA baris pada sheet pending yang relevan, dan biarkan Sheet Reguler & Tahap sebelumnya 100% utuh!
+        if (isEklaimSourceForSheet && (sheetPending2Obj || sheetPendingObj) && rawSep && rawSep !== '-' && !isKonsulInternalRow(rawSep, cleanNamaPasien)) {
           const canonPendingMatchSep = extractCanonicalBpjsSep(rawSep);
-          const matchedPendingIndices =
-            pendingSepExactIndicesMap[rawSep.toUpperCase()] ||
-            (canonPendingMatchSep ? pendingSepCanonIndicesMap[canonPendingMatchSep] : null) ||
-            null;
-          if (matchedPendingIndices && matchedPendingIndices.length > 0) {
+          const rawSepUpPend = rawSep.toUpperCase();
+          let targetPendMem = null;
+          let matchedPendingIndices = null;
+          const p2Match = pending2Mem.exactMap[rawSepUpPend] || (canonPendingMatchSep ? pending2Mem.canonMap[canonPendingMatchSep] : null);
+          if (p2Match && p2Match.length > 0) {
+            targetPendMem = pending2Mem;
+            matchedPendingIndices = p2Match;
+          } else {
+            const p1Match = pending1Mem.exactMap[rawSepUpPend] || (canonPendingMatchSep ? pending1Mem.canonMap[canonPendingMatchSep] : null);
+            if (p1Match && p1Match.length > 0) {
+              targetPendMem = pending1Mem;
+              matchedPendingIndices = p1Match;
+            }
+          }
+          if (targetPendMem && matchedPendingIndices && matchedPendingIndices.length > 0) {
             const hasIncomingIcd10Col = (idxIcd10 !== -1 || idxIcd10Utama !== -1 || idxIcd10Sekunder !== -1);
             const hasIncomingIcd9Col = (idxIcd9 !== -1 || idxIcd9Utama !== -1 || idxIcd9Sekunder !== -1);
             const formattedPendingIcd10 = (rowCombinedIcd10 && rowCombinedIcd10 !== '-')
@@ -7135,7 +7245,7 @@ function importRegularParsedSheets(parsedSheets, options) {
               : '';
 
             matchedPendingIndices.forEach(function(pIdx) {
-              const exPend = pendingData[pIdx];
+              const exPend = targetPendMem.data[pIdx];
               if (!exPend) return;
               if (incomingHakKelasValid) {
                 exPend[4] = incomingHakKelasValid;
@@ -7179,11 +7289,11 @@ function importRegularParsedSheets(parsedSheets, options) {
                 exPend[16] = '[TXT E-KLAIM REVISI] ' + cleanBasePendReason;
                 exPend[20] = 'PENDING';
               }
-              if (pIdx < initialPendingRowCount) {
-                pendingExistingModified = true;
+              if (pIdx < targetPendMem.initialRowCount) {
+                targetPendMem.modified = true;
               }
-              if (!countedPendingRevisedIdx[pIdx]) {
-                countedPendingRevisedIdx[pIdx] = true;
+              if (!targetPendMem.countedIdx[pIdx]) {
+                targetPendMem.countedIdx[pIdx] = true;
                 countPendingRevised++;
               }
             });
@@ -8075,8 +8185,11 @@ function importRegularParsedSheets(parsedSheets, options) {
       }
     }
 
-    if (sheetPendingObj && pendingExistingModified && initialPendingRowCount > 1) {
-      sheetPendingObj.getRange(2, 1, initialPendingRowCount - 1, 26).setValues(pendingData.slice(1, initialPendingRowCount));
+    if (pending1Mem.sheetObj && pending1Mem.modified && pending1Mem.initialRowCount > 1) {
+      pending1Mem.sheetObj.getRange(2, 1, pending1Mem.initialRowCount - 1, 26).setValues(pending1Mem.data.slice(1, pending1Mem.initialRowCount));
+    }
+    if (pending2Mem.sheetObj && pending2Mem.modified && pending2Mem.initialRowCount > 1) {
+      pending2Mem.sheetObj.getRange(2, 1, pending2Mem.initialRowCount - 1, 26).setValues(pending2Mem.data.slice(1, pending2Mem.initialRowCount));
     }
 
     SpreadsheetApp.flush();
@@ -8088,7 +8201,8 @@ function importRegularParsedSheets(parsedSheets, options) {
     const sheetsToSyncSb = [];
     if (totalRanap > 0 || countPrunedExtraRows > 0 || hasMigratedInapToJalan) sheetsToSyncSb.push(SHEET_INAP);
     if (totalRajal > 0 || countPrunedExtraRows > 0 || hasMigratedJalanToInap) sheetsToSyncSb.push(SHEET_JALAN);
-    if (countPendingRevised > 0) sheetsToSyncSb.push(SHEET_PENDING);
+    if (pending1Mem.modified) sheetsToSyncSb.push(SHEET_PENDING);
+    if (pending2Mem.modified) sheetsToSyncSb.push(SHEET_PENDING_2);
     if (sheetsToSyncSb.length > 0 && typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
       syncSheetsToSupabaseAfterMutation_(ss, sheetsToSyncSb);
     }
@@ -8510,9 +8624,11 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
     const isTahap2Mode = (typeof normalizePendingStageServer_ === 'function')
       ? (normalizePendingStageServer_(pendingStageMode) === 'Tahap_2')
       : /(?:TAHAP[\s_-]*2|KE[\s_-]*2|BATCH[\s_-]*2|PENDING[\s_-]*2|^2$)/i.test(String(pendingStageMode || '').trim());
+    const targetSheetName = isTahap2Mode ? SHEET_PENDING_2 : SHEET_PENDING;
     setupInitialSheets();
     const ssTarget = SpreadsheetApp.getActiveSpreadsheet();
-    const sheetPending = ensurePendingSheetExists_(ssTarget);
+    const sheetPending1 = ensurePendingSheetExists_(ssTarget);
+    const sheetTargetPending = isTahap2Mode ? ensurePendingSheet2Exists_(ssTarget) : sheetPending1;
     const sheetInap = ssTarget.getSheetByName(SHEET_INAP);
     const sheetJalan = ssTarget.getSheetByName(SHEET_JALAN);
 
@@ -8624,8 +8740,46 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
       }
     }
 
-    // Load data existing di Sheet Klaim_Pending (26 Kolom)
-    const rawPendingData = sheetPending.getDataRange().getValues();
+    // Jika Mode Tahap 2: baca Sheet Klaim_Pending (Tahap 1) secara READ-ONLY sebagai referensi pelengkap klinis/ICD/DPJP/alasan Tahap 1
+    // TANPA mengubah atau menimpa satu sel pun di Sheet Klaim_Pending (Tahap 1)!
+    const tahap1LookupBySep = {};
+    if (isTahap2Mode && sheetPending1 && sheetPending1.getLastRow() > 1) {
+      const rPend1 = sheetPending1.getDataRange().getValues();
+      for (let p1 = 1; p1 < rPend1.length; p1++) {
+        const pr = rPend1[p1];
+        const pSep = fastCellToStr_(pr[0]).toUpperCase();
+        if (!pSep || pSep === '-') continue;
+        const pInfo = {
+          jenisLayanan: fastCellToStr_(pr[3]) || '',
+          namaPasien: fastCellToStr_(pr[1]),
+          noRm: fastCellToStr_(pr[2]),
+          hakKelas: fastCellToStr_(pr[4]) || '-',
+          namaRuangan: fastCellToStr_(pr[5]) || '-',
+          nomorKamar: fastCellToStr_(pr[6]) || '-',
+          kelasRawat: fastCellToStr_(pr[7]) || '-',
+          tglReg: formatDateStr(pr[8], pSep),
+          tglPlg: formatDateStr(pr[9], pSep),
+          dpjp: normalizeDpjpName(fastCellToStr_(pr[11])) || '-',
+          icd10: fastCellToStr_(pr[12]) || '-',
+          icd9: fastCellToStr_(pr[13]) || '-',
+          tarif: parseTarifNum(pr[14]),
+          alasanTahap1: fastCellToStr_(pr[16]),
+          rujukEks: fastCellToStr_(pr[17]) || 'Tidak',
+          isCoded: fastCellToStr_(pr[18]) || 'Belum',
+          rsRujukan: fastCellToStr_(pr[21]),
+          tindakLanjut: fastCellToStr_(pr[22]),
+          jenisKelamin: normalizeJenisKelamin_(pr.length > 23 ? pr[23] : ''),
+          tglLahir: formatBirthDateStr_(pr.length > 24 ? pr[24] : ''),
+          usiaPasien: fastCellToStr_(pr.length > 25 ? pr[25] : '')
+        };
+        tahap1LookupBySep[pSep] = pInfo;
+        const canonP1 = extractCanonicalBpjsSep(pSep);
+        if (canonP1) tahap1LookupBySep[canonP1] = pInfo;
+      }
+    }
+
+    // Load data existing pada Sheet Target (Klaim_Pending untuk Tahap 1, atau Klaim_Pending_Tahap_2 untuk Tahap 2)
+    const rawPendingData = sheetTargetPending.getDataRange().getValues();
     const pendingData = rawPendingData.map(r => {
       const p = new Array(26).fill('');
       for (let c = 0; c < Math.min(r.length, 26); c++) p[c] = r[c];
@@ -8711,28 +8865,38 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
 
         const canonPendingSep = extractCanonicalBpjsSep(noSep);
         const regInfo = regLookupBySep[noSep] || (canonPendingSep ? regLookupBySep[canonPendingSep] : null) || ((rmExcel && rmExcel !== '-' && tglSep) ? regLookupByRmDate[rmExcel + '_' + tglSep] : null);
-        const jenisLayanan = regInfo ? regInfo.jenisLayanan : (isRitl ? 'Rawat Inap' : 'Rawat Jalan');
+        const t1Info = isTahap2Mode ? (tahap1LookupBySep[noSep] || (canonPendingSep ? tahap1LookupBySep[canonPendingSep] : null) || null) : null;
+        const pickClinical_ = function(v1, v2, fallback) {
+          if (v1 && v1 !== '-' && v1 !== 'DPJP Pending') return v1;
+          if (v2 && v2 !== '-' && v2 !== 'DPJP Pending') return v2;
+          return fallback;
+        };
+
+        const jenisLayanan = (t1Info && t1Info.jenisLayanan) || (regInfo ? regInfo.jenisLayanan : (isRitl ? 'Rawat Inap' : 'Rawat Jalan'));
         const isRanapCase = (jenisLayanan === 'Rawat Inap');
-        const finalNama = (namaExcel && namaExcel !== '-') ? namaExcel : (regInfo && regInfo.namaPasien ? regInfo.namaPasien : 'Pasien Pending');
-        const finalRm = (rmExcel && rmExcel !== '-') ? rmExcel : (regInfo && regInfo.noRm ? regInfo.noRm : '-');
-        const finalTglReg = tglSep || (regInfo ? regInfo.tglReg : '');
-        const finalTglPlg = isRanapCase ? (tglPlg || (regInfo ? regInfo.tglPlg : finalTglReg)) : '';
+        const finalNama = (namaExcel && namaExcel !== '-') ? namaExcel : pickClinical_(t1Info && t1Info.namaPasien, regInfo && regInfo.namaPasien, 'Pasien Pending');
+        const finalRm = (rmExcel && rmExcel !== '-') ? rmExcel : pickClinical_(t1Info && t1Info.noRm, regInfo && regInfo.noRm, '-');
+        const finalTglReg = tglSep || (t1Info && t1Info.tglReg) || (regInfo ? regInfo.tglReg : '');
+        const finalTglPlg = isRanapCase ? (tglPlg || (t1Info && t1Info.tglPlg) || (regInfo ? regInfo.tglPlg : finalTglReg)) : '';
         const finalTglAcuan = isRanapCase ? (finalTglPlg || finalTglReg) : finalTglReg;
-        const finalTarif = tarifExcel > 0 ? tarifExcel : (regInfo ? regInfo.tarif : 0);
-        const finalDpjp = (regInfo && regInfo.dpjp && regInfo.dpjp !== '-') ? regInfo.dpjp : '-';
-        const finalIcd10 = (regInfo && regInfo.icd10 && regInfo.icd10 !== '-') ? regInfo.icd10 : '-';
-        const finalIcd9 = (regInfo && regInfo.icd9 && regInfo.icd9 !== '-') ? regInfo.icd9 : '-';
-        const finalCoded = (finalIcd10 !== '' && finalIcd10 !== '-') ? 'Sudah' : (regInfo ? regInfo.isCoded : 'Belum');
+        const finalTarif = tarifExcel > 0 ? tarifExcel : ((t1Info && t1Info.tarif > 0) ? t1Info.tarif : (regInfo ? regInfo.tarif : 0));
+        const finalDpjp = pickClinical_(t1Info && t1Info.dpjp, regInfo && regInfo.dpjp, '-');
+        const finalIcd10 = pickClinical_(t1Info && t1Info.icd10, regInfo && regInfo.icd10, '-');
+        const finalIcd9 = pickClinical_(t1Info && t1Info.icd9, regInfo && regInfo.icd9, '-');
+        const finalHakKelas = isRanapCase ? pickClinical_(t1Info && t1Info.hakKelas, regInfo && regInfo.hakKelas, 'Kelas 3') : '-';
+        const finalRuangan = pickClinical_(t1Info && t1Info.namaRuangan, regInfo && regInfo.namaRuangan, '-');
+        const finalKamar = isRanapCase ? pickClinical_(t1Info && t1Info.nomorKamar, regInfo && regInfo.nomorKamar, '-') : '-';
+        const finalKelasRawat = isRanapCase ? pickClinical_(t1Info && t1Info.kelasRawat, regInfo && regInfo.kelasRawat, 'Kelas 3') : '-';
+        const finalCoded = (finalIcd10 !== '' && finalIcd10 !== '-') ? 'Sudah' : ((t1Info && t1Info.isCoded) || (regInfo ? regInfo.isCoded : 'Belum'));
         const regOriginalLink = regInfo ? (regInfo.link || '') : '';
-        // Aturan pemisahan total: kolom PDF di Klaim_Pending wajib dikosongkan saat import Pending
-        // agar PDF Reguler tetap tersimpan aman di Reguler tanpa tersalin ke kasus Pending.
+        // Aturan pemisahan total: kolom PDF di Klaim_Pending / Klaim_Pending_Tahap_2 wajib dikosongkan saat import Pending
         const finalLink = '';
-        const finalRujuk = regInfo ? (regInfo.rujukEks || 'Tidak') : 'Tidak';
-        const finalRs = regInfo ? (regInfo.rsRujukan || '') : '';
-        const finalTl = regInfo && regInfo.tindakLanjut ? regInfo.tindakLanjut : (finalRujuk === 'Ya' ? 'Rujuk Eksternal' : 'Pulang');
-        const finalJk = regInfo ? (regInfo.jenisKelamin || '') : '';
-        const finalTglLahir = regInfo ? (regInfo.tglLahir || '') : '';
-        const finalUsia = computePatientAgeLabel_(finalTglLahir, finalTglReg || finalTglPlg || finalTglAcuan) || (regInfo ? (regInfo.usiaPasien || '') : '');
+        const finalRujuk = (t1Info && t1Info.rujukEks) || (regInfo ? (regInfo.rujukEks || 'Tidak') : 'Tidak');
+        const finalRs = (t1Info && t1Info.rsRujukan) || (regInfo ? (regInfo.rsRujukan || '') : '');
+        const finalTl = (t1Info && t1Info.tindakLanjut) || (regInfo && regInfo.tindakLanjut ? regInfo.tindakLanjut : (finalRujuk === 'Ya' ? 'Rujuk Eksternal' : 'Pulang'));
+        const finalJk = (t1Info && t1Info.jenisKelamin) || (regInfo ? (regInfo.jenisKelamin || '') : '');
+        const finalTglLahir = (t1Info && t1Info.tglLahir) || (regInfo ? (regInfo.tglLahir || '') : '');
+        const finalUsia = computePatientAgeLabel_(finalTglLahir, finalTglReg || finalTglPlg || finalTglAcuan) || (t1Info && t1Info.usiaPasien) || (regInfo ? (regInfo.usiaPasien || '') : '');
 
         const existingIdx = pendingRowIdxBySep[noSep] !== undefined
           ? pendingRowIdxBySep[noSep]
@@ -8742,7 +8906,7 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
           const alreadyRevised = (String(exRow[15] || '').toLowerCase() === 'tidak' && String(exRow[16] || '').indexOf('[SELESAI REVISI') !== -1) ||
             /\[TXT\s+E-?KLAIM\s+REVISI/i.test(String(exRow[16] || ''));
           if (alreadyRevised && !isTahap2Mode) {
-            // Mode Tahap 1 (Standar): jangan timpa kasus pending yang sudah selesai dikoreksi atau sudah masuk TXT E-Klaim Revisi!
+            // Mode Tahap 1 (Standar): jangan timpa kasus pending Tahap 1 yang sudah selesai dikoreksi!
             skippedRevisedCount++;
             importedCount++;
             continue;
@@ -8750,11 +8914,13 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
           exRow[1] = finalNama;
           if (finalRm && finalRm !== '-') exRow[2] = finalRm;
           exRow[3] = jenisLayanan;
-          if (regInfo && isRanapCase) {
-            if (!exRow[4] || exRow[4] === '-') exRow[4] = regInfo.hakKelas;
-            if (!exRow[5] || exRow[5] === '-') exRow[5] = regInfo.namaRuangan;
-            if (!exRow[6] || exRow[6] === '-') exRow[6] = regInfo.nomorKamar;
-            if (!exRow[7] || exRow[7] === '-') exRow[7] = regInfo.kelasRawat;
+          if (isRanapCase) {
+            if (!exRow[4] || exRow[4] === '-') exRow[4] = finalHakKelas;
+            if (!exRow[5] || exRow[5] === '-') exRow[5] = finalRuangan;
+            if (!exRow[6] || exRow[6] === '-') exRow[6] = finalKamar;
+            if (!exRow[7] || exRow[7] === '-') exRow[7] = finalKelasRawat;
+          } else if ((!exRow[5] || exRow[5] === '-') && finalRuangan !== '-') {
+            exRow[5] = finalRuangan;
           }
           if (finalTglReg) exRow[8] = finalTglReg;
           if (finalTglPlg) exRow[9] = finalTglPlg;
@@ -8765,9 +8931,7 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
           if (finalTarif > 0) exRow[14] = finalTarif;
           exRow[15] = 'Ya';
           if (isTahap2Mode) {
-            // Mode Pending ke-2 (Tahap 2): buka ulang status PENDING, sematkan penanda [PENDING TAHAP 2] (bersihkan tag revisi lama),
-            // dan kosongkan kolom PDF baris agar wajib upload PDF Revisi Tahap 2 (file PDF Tahap 1 tetap aman di folder Drive Tahap_1).
-            exRow[16] = buildStage2Alasan_(alasan, exRow[16]);
+            exRow[16] = buildStage2Alasan_(alasan, (t1Info && t1Info.alasanTahap1) || exRow[16]);
             exRow[19] = '';
           } else {
             exRow[16] = alasan;
@@ -8782,22 +8946,22 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
           if (!exRow[24] && finalTglLahir) exRow[24] = finalTglLahir;
           if (!exRow[25] && finalUsia) exRow[25] = finalUsia;
           if (existingIdx < initialPendingRowCount) pendingExistingModified = true;
-          if (isTahap2Mode && alreadyRevised) {
+          if (isTahap2Mode && (alreadyRevised || t1Info)) {
             reopenedTahap2Count++;
           } else {
             updatedCount++;
           }
         } else {
-          const newPendingAlasan = isTahap2Mode ? buildStage2Alasan_(alasan, '') : alasan;
+          const newPendingAlasan = isTahap2Mode ? buildStage2Alasan_(alasan, t1Info ? t1Info.alasanTahap1 : '') : alasan;
           const newPendingRow = [
             noSep,
             finalNama,
             finalRm,
             jenisLayanan,
-            isRanapCase ? (regInfo ? regInfo.hakKelas : 'Kelas 3') : '-',
-            regInfo && regInfo.namaRuangan ? regInfo.namaRuangan : '-',
-            isRanapCase ? (regInfo ? regInfo.nomorKamar : '-') : '-',
-            isRanapCase ? (regInfo ? regInfo.kelasRawat : 'Kelas 3') : '-',
+            finalHakKelas,
+            finalRuangan,
+            finalKamar,
+            finalKelasRawat,
             finalTglReg,
             finalTglPlg,
             finalTglAcuan,
@@ -8824,41 +8988,45 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
           }
           pendingData.push(newPendingRow);
           addedCount++;
+          if (isTahap2Mode && t1Info) {
+            reopenedTahap2Count++;
+          }
         }
         importedCount++;
       }
     });
 
     if (pendingExistingModified && initialPendingRowCount > 1) {
-      sheetPending.getRange(2, 1, initialPendingRowCount - 1, 26).setValues(pendingData.slice(1, initialPendingRowCount));
+      sheetTargetPending.getRange(2, 1, initialPendingRowCount - 1, 26).setValues(pendingData.slice(1, initialPendingRowCount));
     }
     if (pendingData.length > initialPendingRowCount) {
       const newRows = pendingData.slice(initialPendingRowCount);
-      sheetPending.getRange(initialPendingRowCount + 1, 1, newRows.length, 26).setValues(newRows);
+      sheetTargetPending.getRange(initialPendingRowCount + 1, 1, newRows.length, 26).setValues(newRows);
     }
 
     SpreadsheetApp.flush();
     if (importedCount > 0 && typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
-      syncSheetsToSupabaseAfterMutation_(ssTarget, [SHEET_PENDING]);
+      syncSheetsToSupabaseAfterMutation_(ssTarget, [targetSheetName]);
     }
 
     const stageLabelMsg = isTahap2Mode ? 'Pending ke-2 (Tahap 2)' : 'Pending Tahap 1';
     const detailParts = [addedCount + ' baru', updatedCount + ' diperbarui'];
-    if (reopenedTahap2Count > 0) detailParts.push(reopenedTahap2Count + ' dibuka ulang ke Pending Tahap 2');
+    if (reopenedTahap2Count > 0) detailParts.push(reopenedTahap2Count + ' tercatat lanjut dari Tahap 1');
     if (skippedRevisedCount > 0) detailParts.push(skippedRevisedCount + ' sudah [SELESAI REVISI] dilewati');
     const pdfNoteMsg = isTahap2Mode
-      ? 'Kolom PDF baris Tahap 2 dikosongkan agar siap menerima PDF Revisi Tahap 2 (file PDF Tahap 1 & Reguler tetap aman di Google Drive).'
+      ? 'Riwayat Sheet Klaim_Pending (Tahap 1) & berkas PDF Tahap 1 tetap 100% utuh, sedangkan kolom PDF pada Klaim_Pending_Tahap_2 dikosongkan sampai PDF Revisi Tahap 2 diupload.'
       : 'Berkas PDF Reguler tetap tersimpan aman di Reguler, sedangkan kolom PDF Klaim_Pending dikosongkan sampai ada upload berkas revisi.';
 
     return {
       success: true,
+      targetSheet: targetSheetName,
       pendingStageMode: isTahap2Mode ? 'Tahap_2' : 'Tahap_1',
       importedCount: importedCount,
       addedCount: addedCount,
       updatedCount: updatedCount,
       reopenedTahap2Count: reopenedTahap2Count,
       skippedRevisedCount: skippedRevisedCount,
-      message: 'Berhasil memproses ' + importedCount + ' data ' + stageLabelMsg + ' ke Sheet Klaim_Pending (' + detailParts.join(', ') + '). ' + pdfNoteMsg
+      message: 'Berhasil memproses ' + importedCount + ' data ' + stageLabelMsg + ' ke Sheet ' + targetSheetName + ' (' + detailParts.join(', ') + '). ' + pdfNoteMsg
     };
   } catch (e) {
     return { success: false, message: 'Gagal memproses data Excel Pending: ' + e.message };
@@ -10456,10 +10624,17 @@ function saveOrUpdateClaim(form) {
 
   const effOriginalRowNum = Number(form.originalRowNumber || form.rowNumber || 0) || 0;
   const effOriginalSheetTarget = String(form.originalSheetTarget || form.sheetTarget || '').trim();
-  const isEditingFromPendingSheet = (effOriginalSheetTarget === SHEET_PENDING);
+  const isEditingFromPendingSheet = isPendingSheetName_(effOriginalSheetTarget);
   const rawFormPending = String(form.status_pending || '').trim().toLowerCase();
   const isExplicitRevisiPending = Boolean(form.isPendingRevision);
   const isMarkedSelesaiRevisi = (rawFormPending === 'selesai_revisi');
+  const formExplicitStage = String(form.tahap_pending || form.drive_tahap_pending || '').trim();
+  const isFormTahap2Target = Boolean(
+    effOriginalSheetTarget === SHEET_PENDING_2 ||
+    /(?:TAHAP[\s_-]*2|KE[\s_-]*2|^2$)/i.test(formExplicitStage) ||
+    (!isEditingFromPendingSheet && detectPendingStageFromTextServer_(form.alasan_pending) === 'Tahap_2')
+  );
+  const targetPendingSheetName = isFormTahap2Target ? SHEET_PENDING_2 : SHEET_PENDING;
 
   let foundRegularRow = -1;
   let oldRegularRowData = null;
@@ -10502,8 +10677,8 @@ function saveOrUpdateClaim(form) {
   let sheetPending = null;
   if (mightInvolvePending) {
     sheetPending = (isEditingFromPendingSheet || isExplicitRevisiPending || rawFormPending === 'ya' || isMarkedSelesaiRevisi)
-      ? ensurePendingSheetExists_(ss)
-      : ss.getSheetByName(SHEET_PENDING);
+      ? ensurePendingSheetByName_(ss, targetPendingSheetName)
+      : ss.getSheetByName(targetPendingSheetName);
     const pendLastRow = sheetPending ? sheetPending.getLastRow() : 0;
     if (sheetPending && pendLastRow > 1) {
       const pendLastCol = Math.max(sheetPending.getLastColumn(), 26);
@@ -10667,11 +10842,11 @@ function saveOrUpdateClaim(form) {
     isMarkedSelesaiRevisi
   );
   if (isTargetPendingSheet && !sheetPending) {
-    sheetPending = ensurePendingSheetExists_(ss);
+    sheetPending = ensurePendingSheetByName_(ss, targetPendingSheetName);
   }
 
   // Jika bukan alur Klaim_Pending dan terjadi perpindahan jenis layanan (Rawat Inap <-> Rawat Jalan), hapus dari sheet lama bila baris cocok
-  if (!isTargetPendingSheet && form.originalRowNumber && form.originalSheetTarget && form.originalSheetTarget !== regularSheetName && form.originalSheetTarget !== SHEET_PENDING) {
+  if (!isTargetPendingSheet && form.originalRowNumber && form.originalSheetTarget && form.originalSheetTarget !== regularSheetName && !isPendingSheetName_(form.originalSheetTarget)) {
     const oldSheet = ss.getSheetByName(form.originalSheetTarget);
     const oldNumRow = Number(form.originalRowNumber);
     if (oldSheet && oldNumRow > 1 && oldNumRow <= oldSheet.getLastRow()) {
@@ -10784,7 +10959,7 @@ function saveOrUpdateClaim(form) {
       oldPendingLoc &&
       oldPendingLoc.inPending
     );
-    if (stageFromNotes === 'Tahap_2') {
+    if (targetPendingSheetName === SHEET_PENDING_2 || stageFromNotes === 'Tahap_2') {
       resolvedFormTahapPending = 'Tahap_2';
     } else if (hadOldPendingLink && (Boolean(form.fileData && form.fileName) || isExplicitRevisiPending || isMarkedSelesaiRevisi)) {
       resolvedFormTahapPending = 'Tahap_2';
@@ -11007,7 +11182,8 @@ function saveOrUpdateClaim(form) {
     return {
       rowNumber: targetRowNum,
       sheetTarget: targetSheetName,
-      is_pending_sheet: targetSheetName === SHEET_PENDING,
+      is_pending_sheet: isPendingSheetName_(targetSheetName),
+      tahap_pending: targetSheetName === SHEET_PENDING_2 ? 'Tahap_2' : (targetSheetName === SHEET_PENDING ? 'Tahap_1' : ''),
       is_bayi_sehat: Boolean(isBayiSave),
       no_sep: noSepFinal,
       nama_pasien: (form.nama_pasien || '').trim(),
@@ -11127,23 +11303,23 @@ function saveOrUpdateClaim(form) {
     if (foundPendingRow !== -1) {
       sheetPending.getRange(foundPendingRow, 1, 1, pendingRowValues.length).setValues([pendingRowValues]);
       if (typeof syncSingleRowValuesToSupabase_ === 'function') {
-        syncSingleRowValuesToSupabase_(SHEET_PENDING, pendingRowValues, oldPendingRowData);
+        syncSingleRowValuesToSupabase_(targetPendingSheetName, pendingRowValues, oldPendingRowData);
       }
       return {
         status: 'updated_pending_sheet',
-        savedRecord: buildSavedRecordPayload_(foundPendingRow, SHEET_PENDING, alasanUntukSheetPending),
-        message: 'Data Kasus Pending / Hasil Koreksi berhasil diperbarui di Sheet khusus Klaim_Pending (Data reguler awal di ' + regularSheetName + ' tetap aman)! Status Akhir: ' + statusAkhir + infoFolderMsg
+        savedRecord: buildSavedRecordPayload_(foundPendingRow, targetPendingSheetName, alasanUntukSheetPending),
+        message: 'Data Kasus Pending / Hasil Koreksi berhasil diperbarui di Sheet khusus ' + targetPendingSheetName + ' (Data reguler awal di ' + regularSheetName + ' tetap aman)! Status Akhir: ' + statusAkhir + infoFolderMsg
       };
     } else {
       sheetPending.appendRow(pendingRowValues);
       const newPendRowNum = sheetPending.getLastRow();
       if (typeof syncSingleRowValuesToSupabase_ === 'function') {
-        syncSingleRowValuesToSupabase_(SHEET_PENDING, pendingRowValues, null);
+        syncSingleRowValuesToSupabase_(targetPendingSheetName, pendingRowValues, null);
       }
       return {
         status: 'inserted_pending_sheet',
-        savedRecord: buildSavedRecordPayload_(newPendRowNum, SHEET_PENDING, alasanUntukSheetPending),
-        message: 'Baris baru Kasus Pending / Hasil Koreksi berhasil ditambahkan ke Sheet khusus Klaim_Pending (Data reguler awal di ' + regularSheetName + ' tetap aman)! Status Akhir: ' + statusAkhir + infoFolderMsg
+        savedRecord: buildSavedRecordPayload_(newPendRowNum, targetPendingSheetName, alasanUntukSheetPending),
+        message: 'Baris baru Kasus Pending / Hasil Koreksi berhasil ditambahkan ke Sheet khusus ' + targetPendingSheetName + ' (Data reguler awal di ' + regularSheetName + ' tetap aman)! Status Akhir: ' + statusAkhir + infoFolderMsg
       };
     }
   }
@@ -11322,6 +11498,7 @@ function uploadSingleBulkPdfForClaim(payload) {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheetPending = ss.getSheetByName(SHEET_PENDING) || ensurePendingSheetExists_(ss);
+  const sheetPending2 = ss.getSheetByName(SHEET_PENDING_2);
   const sheetInap = ss.getSheetByName(SHEET_INAP) || getSheetFlexible_(ss, SHEET_INAP, ['Rawat Inap', 'RAWAT INAP', 'RANAP', 'RITL']);
   const sheetJalan = ss.getSheetByName(SHEET_JALAN) || getSheetFlexible_(ss, SHEET_JALAN, ['Rawat Jalan', 'RAWAT JALAN', 'RAJAL', 'RJTL']);
 
@@ -11338,6 +11515,8 @@ function uploadSingleBulkPdfForClaim(payload) {
     return false;
   };
 
+  let foundPendingSheet = null;
+  let foundPendingSheetName = SHEET_PENDING;
   let foundPendingRow = -1;
   let oldPendingRow = null;
   let foundRegSheet = null;
@@ -11347,15 +11526,20 @@ function uploadSingleBulkPdfForClaim(payload) {
 
   // 1. FAST-PATH O(1): Cek 1 baris langsung jika frontend sudah mencocokkan matchedRowNumber & matchedSheetTarget
   if (matchedRowNumber > 1 && matchedSheetTarget) {
-    if (matchedSheetTarget === SHEET_PENDING && sheetPending) {
-      try {
-        const pCols = Math.max(sheetPending.getLastColumn(), 26);
-        const directRow = sheetPending.getRange(matchedRowNumber, 1, 1, pCols).getValues()[0];
-        if (directRow && matchesClaimSep_(directRow[0], directRow[1])) {
-          foundPendingRow = matchedRowNumber;
-          oldPendingRow = directRow;
-        }
-      } catch (eFastPend) {}
+    if (isPendingSheetName_(matchedSheetTarget)) {
+      const fastPendSheet = (matchedSheetTarget === SHEET_PENDING_2) ? sheetPending2 : sheetPending;
+      if (fastPendSheet) {
+        try {
+          const pCols = Math.max(fastPendSheet.getLastColumn(), 26);
+          const directRow = fastPendSheet.getRange(matchedRowNumber, 1, 1, pCols).getValues()[0];
+          if (directRow && matchesClaimSep_(directRow[0], directRow[1])) {
+            foundPendingSheet = fastPendSheet;
+            foundPendingSheetName = matchedSheetTarget;
+            foundPendingRow = matchedRowNumber;
+            oldPendingRow = directRow;
+          }
+        } catch (eFastPend) {}
+      }
     } else if ((matchedSheetTarget === SHEET_INAP || matchedSheetTarget === SHEET_JALAN)) {
       const fastRegSheet = (matchedSheetTarget === SHEET_INAP) ? sheetInap : sheetJalan;
       const isFastRanap = (matchedSheetTarget === SHEET_INAP);
@@ -11374,16 +11558,26 @@ function uploadSingleBulkPdfForClaim(payload) {
     }
   }
 
-  // 2. LAZY FALLBACK SCAN: Hanya pindai sheet yang relevan jika fast-path belum menemukan baris yang dibutuhkan
+  // 2. LAZY FALLBACK SCAN: Cek Klaim_Pending_Tahap_2 terlebih dahulu (prioritas Tahap 2), lalu Klaim_Pending (Tahap 1)
   const needPendingLookup = (targetMode === 'PENDING_ONLY' || targetMode === 'AUTO_PENDING_FIRST') && foundPendingRow === -1;
-  if (needPendingLookup && sheetPending && sheetPending.getLastRow() > 1) {
-    const pLastCol = Math.max(sheetPending.getLastColumn(), 26);
-    const pendingValues = sheetPending.getRange(1, 1, sheetPending.getLastRow(), pLastCol).getValues();
-    for (let p = 1; p < pendingValues.length; p++) {
-      if (matchesClaimSep_(pendingValues[p][0], pendingValues[p][1])) {
-        foundPendingRow = p + 1;
-        oldPendingRow = pendingValues[p];
-        break;
+  if (needPendingLookup) {
+    const pendSearchOrder = [
+      { sh: sheetPending2, name: SHEET_PENDING_2 },
+      { sh: sheetPending, name: SHEET_PENDING }
+    ];
+    for (let ps = 0; ps < pendSearchOrder.length && foundPendingRow === -1; ps++) {
+      const candSh = pendSearchOrder[ps].sh;
+      if (!candSh || candSh.getLastRow() <= 1) continue;
+      const pLastCol = Math.max(candSh.getLastColumn(), 26);
+      const pendingValues = candSh.getRange(1, 1, candSh.getLastRow(), pLastCol).getValues();
+      for (let p = 1; p < pendingValues.length; p++) {
+        if (matchesClaimSep_(pendingValues[p][0], pendingValues[p][1])) {
+          foundPendingSheet = candSh;
+          foundPendingSheetName = pendSearchOrder[ps].name;
+          foundPendingRow = p + 1;
+          oldPendingRow = pendingValues[p];
+          break;
+        }
       }
     }
   }
@@ -11417,7 +11611,7 @@ function uploadSingleBulkPdfForClaim(payload) {
     (targetMode === 'AUTO_PENDING_FIRST' && foundPendingRow !== -1);
 
   if (shouldTargetPending) {
-    if (foundPendingRow !== -1 && oldPendingRow) {
+    if (foundPendingRow !== -1 && oldPendingRow && foundPendingSheet) {
       const noSepFinal = fastCellToStr_(oldPendingRow[0]) || candidateSepCanon || rawProvidedSep;
       const namaPasien = fastCellToStr_(oldPendingRow[1]);
       const jenisRawat = fastCellToStr_(oldPendingRow[3]) || 'Rawat Jalan';
@@ -11440,8 +11634,8 @@ function uploadSingleBulkPdfForClaim(payload) {
         : '';
 
       const stageFromNotes = detectPendingStageFromTextServer_(fastCellToStr_(oldPendingRow[16]));
-      let resolvedTahapPending = 'AUTO';
-      if (stageFromNotes === 'Tahap_2' || (safeOldPendingLink && oldPendLoc && oldPendLoc.inPending && (oldPendLoc.stage === 'Tahap_1' || oldPendLoc.stage === 'Tahap_2'))) {
+      let resolvedTahapPending = (foundPendingSheetName === SHEET_PENDING_2) ? 'Tahap_2' : 'AUTO';
+      if (resolvedTahapPending !== 'Tahap_2' && (stageFromNotes === 'Tahap_2' || (safeOldPendingLink && oldPendLoc && oldPendLoc.inPending && (oldPendLoc.stage === 'Tahap_1' || oldPendLoc.stage === 'Tahap_2')))) {
         resolvedTahapPending = 'Tahap_2';
       }
 
@@ -11467,9 +11661,7 @@ function uploadSingleBulkPdfForClaim(payload) {
             oldPendLoc
           );
 
-      // Evaluasi Syarat Ganda saat PDF Revisi diunggah ke Klaim_Pending:
-      // Jika baris ini sudah pernah menerima TXT E-Klaim Revisi ([TXT E-KLAIM REVISI] atau [SELESAI REVISI]) dan koding + tarif > 0 sudah ada,
-      // maka otomatis selesai menjadi LENGKAP ('Tidak'). Jika TXT E-Klaim belum diimport, tetap 'Ya' (PENDING).
+      // Evaluasi Syarat Ganda saat PDF Revisi diunggah ke sheet pending terkait
       const oldReasonPend = fastCellToStr_(oldPendingRow[16]);
       const icd10Pend = fastCellToStr_(oldPendingRow[12]);
       const icd9Pend = fastCellToStr_(oldPendingRow[13]);
@@ -11484,15 +11676,15 @@ function uploadSingleBulkPdfForClaim(payload) {
       const nextStatusAkhir = evaluateStatusAkhir(tglAcuan, isCodedPend, tarifPend, newDriveUrl, '', existingPendFlag, noSepFinal, namaPasien, isRevFlag);
 
       let nextAlasanPend = oldReasonPend;
-      sheetPending.getRange(foundPendingRow, 16).setValue(existingPendFlag);
+      foundPendingSheet.getRange(foundPendingRow, 16).setValue(existingPendFlag);
       if (isRevFlag && !/^\[SELESAI\s+REVISI/i.test(oldReasonPend)) {
         const cleanReasonPend = oldReasonPend.replace(/^\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)[^\]]*\]\s*/i, '').trim() || 'Pending Verifikasi BPJS';
         nextAlasanPend = '[SELESAI REVISI] ' + cleanReasonPend;
-        sheetPending.getRange(foundPendingRow, 17).setValue(nextAlasanPend);
+        foundPendingSheet.getRange(foundPendingRow, 17).setValue(nextAlasanPend);
       }
-      sheetPending.getRange(foundPendingRow, 20, 1, 2).setValues([[newDriveUrl, nextStatusAkhir]]);
+      foundPendingSheet.getRange(foundPendingRow, 20, 1, 2).setValues([[newDriveUrl, nextStatusAkhir]]);
       if (typeof syncSingleClaimPatchToSupabase_ === 'function') {
-        syncSingleClaimPatchToSupabase_(SHEET_PENDING, noSepFinal, fastCellToStr_(oldPendingRow[2]), {
+        syncSingleClaimPatchToSupabase_(foundPendingSheetName, noSepFinal, fastCellToStr_(oldPendingRow[2]), {
           link_gdrive: newDriveUrl,
           status_pending: existingPendFlag,
           alasan_pending: nextAlasanPend,
@@ -11502,7 +11694,7 @@ function uploadSingleBulkPdfForClaim(payload) {
 
       return {
         success: true,
-        targetSheet: SHEET_PENDING,
+        targetSheet: foundPendingSheetName,
         noSep: noSepFinal,
         namaPasien: namaPasien,
         driveUrl: newDriveUrl,
@@ -11958,7 +12150,7 @@ function setRowKonsulStatus(rowNumber, sheetTarget, makeKonsul, actorRole) {
   const namaPasien = fastCellToStr_(rowVals[1]);
   const noRm = fastCellToStr_(rowVals[2]);
 
-  const isPendingSheet = (sheetTarget === SHEET_PENDING);
+  const isPendingSheet = isPendingSheetName_(sheetTarget);
   const isRanapSheet = (sheetTarget === SHEET_INAP);
   const isPendingRanapRow = isPendingSheet && fastCellToStr_(rowVals[3]) === 'Rawat Inap';
   if (makeKonsul && (isRanapSheet || isPendingRanapRow)) {
@@ -12711,17 +12903,21 @@ function syncDriveFilesToSheet(actorRole) {
   const sheetInap = getSheetFlexible_(ss, SHEET_INAP, ["Rawat Inap", "RAWAT INAP", "RANAP", "RITL"]);
   const sheetJalan = getSheetFlexible_(ss, SHEET_JALAN, ["Rawat Jalan", "RAWAT JALAN", "RAJAL", "RJTL"]);
   const sheetPending = ss.getSheetByName(SHEET_PENDING);
+  const sheetPending2 = ss.getSheetByName(SHEET_PENDING_2);
 
   const pendingActiveSepSet = {};
   const existingLinkFileIdSet = {};
-  let pDataCache = null;
-  let lastColPCache = 23;
+  const pendingSheetCaches = [];
 
-  if (sheetPending && sheetPending.getLastRow() > 1) {
-    lastColPCache = Math.max(sheetPending.getLastColumn(), 23);
-    pDataCache = sheetPending.getRange(1, 1, sheetPending.getLastRow(), lastColPCache).getValues();
-    for (let pi = 1; pi < pDataCache.length; pi++) {
-      const r = pDataCache[pi];
+  [
+    { sheet: sheetPending, name: SHEET_PENDING, stage: 'Tahap_1' },
+    { sheet: sheetPending2, name: SHEET_PENDING_2, stage: 'Tahap_2' }
+  ].forEach(function(ps) {
+    if (!ps.sheet || ps.sheet.getLastRow() <= 1) return;
+    const lc = Math.max(ps.sheet.getLastColumn(), 23);
+    const data = ps.sheet.getRange(1, 1, ps.sheet.getLastRow(), lc).getValues();
+    for (let pi = 1; pi < data.length; pi++) {
+      const r = data[pi];
       const pSepRaw = fastCellToStr_(r[0]).toLowerCase();
       const pSepCanon = extractCanonicalBpjsSep(pSepRaw).toLowerCase();
       if (pSepRaw && pSepRaw !== "-") pendingActiveSepSet[pSepRaw] = true;
@@ -12729,7 +12925,14 @@ function syncDriveFilesToSheet(actorRole) {
       const pLinkId = extractDriveFileIdFromUrl_(findDriveLinkInRow_(r, 19));
       if (pLinkId) existingLinkFileIdSet[pLinkId] = true;
     }
-  }
+    pendingSheetCaches.push({
+      sheet: ps.sheet,
+      name: ps.name,
+      stage: ps.stage,
+      data: data,
+      lastCol: lc
+    });
+  });
 
   const regularSheetCache = [
     { sheet: sheetInap, isRanap: true, data: null, disp: null, lastCol: 0 },
@@ -13516,28 +13719,39 @@ function syncDriveFilesToSheet(actorRole) {
     }
   });
 
-  // Sinkronkan juga Link_GDrive dan Status_Akhir pada Sheet khusus Klaim_Pending
-  if (sheetPending && pDataCache && pDataCache.length > 1) {
+  // Sinkronkan juga Link_GDrive dan Status_Akhir pada Sheet Klaim_Pending (Tahap 1) & Klaim_Pending_Tahap_2 (Tahap 2)
+  pendingSheetCaches.forEach(function(pCacheEntry) {
+    const curPendSheet = pCacheEntry.sheet;
+    const curPendData = pCacheEntry.data;
+    const curPendLastCol = pCacheEntry.lastCol;
+    const isSheetTahap2 = pCacheEntry.stage === 'Tahap_2';
+    if (!curPendSheet || !curPendData || curPendData.length <= 1) return;
+
     let pModified = false;
-    for (let i = 1; i < pDataCache.length; i++) {
-      const r = pDataCache[i];
+    for (let i = 1; i < curPendData.length; i++) {
+      const r = curPendData[i];
       const noSep = fastCellToStr_(r[0]).toLowerCase();
       const canonicalSep = extractCanonicalBpjsSep(noSep).toLowerCase();
       const currentLink = findDriveLinkInRow_(r, 19);
-      // Pencocokan terpisah: Sheet Klaim_Pending hanya menarik tautan dari folder Pending CBGS (prioritas Tahap_2 > Tahap_1)
       let matchedPendUrl = (noSep && pendingFileMap[noSep]) ? pendingFileMap[noSep] : (canonicalSep && pendingFileMap[canonicalSep] ? pendingFileMap[canonicalSep] : "");
       const matchedPendFid = extractDriveFileIdFromUrl_(matchedPendUrl);
       if (matchedPendFid && nonCbgsOwnedMap[matchedPendFid]) {
         matchedPendUrl = "";
       }
-      // Isolasi Tahap 2: jika baris Klaim_Pending bertanda [PENDING TAHAP 2], JANGAN tarik ulang file PDF lama dari folder Tahap_1!
-      const rowRequiresTahap2 = (typeof detectPendingStageFromTextServer_ === 'function')
-        ? (detectPendingStageFromTextServer_(fastCellToStr_(r[16])) === 'Tahap_2')
-        : /(?:TAHAP[\s_-]*2|PENDING[\s_-]*KE[\s_-]*2|\bKE-2\b)/i.test(fastCellToStr_(r[16]));
-      if (rowRequiresTahap2 && matchedPendUrl && matchedPendFid) {
+      // Isolasi Tahap 1 vs Tahap 2:
+      // - Sheet Klaim_Pending_Tahap_2 (atau baris bertanda [PENDING TAHAP 2]) hanya menarik file dari folder Tahap_2!
+      // - Sheet Klaim_Pending (Tahap 1) tidak menarik file Tahap_2 jika barisnya adalah Tahap 1 murni!
+      const rowRequiresTahap2 = isSheetTahap2 || (
+        (typeof detectPendingStageFromTextServer_ === 'function')
+          ? (detectPendingStageFromTextServer_(fastCellToStr_(r[16])) === 'Tahap_2')
+          : /(?:TAHAP[\s_-]*2|PENDING[\s_-]*KE[\s_-]*2|\bKE-2\b)/i.test(fastCellToStr_(r[16]))
+      );
+      if (matchedPendUrl && matchedPendFid) {
         const matchedPendMeta = fileMetaByIdMap[matchedPendFid];
         const matchedIsTahap2 = Boolean(matchedPendMeta && /(?:TAHAP[\s_-]*2|KE[\s_-]*2)/i.test(String(matchedPendMeta.trailUpper || '')));
-        if (!matchedIsTahap2) {
+        if (rowRequiresTahap2 && !matchedIsTahap2) {
+          matchedPendUrl = "";
+        } else if (!rowRequiresTahap2 && matchedIsTahap2) {
           matchedPendUrl = "";
         }
       }
@@ -13575,7 +13789,6 @@ function syncDriveFilesToSheet(actorRole) {
 
       let effectiveLink = currentLink;
       if (isExistingPendLinkValid) {
-        // Link PDF pada sheet Klaim_Pending sudah benar & sesuai -> lewati migrasi
         alreadyExactCount++;
         skippedValidSheetLinkCount++;
       } else {
@@ -13592,7 +13805,6 @@ function syncDriveFilesToSheet(actorRole) {
           updatedCount++;
           if (isPendLeakedNonCbgs) detachedNonCbgsLinksCount++;
         } else if (isPendLeakedNonCbgs || isLegacyRegularLinkOnPending) {
-          // Lepaskan tautan non-CBGS (LUPIS/Kronis/Arsip) atau tautan Reguler warisan dari Klaim_Pending
           effectiveLink = "";
           clearDriveLinkInRow_(r, 19, currentPendFileId);
           pModified = true;
@@ -13647,9 +13859,9 @@ function syncDriveFilesToSheet(actorRole) {
       }
     }
     if (pModified) {
-      sheetPending.getRange(1, 1, pDataCache.length, lastColPCache).setValues(pDataCache);
+      curPendSheet.getRange(1, 1, curPendData.length, curPendLastCol).setValues(curPendData);
     }
-  }
+  });
 
   // Pastikan seluruh berkas LUPIS & Obat_Kronis yang fisiknya sempat berada di luar folder domainnya (misal di folder CBGS / Reguler) ikut dikembalikan
   try {
@@ -13868,10 +14080,11 @@ function syncPatientIcdDescriptionsInSheets(actorRole) {
     }
   }
 
-  const sheetPending = ss.getSheetByName(SHEET_PENDING);
-  if (sheetPending && sheetPending.getLastRow() > 1) {
-    const numRows = sheetPending.getLastRow() - 1;
-    const rangeIcd = sheetPending.getRange(2, 13, numRows, 2);
+  [SHEET_PENDING, SHEET_PENDING_2].forEach(function(pSheetName) {
+    const shPendIcd = ss.getSheetByName(pSheetName);
+    if (!shPendIcd || shPendIcd.getLastRow() <= 1) return;
+    const numRows = shPendIcd.getLastRow() - 1;
+    const rangeIcd = shPendIcd.getRange(2, 13, numRows, 2);
     const vals = rangeIcd.getDisplayValues();
     let changed = false;
     for (let i = 0; i < vals.length; i++) {
@@ -13889,7 +14102,7 @@ function syncPatientIcdDescriptionsInSheets(actorRole) {
     if (changed) {
       rangeIcd.setValues(vals);
     }
-  }
+  });
 
   return {
     success: true,
@@ -14216,57 +14429,66 @@ function batchRelocateDriveFiles(options) {
     }
   });
 
-  // 1. Kumpulkan kandidat dari Klaim_Pending (CBGS / Pending)
-  if (includeCbgsPending && sheetPending && sheetPending.getLastRow() > 1) {
-    const lastRowP = sheetPending.getLastRow();
-    const lastColP = Math.max(sheetPending.getLastColumn(), 23);
-    const pVals = sheetPending.getRange(2, 1, lastRowP - 1, lastColP).getDisplayValues();
-    for (let i = 0; i < pVals.length; i++) {
-      const r = pVals[i];
-      const noSep = String(r[0] || '').trim();
-      const nama = String(r[1] || '').trim();
-      const canonSep = extractCanonicalBpjsSep(noSep).toLowerCase();
-      if (noSep && noSep !== '-') pendingActiveSepSet[noSep.toLowerCase()] = true;
-      if (canonSep) pendingActiveSepSet[canonSep] = true;
+  // 1. Kumpulkan kandidat dari Klaim_Pending (Tahap 1) & Klaim_Pending_Tahap_2 (Tahap 2)
+  if (includeCbgsPending) {
+    const sheetPending2Audit = ss.getSheetByName(SHEET_PENDING_2);
+    [
+      { sh: sheetPending2Audit, name: SHEET_PENDING_2, forcedStage: 'Tahap_2' },
+      { sh: sheetPending, name: SHEET_PENDING, forcedStage: 'Tahap_1' }
+    ].forEach(function(pAud) {
+      if (!pAud.sh || pAud.sh.getLastRow() <= 1) return;
+      const lastRowP = pAud.sh.getLastRow();
+      const lastColP = Math.max(pAud.sh.getLastColumn(), 23);
+      const pVals = pAud.sh.getRange(2, 1, lastRowP - 1, lastColP).getDisplayValues();
+      for (let i = 0; i < pVals.length; i++) {
+        const r = pVals[i];
+        const noSep = String(r[0] || '').trim();
+        const nama = String(r[1] || '').trim();
+        const canonSep = extractCanonicalBpjsSep(noSep).toLowerCase();
+        if (noSep && noSep !== '-') pendingActiveSepSet[noSep.toLowerCase()] = true;
+        if (canonSep) pendingActiveSepSet[canonSep] = true;
 
-      if (isKonsulInternalRow(noSep, nama) || isBayiSehatRow_(noSep, nama)) {
-        skippedKonsulBayi++;
-        continue;
+        if (isKonsulInternalRow(noSep, nama) || isBayiSehatRow_(noSep, nama)) {
+          skippedKonsulBayi++;
+          continue;
+        }
+
+        const linkUrl = findDriveLinkInRow_(r, 19);
+        const fileId = extractDriveFileIdFromUrl_(linkUrl);
+        if (!fileId || seenFileIds[fileId] || regularSheetFileIds[fileId] || nonCbgsOwnedFileIds[fileId]) continue;
+        if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
+          skippedValidSheetLinkCount++;
+          continue;
+        }
+        if (skipValidSheetLinks && !hasExplicitOnlyFileIds) {
+          skippedValidSheetLinkCount++;
+          continue;
+        }
+
+        const jenisLayanan = String(r[3] || 'Rawat Jalan').trim();
+        const tglReg = formatDateStr(r[8], noSep);
+        const tglPlg = formatDateStr(r[9], noSep);
+        const tglAcuan = formatDateStr(r[10], noSep) || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSep);
+        if (!tglAcuan) continue;
+
+        const detectedStageP = pAud.forcedStage === 'Tahap_2'
+          ? 'Tahap_2'
+          : detectPendingStageFromTextServer_(String(r[16] || '') + ' ' + String(r[20] || ''));
+        const routingInfo = resolveDriveRouting(
+          noSep, jenisLayanan, tglReg, tglPlg, tglAcuan, true, '.pdf', 'PENDING', detectedStageP, ''
+        );
+
+        seenFileIds[fileId] = true;
+        candidates.push({
+          sheetSource: pAud.name,
+          noSep: noSep,
+          namaPasien: nama,
+          fileId: fileId,
+          linkUrl: linkUrl,
+          routingInfo: routingInfo
+        });
       }
-
-      const linkUrl = findDriveLinkInRow_(r, 19);
-      const fileId = extractDriveFileIdFromUrl_(linkUrl);
-      if (!fileId || seenFileIds[fileId] || regularSheetFileIds[fileId] || nonCbgsOwnedFileIds[fileId]) continue;
-      if (hasExplicitOnlyFileIds && !onlyFileIdSet[fileId]) {
-        skippedValidSheetLinkCount++;
-        continue;
-      }
-      if (skipValidSheetLinks && !hasExplicitOnlyFileIds) {
-        skippedValidSheetLinkCount++;
-        continue;
-      }
-
-      const jenisLayanan = String(r[3] || 'Rawat Jalan').trim();
-      const tglReg = formatDateStr(r[8], noSep);
-      const tglPlg = formatDateStr(r[9], noSep);
-      const tglAcuan = formatDateStr(r[10], noSep) || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSep);
-      if (!tglAcuan) continue;
-
-      const detectedStageP = detectPendingStageFromTextServer_(String(r[16] || '') + ' ' + String(r[20] || ''));
-      const routingInfo = resolveDriveRouting(
-        noSep, jenisLayanan, tglReg, tglPlg, tglAcuan, true, '.pdf', 'PENDING', detectedStageP, ''
-      );
-
-      seenFileIds[fileId] = true;
-      candidates.push({
-        sheetSource: SHEET_PENDING,
-        noSep: noSep,
-        namaPasien: nama,
-        fileId: fileId,
-        linkUrl: linkUrl,
-        routingInfo: routingInfo
-      });
-    }
+    });
   }
 
   // 2. Kumpulkan kandidat dari Rawat_Inap dan Rawat_Jalan (CBGS / Reguler atau CBGS / Susulan)
@@ -15408,15 +15630,15 @@ function verifikasiUlangIsiPdfKlaim(payload) {
   setupInitialSheets();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const rawSheetTarget = String(payload.sheetTarget || '').trim();
-  const isPendingTarget = rawSheetTarget === SHEET_PENDING || Boolean(payload.isPendingSheet);
+  const isPendingTarget = isPendingSheetName_(rawSheetTarget) || Boolean(payload.isPendingSheet);
   const rawJenisRawat = String(payload.jenisRawat || '').trim();
   const isRanapSheet = !isPendingTarget && (rawSheetTarget === SHEET_INAP || rawJenisRawat === 'Rawat Inap');
   const resolvedSheetName = isPendingTarget
-    ? SHEET_PENDING
+    ? (rawSheetTarget === SHEET_PENDING_2 ? SHEET_PENDING_2 : SHEET_PENDING)
     : (isRanapSheet ? SHEET_INAP : SHEET_JALAN);
 
   const sheet = isPendingTarget
-    ? ensurePendingSheetExists_(ss)
+    ? ensurePendingSheetByName_(ss, resolvedSheetName)
     : getSheetFlexible_(ss, resolvedSheetName, isRanapSheet ? ['Rawat Inap', 'RAWAT INAP', 'RANAP'] : ['Rawat Jalan', 'RAWAT JALAN', 'RAJAL']);
 
   if (!sheet || sheet.getLastRow() <= 1) {
@@ -15734,10 +15956,12 @@ function verifikasiMassalIsiPdfKlaim(payload) {
     const it = rawItems[i];
     if (!it) continue;
     const rawSt = String(it.sheetTarget || '').trim();
-    const isPend = rawSt === SHEET_PENDING || Boolean(it.isPendingSheet);
+    const isPend = isPendingSheetName_(rawSt) || Boolean(it.isPendingSheet);
     const rawJr = String(it.jenisRawat || '').trim();
     const isRanap = !isPend && (rawSt === SHEET_INAP || rawJr === 'Rawat Inap');
-    const resolvedSt = isPend ? SHEET_PENDING : (isRanap ? SHEET_INAP : SHEET_JALAN);
+    const resolvedSt = isPend
+      ? (rawSt === SHEET_PENDING_2 ? SHEET_PENDING_2 : SHEET_PENDING)
+      : (isRanap ? SHEET_INAP : SHEET_JALAN);
     if (!grouped[resolvedSt]) grouped[resolvedSt] = [];
     grouped[resolvedSt].push({
       rowNumber: Number(it.rowNumber || 0) || 0,
@@ -15755,10 +15979,10 @@ function verifikasiMassalIsiPdfKlaim(payload) {
   const sheetNames = Object.keys(grouped);
   for (let s = 0; s < sheetNames.length; s++) {
     const resolvedSheetName = sheetNames[s];
-    const isPendingTarget = resolvedSheetName === SHEET_PENDING;
+    const isPendingTarget = isPendingSheetName_(resolvedSheetName);
     const isRanapSheet = !isPendingTarget && resolvedSheetName === SHEET_INAP;
     const sheet = isPendingTarget
-      ? ensurePendingSheetExists_(ss)
+      ? ensurePendingSheetByName_(ss, resolvedSheetName)
       : getSheetFlexible_(ss, resolvedSheetName, isRanapSheet ? ['Rawat Inap', 'RAWAT INAP', 'RANAP'] : ['Rawat Jalan', 'RAWAT JALAN', 'RAJAL']);
 
     if (!sheet || sheet.getLastRow() <= 1) continue;
