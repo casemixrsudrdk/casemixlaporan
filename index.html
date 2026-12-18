@@ -6035,7 +6035,7 @@
                       <span class="donezo-dropdown-icon" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-clock-rotate-left"></i></span>
                       <div>
                         <div class="fw-bold">Import Klaim Pending BPJS</div>
-                        <div class="text-muted" style="font-size:0.68rem;">Laporan Excel Pending RITL / RJTL</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Excel Pending Tahap 1 / Pending ke-2 (RITL / RJTL)</div>
                       </div>
                       <input type="file" id="excel_pending_upload" accept=".xlsx, .xls" class="d-none" onchange="uploadExcelPending(event)">
                     </label>
@@ -17938,6 +17938,80 @@
     toggleBannerKonsulInternal();
   }
 
+  function showPendingStageImportDialog_(fileName, onConfirm, onCancel) {
+    initAllModalsSafely();
+    const safeFile = String(fileName || 'File Excel Pending')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    const autoStage2 = /(?:tahap[\s._-]*2|pending[\s._-]*(?:ke[\s._-]*)?2|\bke[\s._-]*2\b|\bp2\b|ulang|lanjutan)/i.test(String(fileName || ''));
+    let selectedStage = autoStage2 ? 'TAHAP_2' : 'TAHAP_1';
+
+    document.getElementById('modalFeedbackTitle').innerHTML =
+      '<i class="fa-solid fa-clock-rotate-left me-2 text-warning"></i>Pilih Tahap Import Klaim Pending BPJS';
+    document.getElementById('modalFeedbackBody').innerHTML =
+      '<div class="mb-3" style="font-size:0.84rem;">File dipilih: <strong class="text-break">' + safeFile + '</strong>' +
+        (autoStage2 ? ' <span class="badge bg-warning text-dark ms-1">Terdeteksi Pending ke-2</span>' : '') +
+      '</div>' +
+      '<div class="d-flex flex-column gap-2">' +
+        '<label id="lblPendingStage1" class="p-3 rounded-3 border cursor-pointer" style="cursor:pointer; transition:all 0.15s;">' +
+          '<div class="d-flex align-items-start gap-2">' +
+            '<input type="radio" name="pendingImportStageOpt" value="TAHAP_1" class="form-check-input mt-1"' + (selectedStage === 'TAHAP_1' ? ' checked' : '') + '>' +
+            '<div>' +
+              '<div class="fw-bold" style="font-size:0.86rem;">Pending Tahap 1 (Standar)</div>' +
+              '<div class="text-muted" style="font-size:0.76rem; line-height:1.45;">Menambah kasus pending baru &amp; memperbarui pending aktif. Baris yang sudah berstatus <b>[SELESAI REVISI]</b> akan dilewati agar tetap aman.</div>' +
+            '</div>' +
+          '</div>' +
+        '</label>' +
+        '<label id="lblPendingStage2" class="p-3 rounded-3 border cursor-pointer" style="cursor:pointer; transition:all 0.15s;">' +
+          '<div class="d-flex align-items-start gap-2">' +
+            '<input type="radio" name="pendingImportStageOpt" value="TAHAP_2" class="form-check-input mt-1"' + (selectedStage === 'TAHAP_2' ? ' checked' : '') + '>' +
+            '<div>' +
+              '<div class="fw-bold text-warning-emphasis" style="font-size:0.86rem;">Pending ke-2 / Tahap 2 (Buka Ulang Selesai Revisi)</div>' +
+              '<div class="text-muted" style="font-size:0.76rem; line-height:1.45;">Membuka kembali SEP yang sebelumnya sudah <b>[SELESAI REVISI]</b> Tahap 1 menjadi <b>PENDING</b> aktif bertanda <code>[PENDING TAHAP 2]</code> dan <b>mengosongkan kolom PDF baris</b> agar siap menerima PDF Revisi Tahap 2 (file PDF Tahap 1 tetap aman di Drive).</div>' +
+            '</div>' +
+          '</div>' +
+        '</label>' +
+      '</div>';
+
+    document.getElementById('modalFeedbackFooter').innerHTML =
+      '<button type="button" class="btn-donezo-outline" id="btnCancelPendingStage">Batal</button>' +
+      '<button type="button" class="btn-donezo-primary" id="btnConfirmPendingStage"><i class="fa-solid fa-file-import"></i> Mulai Import Pending</button>';
+
+    const syncStageCardStyles_ = function() {
+      const lbl1 = document.getElementById('lblPendingStage1');
+      const lbl2 = document.getElementById('lblPendingStage2');
+      if (lbl1) {
+        lbl1.style.borderColor = selectedStage === 'TAHAP_1' ? '#10b981' : '';
+        lbl1.style.backgroundColor = selectedStage === 'TAHAP_1' ? 'rgba(16, 185, 129, 0.08)' : '';
+      }
+      if (lbl2) {
+        lbl2.style.borderColor = selectedStage === 'TAHAP_2' ? '#d97706' : '';
+        lbl2.style.backgroundColor = selectedStage === 'TAHAP_2' ? 'rgba(217, 119, 6, 0.10)' : '';
+      }
+    };
+    syncStageCardStyles_();
+
+    const radios = document.querySelectorAll('input[name="pendingImportStageOpt"]');
+    radios.forEach(function(rad) {
+      rad.addEventListener('change', function() {
+        selectedStage = this.value === 'TAHAP_2' ? 'TAHAP_2' : 'TAHAP_1';
+        syncStageCardStyles_();
+      });
+    });
+
+    if (modalFeedback) modalFeedback.show();
+    document.getElementById('btnConfirmPendingStage').onclick = function() {
+      if (modalFeedback) modalFeedback.hide();
+      if (onConfirm) onConfirm(selectedStage);
+    };
+    document.getElementById('btnCancelPendingStage').onclick = function() {
+      if (modalFeedback) modalFeedback.hide();
+      if (onCancel) onCancel();
+    };
+  }
+
   function uploadExcelPending(e) {
     if (isViewerUser_()) {
       if (e && e.target) e.target.value = '';
@@ -17952,9 +18026,9 @@
       return;
     }
 
-    showConfirmDialog(
-      'Mengimport file "' + file.name + '" akan memperbarui data klaim dan status pending. Lanjutkan?',
-      function() {
+    showPendingStageImportDialog_(
+      file.name,
+      function(selectedStageMode) {
         const reader = new FileReader();
         reader.onload = function(evt) {
           try {
@@ -17976,7 +18050,7 @@
                 e.target.value = '';
                 showInfoDialog('Gagal mengimport: ' + err.message);
               })
-              .importPendingParsedSheets(parsedSheets, currentUser ? currentUser.role : '');
+              .importPendingParsedSheets(parsedSheets, currentUser ? currentUser.role : '', selectedStageMode);
           } catch (ex) {
             e.target.value = '';
             showInfoDialog('Gagal membaca file Excel: ' + ex.message);

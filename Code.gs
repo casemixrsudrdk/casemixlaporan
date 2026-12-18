@@ -8499,7 +8499,7 @@ function importSemongkoParsedSheets(parsedSheets, actorRole) {
   }
 }
 
-function importPendingParsedSheets(parsedSheets, actorRole) {
+function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
   try {
     if (isViewerRole_(actorRole)) {
       return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengimport file Pending.' };
@@ -8507,6 +8507,9 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
     if (!parsedSheets || !Array.isArray(parsedSheets)) {
       return { success: false, message: 'Format data hasil baca Excel tidak valid.' };
     }
+    const isTahap2Mode = (typeof normalizePendingStageServer_ === 'function')
+      ? (normalizePendingStageServer_(pendingStageMode) === 'Tahap_2')
+      : /(?:TAHAP[\s_-]*2|KE[\s_-]*2|BATCH[\s_-]*2|PENDING[\s_-]*2|^2$)/i.test(String(pendingStageMode || '').trim());
     setupInitialSheets();
     const ssTarget = SpreadsheetApp.getActiveSpreadsheet();
     const sheetPending = ensurePendingSheetExists_(ssTarget);
@@ -8634,12 +8637,36 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
     const pendingRowIdxBySep = {};
     for (let j = 1; j < pendingData.length; j++) {
       const s = fastCellToStr_(pendingData[j][0]).toUpperCase();
-      if (s && s !== '-') pendingRowIdxBySep[s] = j;
+      if (s && s !== '-') {
+        pendingRowIdxBySep[s] = j;
+        const canonExisting = extractCanonicalBpjsSep(s);
+        if (canonExisting && pendingRowIdxBySep[canonExisting] === undefined) {
+          pendingRowIdxBySep[canonExisting] = j;
+        }
+      }
     }
+
+    const cleanLegacyPendingReason_ = function(rawText) {
+      return String(rawText || '')
+        .replace(/\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI|SUDAH\s+VERIFIKASI\s+BERKAS|PENDING\s+TAHAP\s*2|PENDING\s+KE-?2)[^\]]*\]\s*/gi, '')
+        .replace(/\|\s*Riwayat\s+Tahap\s*1\s*:[\s\S]*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+
+    const buildStage2Alasan_ = function(newReason, prevReason) {
+      const cleanNew = cleanLegacyPendingReason_(newReason) || 'Pending Verifikasi BPJS';
+      const cleanPrev = cleanLegacyPendingReason_(prevReason);
+      if (cleanPrev && cleanPrev.toLowerCase() !== cleanNew.toLowerCase() && !/^pending\s+verifikasi\s+bpjs$/i.test(cleanPrev)) {
+        return '[PENDING TAHAP 2] ' + cleanNew + ' | Riwayat Tahap 1: ' + cleanPrev.slice(0, 160);
+      }
+      return '[PENDING TAHAP 2] ' + cleanNew;
+    };
 
     let importedCount = 0;
     let addedCount = 0;
     let updatedCount = 0;
+    let reopenedTahap2Count = 0;
     let skippedRevisedCount = 0;
 
     parsedSheets.forEach(shObj => {
@@ -8707,13 +8734,15 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
         const finalTglLahir = regInfo ? (regInfo.tglLahir || '') : '';
         const finalUsia = computePatientAgeLabel_(finalTglLahir, finalTglReg || finalTglPlg || finalTglAcuan) || (regInfo ? (regInfo.usiaPasien || '') : '');
 
-        const existingIdx = pendingRowIdxBySep[noSep];
+        const existingIdx = pendingRowIdxBySep[noSep] !== undefined
+          ? pendingRowIdxBySep[noSep]
+          : (canonPendingSep && pendingRowIdxBySep[canonPendingSep] !== undefined ? pendingRowIdxBySep[canonPendingSep] : undefined);
         if (existingIdx !== undefined) {
           const exRow = pendingData[existingIdx];
           const alreadyRevised = (String(exRow[15] || '').toLowerCase() === 'tidak' && String(exRow[16] || '').indexOf('[SELESAI REVISI') !== -1) ||
             /\[TXT\s+E-?KLAIM\s+REVISI/i.test(String(exRow[16] || ''));
-          if (alreadyRevised) {
-            // Jangan timpa kasus pending yang sudah selesai dikoreksi atau sudah masuk TXT E-Klaim Revisi!
+          if (alreadyRevised && !isTahap2Mode) {
+            // Mode Tahap 1 (Standar): jangan timpa kasus pending yang sudah selesai dikoreksi atau sudah masuk TXT E-Klaim Revisi!
             skippedRevisedCount++;
             importedCount++;
             continue;
@@ -8735,19 +8764,31 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
           if ((!exRow[13] || exRow[13] === '-') && finalIcd9 !== '-') exRow[13] = finalIcd9;
           if (finalTarif > 0) exRow[14] = finalTarif;
           exRow[15] = 'Ya';
-          exRow[16] = alasan;
-          exRow[18] = (exRow[12] && exRow[12] !== '-') ? 'Sudah' : finalCoded;
-          const existingPendLinkStr = fastCellToStr_(exRow[19]);
-          if (existingPendLinkStr && regOriginalLink && existingPendLinkStr === regOriginalLink) {
+          if (isTahap2Mode) {
+            // Mode Pending ke-2 (Tahap 2): buka ulang status PENDING, sematkan penanda [PENDING TAHAP 2] (bersihkan tag revisi lama),
+            // dan kosongkan kolom PDF baris agar wajib upload PDF Revisi Tahap 2 (file PDF Tahap 1 tetap aman di folder Drive Tahap_1).
+            exRow[16] = buildStage2Alasan_(alasan, exRow[16]);
             exRow[19] = '';
+          } else {
+            exRow[16] = alasan;
+            const existingPendLinkStr = fastCellToStr_(exRow[19]);
+            if (existingPendLinkStr && regOriginalLink && existingPendLinkStr === regOriginalLink) {
+              exRow[19] = '';
+            }
           }
+          exRow[18] = (exRow[12] && exRow[12] !== '-') ? 'Sudah' : finalCoded;
           exRow[20] = 'PENDING';
           if (!exRow[23] && finalJk) exRow[23] = finalJk;
           if (!exRow[24] && finalTglLahir) exRow[24] = finalTglLahir;
           if (!exRow[25] && finalUsia) exRow[25] = finalUsia;
           if (existingIdx < initialPendingRowCount) pendingExistingModified = true;
-          updatedCount++;
+          if (isTahap2Mode && alreadyRevised) {
+            reopenedTahap2Count++;
+          } else {
+            updatedCount++;
+          }
         } else {
+          const newPendingAlasan = isTahap2Mode ? buildStage2Alasan_(alasan, '') : alasan;
           const newPendingRow = [
             noSep,
             finalNama,
@@ -8765,7 +8806,7 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
             finalIcd9,
             finalTarif,
             'Ya',
-            alasan,
+            newPendingAlasan,
             finalRujuk,
             finalCoded,
             finalLink,
@@ -8776,7 +8817,11 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
             finalTglLahir,
             finalUsia
           ];
-          pendingRowIdxBySep[noSep] = pendingData.length;
+          const newRowIdx = pendingData.length;
+          pendingRowIdxBySep[noSep] = newRowIdx;
+          if (canonPendingSep && pendingRowIdxBySep[canonPendingSep] === undefined) {
+            pendingRowIdxBySep[canonPendingSep] = newRowIdx;
+          }
           pendingData.push(newPendingRow);
           addedCount++;
         }
@@ -8797,10 +8842,23 @@ function importPendingParsedSheets(parsedSheets, actorRole) {
       syncSheetsToSupabaseAfterMutation_(ssTarget, [SHEET_PENDING]);
     }
 
-    const infoSkipped = skippedRevisedCount > 0 ? (' (' + skippedRevisedCount + ' kasus yang sudah selesai direvisi tetap dipertahankan)') : '';
+    const stageLabelMsg = isTahap2Mode ? 'Pending ke-2 (Tahap 2)' : 'Pending Tahap 1';
+    const detailParts = [addedCount + ' baru', updatedCount + ' diperbarui'];
+    if (reopenedTahap2Count > 0) detailParts.push(reopenedTahap2Count + ' dibuka ulang ke Pending Tahap 2');
+    if (skippedRevisedCount > 0) detailParts.push(skippedRevisedCount + ' sudah [SELESAI REVISI] dilewati');
+    const pdfNoteMsg = isTahap2Mode
+      ? 'Kolom PDF baris Tahap 2 dikosongkan agar siap menerima PDF Revisi Tahap 2 (file PDF Tahap 1 & Reguler tetap aman di Google Drive).'
+      : 'Berkas PDF Reguler tetap tersimpan aman di Reguler, sedangkan kolom PDF Klaim_Pending dikosongkan sampai ada upload berkas revisi.';
+
     return {
       success: true,
-      message: 'Berhasil memproses ' + importedCount + ' data Konfirmasi Pending BPJS ke Sheet Klaim_Pending (' + addedCount + ' baru, ' + updatedCount + ' diperbarui' + infoSkipped + '). Berkas PDF Reguler tetap tersimpan aman di Reguler, sedangkan kolom PDF Klaim_Pending dikosongkan sampai ada upload berkas revisi.'
+      pendingStageMode: isTahap2Mode ? 'Tahap_2' : 'Tahap_1',
+      importedCount: importedCount,
+      addedCount: addedCount,
+      updatedCount: updatedCount,
+      reopenedTahap2Count: reopenedTahap2Count,
+      skippedRevisedCount: skippedRevisedCount,
+      message: 'Berhasil memproses ' + importedCount + ' data ' + stageLabelMsg + ' ke Sheet Klaim_Pending (' + detailParts.join(', ') + '). ' + pdfNoteMsg
     };
   } catch (e) {
     return { success: false, message: 'Gagal memproses data Excel Pending: ' + e.message };
@@ -10837,8 +10895,16 @@ function saveOrUpdateClaim(form) {
       ? hasPendingCodingAndTarifForSave
       : (hasPendingPdfForSave && hasPendingCodingAndTarifForSave);
     const hadEklaimRevisionTag = /\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)/i.test(String(finalAlasanPending || refOldPendingAlasan || ''));
+    const explicitReopenPending = (String(form.status_pending || '').trim().toLowerCase() === 'ya' && !isExplicitRevisiPending && !isMarkedSelesaiRevisi);
 
-    if (!hasBothPendingReqs) {
+    if (explicitReopenPending) {
+      finalPending = 'Ya';
+      if (/^\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)/i.test(String(finalAlasanPending || ''))) {
+        finalAlasanPending = String(finalAlasanPending || '')
+          .replace(/^\[(?:SELESAI\s+REVISI|TXT\s+E-?KLAIM\s+REVISI)[^\]]*\]\s*/i, '')
+          .trim() || 'Pending Verifikasi BPJS';
+      }
+    } else if (!hasBothPendingReqs) {
       finalPending = 'Ya';
     } else if (finalPending === 'Tidak' || isExplicitRevisiPending || isMarkedSelesaiRevisi || hadEklaimRevisionTag) {
       finalPending = 'Tidak';
@@ -13463,6 +13529,17 @@ function syncDriveFilesToSheet(actorRole) {
       const matchedPendFid = extractDriveFileIdFromUrl_(matchedPendUrl);
       if (matchedPendFid && nonCbgsOwnedMap[matchedPendFid]) {
         matchedPendUrl = "";
+      }
+      // Isolasi Tahap 2: jika baris Klaim_Pending bertanda [PENDING TAHAP 2], JANGAN tarik ulang file PDF lama dari folder Tahap_1!
+      const rowRequiresTahap2 = (typeof detectPendingStageFromTextServer_ === 'function')
+        ? (detectPendingStageFromTextServer_(fastCellToStr_(r[16])) === 'Tahap_2')
+        : /(?:TAHAP[\s_-]*2|PENDING[\s_-]*KE[\s_-]*2|\bKE-2\b)/i.test(fastCellToStr_(r[16]));
+      if (rowRequiresTahap2 && matchedPendUrl && matchedPendFid) {
+        const matchedPendMeta = fileMetaByIdMap[matchedPendFid];
+        const matchedIsTahap2 = Boolean(matchedPendMeta && /(?:TAHAP[\s_-]*2|KE[\s_-]*2)/i.test(String(matchedPendMeta.trailUpper || '')));
+        if (!matchedIsTahap2) {
+          matchedPendUrl = "";
+        }
       }
       const matchedPendScore = matchedPendUrl
         ? ((noSep && pendingPriorityScoreMap[noSep]) ? pendingPriorityScoreMap[noSep] : (canonicalSep && pendingPriorityScoreMap[canonicalSep] ? pendingPriorityScoreMap[canonicalSep] : 0))
