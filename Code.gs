@@ -9,6 +9,539 @@ const SHEET_TIMELINE = 'Timeline_Kerja';
 const SHEET_KRONIS = 'Obat_Kronis';
 const SHEET_OBAT_KRONIS = SHEET_KRONIS;
 const SHEET_LUPIS = 'LUPIS';
+const SHEET_LOCKS = 'Kunci_Data';
+
+const LOCK_HEADERS = [
+  'Lock_ID', 'Module_Scope', 'Period_YM', 'Is_Locked', 'Reason', 'Locked_By', 'Locked_At'
+];
+const VALID_LOCK_MODULE_SCOPES_ = [
+  'ALL', 'CBGS_REGULER', 'PENDING_1', 'PENDING_2', 'LUPIS', 'OBAT_KRONIS', 'ARSIP_SURAT'
+];
+const VERIFIED_GUARD_LOCK_ID_ = 'GLOBAL__VERIFIED_GUARD';
+
+var WRITE_LOCK_DEPTH_ = 0;
+var ACTIVE_SCRIPT_LOCK_ = null;
+
+/**
+ * Lapis 1 — Kunci Antrean Server (Re-entrant ScriptLock):
+ * Menjamin seluruh operasi tulis (simpan, hapus, import, verifikasi, sinkron) berjalan antre
+ * sehingga multi-user tidak saling menimpa baris Spreadsheet secara bersamaan.
+ */
+function withWriteLock_(opLabel, fn) {
+  var acquiredHere = false;
+  if (WRITE_LOCK_DEPTH_ === 0) {
+    try {
+      if (typeof LockService !== 'undefined' && LockService && typeof LockService.getScriptLock === 'function') {
+        ACTIVE_SCRIPT_LOCK_ = LockService.getScriptLock();
+        if (ACTIVE_SCRIPT_LOCK_ && typeof ACTIVE_SCRIPT_LOCK_.waitLock === 'function') {
+          ACTIVE_SCRIPT_LOCK_.waitLock(30000);
+          acquiredHere = true;
+        }
+      }
+    } catch (eLock) {
+      return {
+        success: false,
+        ok: false,
+        status: 'error',
+        lockTimeout: true,
+        message: 'Server sedang memproses penyimpanan data pengguna lain (' + (opLabel || 'mutasi data') + '). Mohon tunggu beberapa detik lalu coba kembali.'
+      };
+    }
+  }
+  WRITE_LOCK_DEPTH_++;
+  try {
+    return fn();
+  } finally {
+    WRITE_LOCK_DEPTH_ = Math.max(0, WRITE_LOCK_DEPTH_ - 1);
+    if (acquiredHere && WRITE_LOCK_DEPTH_ === 0 && ACTIVE_SCRIPT_LOCK_) {
+      try {
+        ACTIVE_SCRIPT_LOCK_.releaseLock();
+      } catch (eRelLock) {}
+      ACTIVE_SCRIPT_LOCK_ = null;
+    }
+  }
+}
+
+function normalizeLockModuleScope_(scope) {
+  const s = String(scope || 'ALL').trim().toUpperCase();
+  if (VALID_LOCK_MODULE_SCOPES_.indexOf(s) !== -1) return s;
+  if (s === 'RAWAT_INAP' || s === 'RAWAT_JALAN' || s === 'REGULER' || s === 'CBGS') return 'CBGS_REGULER';
+  if (s === 'KLAIM_PENDING' || s === 'TAHAP_1') return 'PENDING_1';
+  if (s === 'KLAIM_PENDING_TAHAP_2' || s === 'TAHAP_2') return 'PENDING_2';
+  if (s === 'KRONIS') return 'OBAT_KRONIS';
+  if (s === 'ARSIP' || s === 'ARSIP_SURAT_PENGAJUAN') return 'ARSIP_SURAT';
+  return 'ALL';
+}
+
+function resolveLockModuleForSheet_(sheetName) {
+  const s = String(sheetName || '').trim();
+  if (s === SHEET_PENDING_2) return 'PENDING_2';
+  if (s === SHEET_PENDING) return 'PENDING_1';
+  if (s === SHEET_LUPIS) return 'LUPIS';
+  if (s === SHEET_KRONIS) return 'OBAT_KRONIS';
+  if (s === 'Arsip_Surat_Pengajuan') return 'ARSIP_SURAT';
+  return 'CBGS_REGULER';
+}
+
+function getLockScopeDisplayLabel_(scope) {
+  const map = {
+    ALL: 'Semua Modul',
+    CBGS_REGULER: 'CBGS Reguler (Ranap & Rajal)',
+    PENDING_1: 'Pending Tahap 1',
+    PENDING_2: 'Pending Tahap 2',
+    LUPIS: 'Berkas LUPIS',
+    OBAT_KRONIS: 'Obat Kronis',
+    ARSIP_SURAT: 'Arsip Surat Pengajuan'
+  };
+  return map[normalizeLockModuleScope_(scope)] || String(scope || 'Semua Modul');
+}
+
+function normalizeLockPeriodYm_(rawPeriod) {
+  const s = String(rawPeriod || '').trim();
+  if (s === '*') return '*';
+  const mIso = s.match(/^(\d{4})-(\d{1,2})/);
+  if (mIso) {
+    return mIso[1] + '-' + String(parseInt(mIso[2], 10)).padStart(2, '0');
+  }
+  const mSlash = s.match(/^(\d{1,2})[\/\-](\d{4})$/);
+  if (mSlash) {
+    return mSlash[2] + '-' + String(parseInt(mSlash[1], 10)).padStart(2, '0');
+  }
+  return '';
+}
+
+function extractPeriodYmFromRecord_(tglAcuan, tglPulang, tglReg, noSep) {
+  const candidates = [tglAcuan, tglPulang, tglReg];
+  for (let i = 0; i < candidates.length; i++) {
+    const raw = candidates[i];
+    if (!raw) continue;
+    if (raw instanceof Date && !isNaN(raw.getTime())) {
+      const y = raw.getFullYear();
+      const m = String(raw.getMonth() + 1).padStart(2, '0');
+      if (y >= 2000 && y <= 2100) return y + '-' + m;
+    }
+    const s = String(raw || '').trim();
+    if (!s || s === '-') continue;
+    const mIso = s.match(/^(\d{4})-(\d{2})/);
+    if (mIso) return mIso[1] + '-' + mIso[2];
+    const mId = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (mId) return mId[3] + '-' + String(parseInt(mId[2], 10)).padStart(2, '0');
+  }
+  const sepStr = String(noSep || '').trim().toUpperCase();
+  if (sepStr && sepStr !== '-') {
+    const mSep = sepStr.match(/^\d{4}[A-Z](\d{2})(\d{2})/);
+    if (mSep) {
+      const mo = parseInt(mSep[1], 10);
+      const yr = 2000 + parseInt(mSep[2], 10);
+      if (mo >= 1 && mo <= 12 && yr >= 2020 && yr <= 2099) {
+        return yr + '-' + String(mo).padStart(2, '0');
+      }
+    }
+    if (typeof resolveFallbackTglAcuanFromSep_ === 'function') {
+      const fb = String(resolveFallbackTglAcuanFromSep_(sepStr) || '');
+      const mFb = fb.match(/^(\d{4})-(\d{2})/);
+      if (mFb) return mFb[1] + '-' + mFb[2];
+    }
+  }
+  return '';
+}
+
+function formatPeriodYmDisplayId_(periodYm) {
+  const ym = normalizeLockPeriodYm_(periodYm);
+  if (!ym || ym === '*') return periodYm || '-';
+  const parts = ym.split('-');
+  const monthNames = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  const mIdx = parseInt(parts[1], 10) - 1;
+  return (monthNames[mIdx] || parts[1]) + ' ' + parts[0];
+}
+
+function isRowVerifiedFlagServer_(ketOrAlasanA, ketOrAlasanB) {
+  const combined = String(ketOrAlasanA || '') + ' ' + String(ketOrAlasanB || '');
+  return /\[(?:SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)\]/i.test(combined);
+}
+
+/**
+ * Kunci Identitas Kanonis Seragam Lintas Modul (Dasar Pendeteksian Update Data):
+ * Memastikan setiap modul memiliki pola kunci primer & fallback yang deterministik.
+ */
+function buildCanonicalEntityKeyServer_(moduleScope, rec) {
+  rec = rec || {};
+  const scope = normalizeLockModuleScope_(moduleScope);
+  const rawSep = String(rec.no_sep || rec.noSep || '').trim().toUpperCase();
+  const canonSep = (typeof extractCanonicalBpjsSep === 'function') ? String(extractCanonicalBpjsSep(rawSep) || '').toUpperCase() : '';
+  const cleanRm = String(rec.no_rm || rec.noRm || '').trim().replace(/^0+/, '').toUpperCase();
+  const cleanDate = String(rec.tgl_acuan || rec.tgl_pulang || rec.tgl_registrasi || rec.tgl_entry || '').trim().slice(0, 10);
+  const cleanDpjp = String(rec.dpjp || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
+  const cleanNama = String(rec.nama_pasien || rec.namaPasien || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 32);
+
+  if (scope === 'LUPIS') {
+    const jns = String(rec.jenis_layanan || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+    const kartu = String(rec.no_kartu || '').trim().toUpperCase();
+    if (canonSep) return 'LUPIS|SEP:' + canonSep + '|' + (jns || 'UMUM');
+    if (rawSep && rawSep !== '-') return 'LUPIS|RAW:' + rawSep + '|' + (jns || 'UMUM');
+    return 'LUPIS|FB:' + (kartu || '-') + '|' + (cleanNama || '-') + '|' + cleanDate + '|' + (jns || 'UMUM');
+  }
+  if (scope === 'OBAT_KRONIS') {
+    const apotik = String(rec.no_apotik || '').trim().toUpperCase();
+    const kartu = String(rec.no_kartu || '').trim().toUpperCase();
+    if (canonSep) return 'KRONIS|SEP:' + canonSep;
+    if (apotik && apotik !== '-') return 'KRONIS|APT:' + apotik;
+    return 'KRONIS|FB:' + (kartu || '-') + '|' + cleanDate;
+  }
+  if (scope === 'ARSIP_SURAT') {
+    const idArsip = String(rec.id_arsip || '').trim().toUpperCase();
+    if (idArsip) return 'ARSIP|ID:' + idArsip;
+    const noSurat = String(rec.nomor_surat || '').trim().toUpperCase().replace(/\s+/g, '');
+    const kat = String(rec.kategori_dokumen || '').trim().toUpperCase();
+    const ym = normalizeLockPeriodYm_((rec.periode_tahun || '') + '-' + (rec.periode_bulan || ''));
+    return 'ARSIP|FB:' + noSurat + '|' + kat + '|' + ym;
+  }
+  if (scope === 'PENDING_1' || scope === 'PENDING_2') {
+    if (canonSep) return scope + '|SEP:' + canonSep;
+    if (rawSep && rawSep !== '-') return scope + '|RAW:' + rawSep;
+    return scope + '|FB:' + (cleanRm || '-') + '|' + cleanDate;
+  }
+  // CBGS_REGULER (termasuk Konsul & Bayi Sehat)
+  const isKonsul = /^(KONSUL|RB)_/i.test(rawSep) || Boolean(rec.is_konsul);
+  const isBayi = Boolean(rec.is_bayi_sehat) || /^BY\b|^BAYI\b/i.test(String(rec.nama_pasien || '').trim());
+  if (isKonsul) {
+    return 'KONSUL|' + (canonSep || cleanRm || '-') + '|' + cleanDate + '|' + (cleanDpjp || 'DPJP');
+  }
+  if (isBayi) {
+    return 'BAYI|' + (cleanRm || '-') + '|' + (cleanNama || '-') + '|' + cleanDate + '|' + String(rec.jenis_rawat || '').toUpperCase();
+  }
+  if (canonSep) return 'CBGS|SEP:' + canonSep;
+  if (rawSep && rawSep !== '-') return 'CBGS|RAW:' + rawSep;
+  return 'CBGS|FB:' + (cleanRm || '-') + '|' + cleanDate + '|' + String(rec.jenis_rawat || '').toUpperCase();
+}
+
+function ensureDataLockSheetExists_(ss) {
+  const targetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+  let sh = targetSs.getSheetByName(SHEET_LOCKS);
+  if (!sh) {
+    sh = targetSs.insertSheet(SHEET_LOCKS);
+    sh.appendRow(LOCK_HEADERS);
+    try {
+      sh.setFrozenRows(1);
+    } catch (eFrz) {}
+  } else if (sh.getLastRow() === 0) {
+    sh.appendRow(LOCK_HEADERS);
+  }
+  return sh;
+}
+
+function loadActiveDataLocksServer_(ss) {
+  try {
+    const targetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+    const sh = targetSs.getSheetByName(SHEET_LOCKS);
+    if (!sh || sh.getLastRow() <= 1) return [];
+    const lastRow = sh.getLastRow();
+    const width = Math.max(sh.getLastColumn(), LOCK_HEADERS.length);
+    const vals = sh.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+    const locks = [];
+    for (let i = 0; i < vals.length; i++) {
+      const r = vals[i];
+      const lockId = String(r[0] || '').trim();
+      if (!lockId) continue;
+      const isLockedRaw = String(r[3] || '').trim().toUpperCase();
+      const isLocked = isLockedRaw === 'TRUE' || isLockedRaw === 'YA' || isLockedRaw === '1' || isLockedRaw === 'AKTIF';
+      const moduleScope = lockId === VERIFIED_GUARD_LOCK_ID_ ? 'ALL' : normalizeLockModuleScope_(r[1]);
+      const periodYm = lockId === VERIFIED_GUARD_LOCK_ID_ ? '*' : normalizeLockPeriodYm_(r[2]);
+      locks.push({
+        lock_id: lockId,
+        module_scope: moduleScope,
+        period_ym: periodYm,
+        is_locked: isLocked,
+        reason: String(r[4] || '').trim(),
+        locked_by: String(r[5] || '').trim() || 'Super Admin',
+        locked_at: String(r[6] || '').trim()
+      });
+    }
+    return locks;
+  } catch (eLoadLocks) {
+    return [];
+  }
+}
+
+function evaluateDataLockStatusServer_(locksList, moduleScope, periodYm, isVerifiedRow) {
+  const locks = Array.isArray(locksList) ? locksList : [];
+  const normScope = normalizeLockModuleScope_(moduleScope);
+  const normPeriod = normalizeLockPeriodYm_(periodYm);
+
+  // 1. Cek Kunci Periode (ALL atau spesifik modul)
+  if (normPeriod) {
+    for (let i = 0; i < locks.length; i++) {
+      const rule = locks[i];
+      if (!rule || !rule.is_locked || rule.lock_id === VERIFIED_GUARD_LOCK_ID_) continue;
+      if (rule.period_ym === normPeriod && (rule.module_scope === 'ALL' || rule.module_scope === normScope)) {
+        return {
+          locked: true,
+          lockType: 'PERIOD',
+          moduleScope: rule.module_scope,
+          scopeLabel: getLockScopeDisplayLabel_(rule.module_scope),
+          periodYm: normPeriod,
+          reason: rule.reason || ('Periode ' + formatPeriodYmDisplayId_(normPeriod) + ' dikunci final'),
+          lockedBy: rule.locked_by || 'Super Admin'
+        };
+      }
+    }
+  }
+
+  // 2. Cek Perlindungan Baris Terverifikasi ([SUDAH VERIFIKASI BERKAS])
+  if (isVerifiedRow) {
+    for (let j = 0; j < locks.length; j++) {
+      const vRule = locks[j];
+      if (vRule && vRule.lock_id === VERIFIED_GUARD_LOCK_ID_ && vRule.is_locked) {
+        return {
+          locked: true,
+          lockType: 'VERIFIED',
+          moduleScope: normScope,
+          scopeLabel: getLockScopeDisplayLabel_(normScope),
+          periodYm: normPeriod,
+          reason: vRule.reason || 'Berkas sudah berstatus [SUDAH VERIFIKASI BERKAS] dan dilindungi dari perubahan',
+          lockedBy: vRule.locked_by || 'Super Admin'
+        };
+      }
+    }
+  }
+
+  return {
+    locked: false,
+    lockType: '',
+    moduleScope: normScope,
+    scopeLabel: getLockScopeDisplayLabel_(normScope),
+    periodYm: normPeriod,
+    reason: '',
+    lockedBy: ''
+  };
+}
+
+function hasAnyActivePeriodLockForModuleServer_(locksList, moduleScope) {
+  const locks = Array.isArray(locksList) ? locksList : [];
+  const normScope = normalizeLockModuleScope_(moduleScope);
+  for (let i = 0; i < locks.length; i++) {
+    const rule = locks[i];
+    if (!rule || !rule.is_locked || rule.lock_id === VERIFIED_GUARD_LOCK_ID_) continue;
+    if (rule.module_scope === 'ALL' || rule.module_scope === normScope) {
+      return {
+        locked: true,
+        lockType: 'PERIOD',
+        moduleScope: rule.module_scope,
+        scopeLabel: getLockScopeDisplayLabel_(rule.module_scope),
+        periodYm: rule.period_ym,
+        reason: rule.reason || ('Periode ' + formatPeriodYmDisplayId_(rule.period_ym) + ' sedang dikunci'),
+        lockedBy: rule.locked_by || 'Super Admin'
+      };
+    }
+  }
+  return { locked: false };
+}
+
+function buildLockedBlockMessage_(evalRes) {
+  if (!evalRes || !evalRes.locked) return '';
+  if (evalRes.lockType === 'VERIFIED') {
+    return 'Data terkunci (Perlindungan Berkas Terverifikasi): ' + evalRes.reason + '. Hanya Super Admin yang dapat membuka kunci melalui menu Kunci Periode & Data.';
+  }
+  const periodLabel = evalRes.periodYm ? formatPeriodYmDisplayId_(evalRes.periodYm) : '-';
+  return 'Data terkunci untuk periode ' + periodLabel + ' (' + evalRes.scopeLabel + '): ' + evalRes.reason + '. Hanya Super Admin yang dapat membuka kunci melalui menu Kunci Periode & Data.';
+}
+
+function getDataLocksData() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const locks = loadActiveDataLocksServer_(ss);
+    const verifiedRule = locks.find(function(l) { return l.lock_id === VERIFIED_GUARD_LOCK_ID_; });
+    return {
+      success: true,
+      ok: true,
+      locks: locks,
+      verifiedGuardEnabled: Boolean(verifiedRule && verifiedRule.is_locked)
+    };
+  } catch (eGetLocks) {
+    return {
+      success: false,
+      ok: false,
+      locks: [],
+      verifiedGuardEnabled: false,
+      message: 'Gagal memuat daftar kunci data: ' + eGetLocks.message
+    };
+  }
+}
+
+function saveDataLockRule(payload) {
+  return withWriteLock_('Simpan Kunci Periode', function() {
+    if (!payload) {
+      return { success: false, ok: false, message: 'Parameter kunci periode tidak lengkap.' };
+    }
+    const actorRole = payload.actorRole || (payload.actor && payload.actor.role) || '';
+    const actorUsername = String(payload.actorUsername || (payload.actor && payload.actor.username) || 'Super Admin').trim();
+    if (!isSuperAdminRole_(actorRole)) {
+      return {
+        success: false,
+        ok: false,
+        message: 'Akses ditolak: Hanya Super Admin yang berwenang mengunci atau membuka kunci periode data.'
+      };
+    }
+
+    const moduleScope = normalizeLockModuleScope_(payload.module_scope || payload.moduleScope || 'ALL');
+    const periodYm = normalizeLockPeriodYm_(payload.period_ym || payload.periodYm || '');
+    if (!periodYm || periodYm === '*') {
+      return {
+        success: false,
+        ok: false,
+        message: 'Format periode wajib YYYY-MM (contoh: 2026-09).'
+      };
+    }
+
+    const lockId = moduleScope + '__' + periodYm;
+    const isLocked = payload.is_locked === undefined ? true : Boolean(payload.is_locked);
+    const reason = String(payload.reason || ('Pengajuan klaim periode ' + formatPeriodYmDisplayId_(periodYm) + ' sudah final')).trim();
+    const tz = (typeof Session !== 'undefined' && Session.getScriptTimeZone) ? (Session.getScriptTimeZone() || 'Asia/Jakarta') : 'Asia/Jakarta';
+    const nowStr = (typeof Utilities !== 'undefined' && Utilities.formatDate)
+      ? Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss')
+      : new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureDataLockSheetExists_(ss);
+    const lastRow = sh.getLastRow();
+    let targetRow = -1;
+    if (lastRow > 1) {
+      const idVals = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (let i = 0; i < idVals.length; i++) {
+        if (String(idVals[i][0] || '').trim() === lockId) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+
+    const rowValues = [lockId, moduleScope, periodYm, isLocked ? 'TRUE' : 'FALSE', reason, actorUsername, nowStr];
+    if (targetRow >= 2) {
+      sh.getRange(targetRow, 1, 1, LOCK_HEADERS.length).setValues([rowValues]);
+    } else {
+      sh.appendRow(rowValues);
+    }
+    SpreadsheetApp.flush();
+
+    const updated = getDataLocksData();
+    return {
+      success: true,
+      ok: true,
+      lock_id: lockId,
+      locks: updated.locks,
+      verifiedGuardEnabled: updated.verifiedGuardEnabled,
+      message: 'Periode ' + formatPeriodYmDisplayId_(periodYm) + ' (' + getLockScopeDisplayLabel_(moduleScope) + ') berhasil dikunci.'
+    };
+  });
+}
+
+function deleteDataLockRule(payload) {
+  return withWriteLock_('Buka Kunci Periode', function() {
+    if (!payload) {
+      return { success: false, ok: false, message: 'Parameter buka kunci tidak lengkap.' };
+    }
+    const actorRole = payload.actorRole || (payload.actor && payload.actor.role) || '';
+    if (!isSuperAdminRole_(actorRole)) {
+      return {
+        success: false,
+        ok: false,
+        message: 'Akses ditolak: Hanya Super Admin yang berwenang membuka kunci periode data.'
+      };
+    }
+
+    const reqLockId = String(payload.lock_id || payload.lockId || '').trim();
+    const fallbackScope = normalizeLockModuleScope_(payload.module_scope || payload.moduleScope || '');
+    const fallbackPeriod = normalizeLockPeriodYm_(payload.period_ym || payload.periodYm || '');
+    const targetLockId = reqLockId || (fallbackPeriod ? (fallbackScope + '__' + fallbackPeriod) : '');
+    if (!targetLockId) {
+      return { success: false, ok: false, message: 'ID kunci yang akan dibuka tidak valid.' };
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureDataLockSheetExists_(ss);
+    const lastRow = sh.getLastRow();
+    let deleted = false;
+    if (lastRow > 1) {
+      const idVals = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (let i = idVals.length - 1; i >= 0; i--) {
+        if (String(idVals[i][0] || '').trim() === targetLockId) {
+          sh.deleteRow(i + 2);
+          deleted = true;
+        }
+      }
+    }
+    SpreadsheetApp.flush();
+
+    const updated = getDataLocksData();
+    return {
+      success: true,
+      ok: true,
+      deleted: deleted,
+      locks: updated.locks,
+      verifiedGuardEnabled: updated.verifiedGuardEnabled,
+      message: deleted
+        ? 'Kunci periode berhasil dibuka kembali. Data dapat diperbarui.'
+        : 'Aturan kunci sudah tidak aktif atau tidak ditemukan.'
+    };
+  });
+}
+
+function toggleVerifiedRowGuardLock(payload) {
+  return withWriteLock_('Ubah Kunci Baris Terverifikasi', function() {
+    const actorRole = (payload && (payload.actorRole || (payload.actor && payload.actor.role))) || '';
+    const actorUsername = String((payload && (payload.actorUsername || (payload.actor && payload.actor.username))) || 'Super Admin').trim();
+    if (!isSuperAdminRole_(actorRole)) {
+      return {
+        success: false,
+        ok: false,
+        message: 'Akses ditolak: Hanya Super Admin yang berwenang mengubah kunci perlindungan berkas terverifikasi.'
+      };
+    }
+
+    const enabled = Boolean(payload && payload.enabled);
+    const reason = String((payload && payload.reason) || 'Melindungi baris [SUDAH VERIFIKASI BERKAS] dari perubahan dan timpaan import').trim();
+    const tz = (typeof Session !== 'undefined' && Session.getScriptTimeZone) ? (Session.getScriptTimeZone() || 'Asia/Jakarta') : 'Asia/Jakarta';
+    const nowStr = (typeof Utilities !== 'undefined' && Utilities.formatDate)
+      ? Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss')
+      : new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureDataLockSheetExists_(ss);
+    const lastRow = sh.getLastRow();
+    let targetRow = -1;
+    if (lastRow > 1) {
+      const idVals = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (let i = 0; i < idVals.length; i++) {
+        if (String(idVals[i][0] || '').trim() === VERIFIED_GUARD_LOCK_ID_) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+
+    const rowValues = [VERIFIED_GUARD_LOCK_ID_, 'ALL', '*', enabled ? 'TRUE' : 'FALSE', reason, actorUsername, nowStr];
+    if (targetRow >= 2) {
+      sh.getRange(targetRow, 1, 1, LOCK_HEADERS.length).setValues([rowValues]);
+    } else {
+      sh.appendRow(rowValues);
+    }
+    SpreadsheetApp.flush();
+
+    const updated = getDataLocksData();
+    return {
+      success: true,
+      ok: true,
+      locks: updated.locks,
+      verifiedGuardEnabled: updated.verifiedGuardEnabled,
+      message: enabled
+        ? 'Perlindungan otomatis baris [SUDAH VERIFIKASI BERKAS] diaktifkan.'
+        : 'Perlindungan otomatis baris [SUDAH VERIFIKASI BERKAS] dinonaktifkan.'
+    };
+  });
+}
 
 function isPendingSheetName_(sheetName) {
   const s = String(sheetName || '').trim();
@@ -677,10 +1210,11 @@ function setupInitialSheets(forceFullRepair) {
     } catch (eHdrJ) {}
   }
 
-  // Pastikan Sheet khusus Klaim_Pending (Tahap 1) & Klaim_Pending_Tahap_2 (Tahap 2) tersedia
+  // Pastikan Sheet khusus Klaim_Pending (Tahap 1), Klaim_Pending_Tahap_2 (Tahap 2), & Kunci_Data tersedia
   const hadPendingSheetBefore = Boolean(ss.getSheetByName(SHEET_PENDING) && ss.getSheetByName(SHEET_PENDING).getLastRow() > 1);
   const sheetPending = ensurePendingSheetExists_(ss);
   ensurePendingSheet2Exists_(ss);
+  ensureDataLockSheetExists_(ss);
   if (!hadPendingSheetBefore || forceFullRepair) {
     migrateLegacyPendingRowsToSheet_(ss, sheetPending);
   }
@@ -5243,6 +5777,8 @@ function getClaimDataCompact(forceRepair) {
   const validTimeline = (timelineRes && (timelineRes.success || timelineRes.ok) && Array.isArray(timelineRes.tasks))
     ? timelineRes.tasks
     : null;
+  const locksRes = getDataLocksData();
+  const validLocks = (locksRes && Array.isArray(locksRes.locks)) ? locksRes.locks : [];
   return {
     v: 2,
     syncedAt: new Date().toISOString(),
@@ -5250,6 +5786,7 @@ function getClaimDataCompact(forceRepair) {
     dict: dict,
     roomDb: roomDb,
     timelineTasks: validTimeline,
+    dataLocks: validLocks,
     rows: packedRows,
     pendingHistoryRows: packedPendingHistory
   };
@@ -5942,6 +6479,7 @@ function parseSemongkoRoomPlacement(rawRoom) {
 
 // FITUR BARU: Import Rekap Klaim Reguler (1 File Sekaligus untuk Rawat Jalan 12 Kolom, Rawat Inap 16/20 Kolom, & E-Klaim TXT)
 function importRegularParsedSheets(parsedSheets, options) {
+  return withWriteLock_('Import Rekap Reguler', function() {
   try {
     if (options && isViewerRole_(options.actorRole)) {
       return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengimport data.' };
@@ -5960,17 +6498,19 @@ function importRegularParsedSheets(parsedSheets, options) {
     const syncedJalanDates = {};
     let countPrunedExtraRows = 0;
     let countPendingRevised = 0;
+    let skippedLockedCount = 0;
     const countedPendingRevisedIdx = {};
 
     // Cek otomatis apakah file yang diupload adalah berkas Semongko (Penempatan Pasien Rawat Inap)
     const isSemongko = parsedSheets.some(sh => isSemongkoSheet(sh.sheetName, sh.rows || []));
     if (isSemongko) {
-      return importSemongkoParsedSheets(parsedSheets);
+      return importSemongkoParsedSheets(parsedSheets, options && options.actorRole);
     }
 
     setupInitialSheets();
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const ssTarget = ss;
+    const activeLocks = loadActiveDataLocksServer_(ssTarget);
     const masterIcdMaps = getMasterIcdMaps_(ss);
     const roomDbRules = getRoomDatabaseRules_(ss, parsedSheets);
     const sheetInapObj = ssTarget.getSheetByName(SHEET_INAP);
@@ -7247,6 +7787,13 @@ function importRegularParsedSheets(parsedSheets, options) {
             matchedPendingIndices.forEach(function(pIdx) {
               const exPend = targetPendMem.data[pIdx];
               if (!exPend) return;
+              const pendScope = targetPendMem.sheetName === SHEET_PENDING_2 ? 'PENDING_2' : 'PENDING_1';
+              const pendPeriodYm = extractPeriodYmFromRecord_(exPend[10], exPend[9], exPend[8], exPend[0]);
+              const pendIsVer = isRowVerifiedFlagServer_(exPend[16], '');
+              if (evaluateDataLockStatusServer_(activeLocks, pendScope, pendPeriodYm, pendIsVer).locked) {
+                skippedLockedCount++;
+                return;
+              }
               if (incomingHakKelasValid) {
                 exPend[4] = incomingHakKelasValid;
               }
@@ -7485,6 +8032,15 @@ function importRegularParsedSheets(parsedSheets, options) {
           ) ? 'Ya' : 'Tidak';
 
           const finalEffectiveLink = parentPdfLink || linkVal || '';
+
+          const inapPeriodYm = foundIdx !== -1
+            ? (extractPeriodYmFromRecord_(inapData[foundIdx][9], inapData[foundIdx][8], inapData[foundIdx][7], inapData[foundIdx][0]) || extractPeriodYmFromRecord_(tglAcuan, tglPlg, tglReg, finalSepForRow))
+            : extractPeriodYmFromRecord_(tglAcuan, tglPlg, tglReg, finalSepForRow);
+          const inapIsVer = foundIdx !== -1 ? isRowVerifiedFlagServer_(inapData[foundIdx][15], '') : false;
+          if (evaluateDataLockStatusServer_(activeLocks, 'CBGS_REGULER', inapPeriodYm, inapIsVer).locked) {
+            skippedLockedCount++;
+            continue;
+          }
 
           if (foundIdx !== -1) {
             // Jangan menimpa SEP/DPJP/Nama/Ruangan/Kamar/Koding/Tarif/Rujukan yang sudah valid & diedit di website
@@ -7868,6 +8424,15 @@ function importRegularParsedSheets(parsedSheets, options) {
           ) ? 'Ya' : 'Tidak';
           const finalEffectiveLink = parentPdfLink || linkVal || '';
 
+          const jalanPeriodYm = foundIdx !== -1
+            ? (extractPeriodYmFromRecord_(jalanData[foundIdx][5], '', jalanData[foundIdx][4], jalanData[foundIdx][0]) || extractPeriodYmFromRecord_(tglAcuan, '', tglReg, finalSepForRow))
+            : extractPeriodYmFromRecord_(tglAcuan, '', tglReg, finalSepForRow);
+          const jalanIsVer = foundIdx !== -1 ? isRowVerifiedFlagServer_(jalanData[foundIdx][14], jalanData[foundIdx][11]) : false;
+          if (evaluateDataLockStatusServer_(activeLocks, 'CBGS_REGULER', jalanPeriodYm, jalanIsVer).locked) {
+            skippedLockedCount++;
+            continue;
+          }
+
           if (foundIdx !== -1) {
             if (finalSepForRow && finalSepForRow !== '-' && (!jalanData[foundIdx][0] || jalanData[foundIdx][0] === '-')) {
               jalanData[foundIdx][0] = finalSepForRow;
@@ -8208,6 +8773,20 @@ function importRegularParsedSheets(parsedSheets, options) {
     }
 
     if (total === 0 && countPendingRevised === 0 && !hasMigratedJalanToInap && !hasMigratedInapToJalan) {
+      if (skippedLockedCount > 0) {
+        return {
+          success: true,
+          detectedMonth: detectedMonthRanap || detectedMonthRajal || '',
+          detectedMonthRanap: detectedMonthRanap,
+          detectedMonthRajal: detectedMonthRajal,
+          countRanap: 0,
+          countRajal: 0,
+          countPendingRevised: 0,
+          countPrunedExtraRows: 0,
+          skippedLockedCount: skippedLockedCount,
+          message: 'Tidak ada baris yang diubah: ' + skippedLockedCount + ' baris dilewati karena periode atau status verifikasi sedang dikunci oleh Super Admin.'
+        };
+      }
       return {
         success: false,
         message: 'Tidak ditemukan baris data valid. Pastikan file Excel berisi data pasien (Rawat Jalan / Rawat Inap).'
@@ -8231,13 +8810,16 @@ function importRegularParsedSheets(parsedSheets, options) {
     const infoPruned = countPrunedExtraRows > 0
       ? (' | ' + countPrunedExtraRows + ' baris ekstra di luar populasi klaim dibersihkan')
       : '';
+    const infoSkippedLocked = skippedLockedCount > 0
+      ? (' | ' + skippedLockedCount + ' baris dilewati karena periode/verifikasi terkunci')
+      : '';
     const infoNorm = (countDateConverted > 0 || countDpjpNormalized > 0)
       ? (' | Konversi Otomatis: ' + countDateConverted + ' tanggal & ' + countDpjpNormalized + ' nama DPJP diseragamkan')
       : '';
 
     const summaryLead = (total === 0 && countPendingRevised > 0)
-      ? ('Berhasil memproses TXT E-Klaim Revisi Pending: ' + countPendingRevised + ' kasus di Klaim_Pending diperbarui (otomatis LENGKAP bagi yang sudah ada PDF Revisi, dan tetap PENDING bagi yang menunggu upload PDF Revisi)!')
-      : ('Berhasil mengimport Rekap Klaim Reguler ke Database Sheet: ' + detailRanap + ' & ' + detailRajal + infoPendingRevised + infoKonsul + infoPruned + infoNorm + '!');
+      ? ('Berhasil memproses TXT E-Klaim Revisi Pending: ' + countPendingRevised + ' kasus di Klaim_Pending diperbarui (otomatis LENGKAP bagi yang sudah ada PDF Revisi, dan tetap PENDING bagi yang menunggu upload PDF Revisi)' + infoSkippedLocked + '!')
+      : ('Berhasil mengimport Rekap Klaim Reguler ke Database Sheet: ' + detailRanap + ' & ' + detailRajal + infoPendingRevised + infoKonsul + infoPruned + infoSkippedLocked + infoNorm + '!');
 
     return {
       success: true,
@@ -8248,17 +8830,20 @@ function importRegularParsedSheets(parsedSheets, options) {
       countRajal: totalRajal,
       countPendingRevised: countPendingRevised,
       countPrunedExtraRows: countPrunedExtraRows,
+      skippedLockedCount: skippedLockedCount,
       message: summaryLead
     };
   } catch (e) {
     return { success: false, message: 'Gagal memproses Excel Rekap Reguler: ' + e.message };
   }
+  });
 }
 
 // FITUR REKONSILIASI & IMPORT GABUNGAN (HISTORI KUNJUNGAN SIMRS + LAPORAN VALIDASI CASEMIX + E-KLAIM)
 // Menggabungkan kelengkapan kolom Template Reguler dari Laporan Histori Kunjungan
 // dengan kepastian siap klaim (serta No. SEP, ICD, dan Tarif) dari Laporan Validasi Casemix / E-Klaim.
 function importHybridReconciledSheets(payload) {
+  return withWriteLock_('Import Gabungan Rekonsiliasi', function() {
   try {
     if (payload && isViewerRole_(payload.actorRole)) {
       return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengimport data gabungan.' };
@@ -8276,6 +8861,7 @@ function importHybridReconciledSheets(payload) {
       countRanap: 0,
       countRajal: 0,
       countPendingRevised: 0,
+      skippedLockedCount: 0,
       message: 'Sinkronisasi rekonsiliasi gabungan selesai.'
     };
     if (hasParsedSheets) {
@@ -8292,10 +8878,14 @@ function importHybridReconciledSheets(payload) {
       }
     }
     let staleDeletedCount = 0;
+    let totalSkippedLocked = Number(baseRes.skippedLockedCount || 0);
     if (staleList.length > 0) {
       const delRes = deleteMultipleClaimData(staleList, payload.actorRole || 'Super Admin', true);
       if (delRes && delRes.deletedCount > 0) {
         staleDeletedCount = delRes.deletedCount;
+      }
+      if (delRes && delRes.skippedLockedCount > 0) {
+        totalSkippedLocked += Number(delRes.skippedLockedCount || 0);
       }
     }
     const stats = payload.stats || {};
@@ -8320,6 +8910,9 @@ function importHybridReconciledSheets(payload) {
     if (staleDeletedCount > 0) {
       extraSummary.push(staleDeletedCount + ' baris lama di Rawat_Jalan yang berubah status menjadi Masuk Ranap otomatis dihapus');
     }
+    if (totalSkippedLocked > 0) {
+      extraSummary.push(totalSkippedLocked + ' baris dilewati karena periode atau status verifikasi terkunci');
+    }
     const suffixMsg = extraSummary.length > 0 ? ('\n\nRincian Rekonsiliasi Gabungan:\n• ' + extraSummary.join('\n• ')) : '';
     return {
       success: true,
@@ -8330,11 +8923,13 @@ function importHybridReconciledSheets(payload) {
       countRajal: baseRes.countRajal,
       countPendingRevised: baseRes.countPendingRevised || 0,
       staleDeletedCount: staleDeletedCount,
+      skippedLockedCount: totalSkippedLocked,
       message: baseRes.message + suffixMsg
     };
   } catch (e) {
     return { success: false, message: 'Gagal memproses Import Gabungan (Histori + Validasi): ' + e.message };
   }
+  });
 }
 
 // FITUR KHUSUS: Import & Sinkronisasi Otomatis File Semongko (Penempatan Kamar & Ruang Pasien Rawat Inap)
@@ -8344,6 +8939,7 @@ function importHybridReconciledSheets(payload) {
 // 3. Update otomatis pada baris Rawat_Inap yang sudah ada tanpa menimpa data Coder/DPJP/Koding yang sudah terinput
 // 4. Penambahan baris baru otomatis ke sheet Rawat_Inap (20 kolom) jika No SEP belum terdaftar di database
 function importSemongkoParsedSheets(parsedSheets, actorRole) {
+  return withWriteLock_('Import Berkas Semongko', function() {
   try {
     if (isViewerRole_(actorRole)) {
       return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengimport file Semongko.' };
@@ -8353,6 +8949,8 @@ function importSemongkoParsedSheets(parsedSheets, actorRole) {
     }
     setupInitialSheets();
     const ssTarget = SpreadsheetApp.getActiveSpreadsheet();
+    const activeLocksSemongko = loadActiveDataLocksServer_(ssTarget);
+    let skippedLockedCount = 0;
     const roomDbRules = getRoomDatabaseRules_(ssTarget, parsedSheets);
     const sheetInapObj = ssTarget.getSheetByName(SHEET_INAP);
     if (!sheetInapObj) {
@@ -8514,7 +9112,15 @@ function importSemongkoParsedSheets(parsedSheets, actorRole) {
 
       if (targetIndices && targetIndices.length > 0) {
         // UPDATE BARIS DATABASE RAWAT INAP YANG SUDAH ADA DENGAN TEMPAT TIDUR TERAKHIR PASIEN
+        let updatedAnyUnlocked = false;
         targetIndices.forEach(targetRowIdx => {
+          const semPeriodYm = extractPeriodYmFromRecord_(inapData[targetRowIdx][9], inapData[targetRowIdx][8], inapData[targetRowIdx][7], sep) || extractPeriodYmFromRecord_(latestPlg, latestPlg, earliestMsk, sep);
+          const semIsVer = isRowVerifiedFlagServer_(inapData[targetRowIdx][15], '');
+          if (evaluateDataLockStatusServer_(activeLocksSemongko, 'CBGS_REGULER', semPeriodYm, semIsVer).locked) {
+            skippedLockedCount++;
+            return;
+          }
+          updatedAnyUnlocked = true;
           if (parsedRoom.namaRuangan && parsedRoom.namaRuangan !== '-') {
             inapData[targetRowIdx][4] = parsedRoom.namaRuangan; // Kolom 4: Nama_Ruangan (Tempat Tidur Terakhir)
           }
@@ -8550,8 +9156,13 @@ function importSemongkoParsedSheets(parsedSheets, actorRole) {
             sep
           );
         });
-        countUpdated++;
+        if (updatedAnyUnlocked) countUpdated++;
       } else {
+        const newSemPeriodYm = extractPeriodYmFromRecord_(latestPlg, latestPlg, earliestMsk, sep);
+        if (evaluateDataLockStatusServer_(activeLocksSemongko, 'CBGS_REGULER', newSemPeriodYm, false).locked) {
+          skippedLockedCount++;
+          return;
+        }
         // INSERT 1 BARIS RAWAT INAP BARU DARI SEMONGKO (HANYA TEMPAT TIDUR TERAKHIR PASIEN - 21 KOLOM PERSIS)
         const newRow = [
           sep,                                       // 0: No_SEP
@@ -8599,21 +9210,25 @@ function importSemongkoParsedSheets(parsedSheets, actorRole) {
     }
 
     const infoTransfer = countTransfers > 0 ? (' (' + countTransfers + ' pasien pindah kamar diambil tempat tidur terakhirnya saja)') : '';
+    const infoLockedSem = skippedLockedCount > 0 ? (' | ' + skippedLockedCount + ' baris dilewati karena periode/verifikasi terkunci') : '';
 
     return {
       success: true,
       detectedMonth: detectedMonthSemongko,
       countUpdated: countUpdated,
       countInserted: countInserted,
+      skippedLockedCount: skippedLockedCount,
       totalSemongko: uniqueSepList.length,
-      message: 'Berhasil memproses Berkas Semongko! Hanya tempat tidur terakhir pasien yang dilampirkan ke Dashboard & Sheet Rawat_Inap: ' + countUpdated + ' data Rawat Inap diperbarui kamar terakhir & tanggalnya, ' + countInserted + ' data klaim baru ditambahkan' + infoTransfer + '.'
+      message: 'Berhasil memproses Berkas Semongko! Hanya tempat tidur terakhir pasien yang dilampirkan ke Dashboard & Sheet Rawat_Inap: ' + countUpdated + ' data Rawat Inap diperbarui kamar terakhir & tanggalnya, ' + countInserted + ' data klaim baru ditambahkan' + infoTransfer + infoLockedSem + '.'
     };
   } catch (e) {
     return { success: false, message: 'Gagal memproses file Semongko: ' + e.message };
   }
+  });
 }
 
 function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
+  return withWriteLock_('Import Berkas Pending', function() {
   try {
     if (isViewerRole_(actorRole)) {
       return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengimport file Pending.' };
@@ -8625,8 +9240,10 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
       ? (normalizePendingStageServer_(pendingStageMode) === 'Tahap_2')
       : /(?:TAHAP[\s_-]*2|KE[\s_-]*2|BATCH[\s_-]*2|PENDING[\s_-]*2|^2$)/i.test(String(pendingStageMode || '').trim());
     const targetSheetName = isTahap2Mode ? SHEET_PENDING_2 : SHEET_PENDING;
+    const targetLockModule = isTahap2Mode ? 'PENDING_2' : 'PENDING_1';
     setupInitialSheets();
     const ssTarget = SpreadsheetApp.getActiveSpreadsheet();
+    const activeLocksPending = loadActiveDataLocksServer_(ssTarget);
     const sheetPending1 = ensurePendingSheetExists_(ssTarget);
     const sheetTargetPending = isTahap2Mode ? ensurePendingSheet2Exists_(ssTarget) : sheetPending1;
     const sheetInap = ssTarget.getSheetByName(SHEET_INAP);
@@ -8822,6 +9439,7 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
     let updatedCount = 0;
     let reopenedTahap2Count = 0;
     let skippedRevisedCount = 0;
+    let skippedLockedCount = 0;
 
     parsedSheets.forEach(shObj => {
       const sheetName = String(shObj.sheetName || '').toUpperCase();
@@ -8901,6 +9519,16 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
         const existingIdx = pendingRowIdxBySep[noSep] !== undefined
           ? pendingRowIdxBySep[noSep]
           : (canonPendingSep && pendingRowIdxBySep[canonPendingSep] !== undefined ? pendingRowIdxBySep[canonPendingSep] : undefined);
+
+        const rowPeriodYmPend = existingIdx !== undefined
+          ? (extractPeriodYmFromRecord_(pendingData[existingIdx][10], pendingData[existingIdx][9], pendingData[existingIdx][8], pendingData[existingIdx][0]) || extractPeriodYmFromRecord_(finalTglAcuan, finalTglPlg, finalTglReg, noSep))
+          : extractPeriodYmFromRecord_(finalTglAcuan, finalTglPlg, finalTglReg, noSep);
+        const rowIsVerPend = existingIdx !== undefined ? isRowVerifiedFlagServer_(pendingData[existingIdx][16], '') : false;
+        if (evaluateDataLockStatusServer_(activeLocksPending, targetLockModule, rowPeriodYmPend, rowIsVerPend).locked) {
+          skippedLockedCount++;
+          continue;
+        }
+
         if (existingIdx !== undefined) {
           const exRow = pendingData[existingIdx];
           const alreadyRevised = (String(exRow[15] || '').toLowerCase() === 'tidak' && String(exRow[16] || '').indexOf('[SELESAI REVISI') !== -1) ||
@@ -9013,6 +9641,7 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
     const detailParts = [addedCount + ' baru', updatedCount + ' diperbarui'];
     if (reopenedTahap2Count > 0) detailParts.push(reopenedTahap2Count + ' tercatat lanjut dari Tahap 1');
     if (skippedRevisedCount > 0) detailParts.push(skippedRevisedCount + ' sudah [SELESAI REVISI] dilewati');
+    if (skippedLockedCount > 0) detailParts.push(skippedLockedCount + ' dilewati karena periode/verifikasi terkunci');
     const pdfNoteMsg = isTahap2Mode
       ? 'Riwayat Sheet Klaim_Pending (Tahap 1) & berkas PDF Tahap 1 tetap 100% utuh, sedangkan kolom PDF pada Klaim_Pending_Tahap_2 dikosongkan sampai PDF Revisi Tahap 2 diupload.'
       : 'Berkas PDF Reguler tetap tersimpan aman di Reguler, sedangkan kolom PDF Klaim_Pending dikosongkan sampai ada upload berkas revisi.';
@@ -9026,11 +9655,13 @@ function importPendingParsedSheets(parsedSheets, actorRole, pendingStageMode) {
       updatedCount: updatedCount,
       reopenedTahap2Count: reopenedTahap2Count,
       skippedRevisedCount: skippedRevisedCount,
+      skippedLockedCount: skippedLockedCount,
       message: 'Berhasil memproses ' + importedCount + ' data ' + stageLabelMsg + ' ke Sheet ' + targetSheetName + ' (' + detailParts.join(', ') + '). ' + pdfNoteMsg
     };
   } catch (e) {
     return { success: false, message: 'Gagal memproses data Excel Pending: ' + e.message };
   }
+  });
 }
 
 // Helper pembuat ID Unik Klaim:
@@ -10583,6 +11214,7 @@ function getMonthlyFolderUrl() {
 // Mendukung revisi penuh Kasus Pending ke Sheet Khusus Klaim_Pending (sehingga data reguler di Rawat_Inap/Rawat_Jalan tetap 100% aman!)
 // serta mendukung Input ke-2 Konsul Internal (DPJP berbeda pada pasien yang sama)
 function saveOrUpdateClaim(form) {
+  return withWriteLock_('Simpan Data Klaim', function() {
   if (form && isViewerRole_(form.userRole)) {
     return { status: 'error', success: false, message: 'Akses ditolak: Role Viewer (Read-Only) hanya dapat melihat data.' };
   }
@@ -10843,6 +11475,33 @@ function saveOrUpdateClaim(form) {
   );
   if (isTargetPendingSheet && !sheetPending) {
     sheetPending = ensurePendingSheetByName_(ss, targetPendingSheetName);
+  }
+
+  // Lapis 2 — Cek Kunci Periode & Perlindungan Berkas Terverifikasi sebelum menulis perubahan
+  const activeLocksSave = loadActiveDataLocksServer_(ss);
+  const saveLockModule = isTargetPendingSheet
+    ? (targetPendingSheetName === SHEET_PENDING_2 ? 'PENDING_2' : 'PENDING_1')
+    : 'CBGS_REGULER';
+  const incomingPeriodYmSave = extractPeriodYmFromRecord_(tglAcuan, form.tgl_pulang, form.tgl_registrasi, noSepFinal);
+  const existingPeriodYmSave = oldPendingRowData
+    ? extractPeriodYmFromRecord_(oldPendingRowData[10], oldPendingRowData[9], oldPendingRowData[8], oldPendingRowData[0])
+    : (oldRegularRowData
+        ? extractPeriodYmFromRecord_(oldRegularRowData[isRanapSheet ? 9 : 5], isRanapSheet ? oldRegularRowData[8] : '', oldRegularRowData[isRanapSheet ? 7 : 4], oldRegularRowData[0])
+        : '');
+  const existingIsVerSave = oldPendingRowData
+    ? isRowVerifiedFlagServer_(oldPendingRowData[16], '')
+    : (oldRegularRowData
+        ? isRowVerifiedFlagServer_(isRanapSheet ? oldRegularRowData[15] : oldRegularRowData[14], isRanapSheet ? '' : oldRegularRowData[11])
+        : false);
+  const lockCheckExistingSave = evaluateDataLockStatusServer_(activeLocksSave, saveLockModule, existingPeriodYmSave || incomingPeriodYmSave, existingIsVerSave);
+  if (lockCheckExistingSave.locked) {
+    return { status: 'error', success: false, locked: true, message: buildLockedBlockMessage_(lockCheckExistingSave) };
+  }
+  if (incomingPeriodYmSave && incomingPeriodYmSave !== existingPeriodYmSave) {
+    const lockCheckIncomingSave = evaluateDataLockStatusServer_(activeLocksSave, saveLockModule, incomingPeriodYmSave, false);
+    if (lockCheckIncomingSave.locked) {
+      return { status: 'error', success: false, locked: true, message: buildLockedBlockMessage_(lockCheckIncomingSave) };
+    }
   }
 
   // Jika bukan alur Klaim_Pending dan terjadi perpindahan jenis layanan (Rawat Inap <-> Rawat Jalan), hapus dari sheet lama bila baris cocok
@@ -11460,6 +12119,7 @@ function saveOrUpdateClaim(form) {
       ? ('Data klaim reguler berhasil diperbarui di Sheet ' + regularSheetName + '! Status Akhir: ' + statusAkhir)
       : ('Data klaim reguler baru berhasil ditambahkan ke Sheet ' + regularSheetName + '! Status Akhir: ' + statusAkhir)) + infoFolderMsg
   };
+  });
 }
 
 function uploadSingleBulkPdfForClaim(payload) {
@@ -11470,6 +12130,7 @@ function uploadSingleBulkPdfForClaim(payload) {
   if (payload && payload.action === 'UPLOAD_DRIVE_CHUNK') {
     return uploadClaimPdfDriveChunk(payload);
   }
+  return withWriteLock_('Upload PDF Massal', function() {
   if (!payload || isViewerRole_(payload.actorRole)) {
     return {
       success: false,
@@ -11619,6 +12280,22 @@ function uploadSingleBulkPdfForClaim(payload) {
       const tglReg = formatDateStr(oldPendingRow[8], noSepFinal);
       const tglPlg = isRanapPend ? formatDateStr(oldPendingRow[9], noSepFinal) : '';
       const tglAcuan = formatDateStr(oldPendingRow[10], noSepFinal) || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSepFinal);
+
+      const bulkPendLockEval = evaluateDataLockStatusServer_(
+        loadActiveDataLocksServer_(ss),
+        foundPendingSheetName === SHEET_PENDING_2 ? 'PENDING_2' : 'PENDING_1',
+        extractPeriodYmFromRecord_(tglAcuan, tglPlg, tglReg, noSepFinal),
+        isRowVerifiedFlagServer_(oldPendingRow[16], '')
+      );
+      if (bulkPendLockEval.locked) {
+        return {
+          success: false,
+          locked: true,
+          code: 'LOCKED',
+          noSep: noSepFinal,
+          message: buildLockedBlockMessage_(bulkPendLockEval)
+        };
+      }
 
       const oldPendRawLink = fastCellToStr_(oldPendingRow[19]);
       const regLinkGuard = oldRegRow ? fastCellToStr_(oldRegRow[foundRegIsRanap ? 18 : 15]) : '';
@@ -11799,6 +12476,22 @@ function uploadSingleBulkPdfForClaim(payload) {
   const tglReg = formatDateStr(oldRegRow[foundRegIsRanap ? 7 : 4], noSepReg);
   const tglPlg = foundRegIsRanap ? formatDateStr(oldRegRow[8], noSepReg) : '';
   const tglAcuan = formatDateStr(oldRegRow[foundRegIsRanap ? 9 : 5], noSepReg) || tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSepReg);
+
+  const bulkRegLockEval = evaluateDataLockStatusServer_(
+    loadActiveDataLocksServer_(ss),
+    'CBGS_REGULER',
+    extractPeriodYmFromRecord_(tglAcuan, tglPlg, tglReg, noSepReg),
+    isRowVerifiedFlagServer_(foundRegIsRanap ? oldRegRow[15] : oldRegRow[14], foundRegIsRanap ? '' : oldRegRow[11])
+  );
+  if (bulkRegLockEval.locked) {
+    return {
+      success: false,
+      locked: true,
+      code: 'LOCKED',
+      noSep: noSepReg,
+      message: buildLockedBlockMessage_(bulkRegLockEval)
+    };
+  }
   const idxLinkCol = foundRegIsRanap ? 18 : 15;
   const idxStatusCol = foundRegIsRanap ? 19 : 16;
   const oldRegLink = fastCellToStr_(oldRegRow[idxLinkCol]);
@@ -11854,6 +12547,7 @@ function uploadSingleBulkPdfForClaim(payload) {
     statusAkhir: nextStatusReg,
     createdPendingRow: false
   };
+  });
 }
 
 function resolveTargetSheetRowsToDelete_(sheet, sheetName, itemsList) {
@@ -12009,6 +12703,7 @@ function resolveTargetSheetRowsToDelete_(sheet, sheetName, itemsList) {
 }
 
 function deleteClaimData(rowNumber, sheetTarget, actorRole, extraMeta) {
+  return withWriteLock_('Hapus Data Klaim', function() {
   if (isViewerRole_(actorRole)) {
     return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan menghapus data.' };
   }
@@ -12026,6 +12721,21 @@ function deleteClaimData(rowNumber, sheetTarget, actorRole, extraMeta) {
   if (resolved.rowNums.length > 0) {
     const targetRow = resolved.rowNums[0];
     const deletedRowArr = (resolved.allVals && resolved.allVals[targetRow - 1]) ? resolved.allVals[targetRow - 1] : [];
+    const isPendDel = isPendingSheetName_(sheetTarget);
+    const isRanapDel = !isPendDel && sheetTarget === SHEET_INAP;
+    const delPeriodYm = isPendDel
+      ? extractPeriodYmFromRecord_(deletedRowArr[10], deletedRowArr[9], deletedRowArr[8], deletedRowArr[0])
+      : (isRanapDel
+          ? extractPeriodYmFromRecord_(deletedRowArr[9], deletedRowArr[8], deletedRowArr[7], deletedRowArr[0])
+          : extractPeriodYmFromRecord_(deletedRowArr[5], '', deletedRowArr[4], deletedRowArr[0]));
+    const delIsVer = isPendDel
+      ? isRowVerifiedFlagServer_(deletedRowArr[16], '')
+      : (isRanapDel ? isRowVerifiedFlagServer_(deletedRowArr[15], '') : isRowVerifiedFlagServer_(deletedRowArr[14], deletedRowArr[11]));
+    const delLockEval = evaluateDataLockStatusServer_(loadActiveDataLocksServer_(ss), resolveLockModuleForSheet_(sheetTarget), delPeriodYm, delIsVer);
+    if (delLockEval.locked) {
+      return { success: false, locked: true, message: buildLockedBlockMessage_(delLockEval) };
+    }
+
     const tglRegCol = (sheetTarget === SHEET_JALAN) ? 4 : 8;
     const deletedHint = {
       no_sep: fastCellToStr_(deletedRowArr[0]).trim() || String(itemObj.noSep || itemObj.no_sep || '').trim(),
@@ -12042,9 +12752,11 @@ function deleteClaimData(rowNumber, sheetTarget, actorRole, extraMeta) {
     return { success: true, message: 'Data klaim berhasil dihapus dari sistem!' };
   }
   return { success: false, message: 'Baris data tidak ditemukan atau sudah terhapus dari Spreadsheet.' };
+  });
 }
 
 function deleteMultipleClaimData(itemsToDelete, actorRole, allowObservasiCleanup) {
+  return withWriteLock_('Hapus Massal Klaim', function() {
   if (isViewerRole_(actorRole)) {
     return { success: false, message: 'Akses ditolak: Mode Viewer (Read-Only) tidak diizinkan menghapus data.' };
   }
@@ -12059,6 +12771,7 @@ function deleteMultipleClaimData(itemsToDelete, actorRole, allowObservasiCleanup
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const activeLocksDel = loadActiveDataLocksServer_(ss);
   const groupedItems = {};
   for (let i = 0; i < itemsToDelete.length; i++) {
     const it = itemsToDelete[i];
@@ -12070,6 +12783,7 @@ function deleteMultipleClaimData(itemsToDelete, actorRole, allowObservasiCleanup
   }
 
   let totalDeleted = 0;
+  let skippedLockedCount = 0;
   const sheetNames = Object.keys(groupedItems);
   for (let s = 0; s < sheetNames.length; s++) {
     const sheetName = sheetNames[s];
@@ -12077,10 +12791,34 @@ function deleteMultipleClaimData(itemsToDelete, actorRole, allowObservasiCleanup
     if (!sheet) continue;
 
     const resolved = resolveTargetSheetRowsToDelete_(sheet, sheetName, groupedItems[sheetName]);
-    const rowNums = resolved.rowNums;
+    const rawRowNums = resolved.rowNums;
     const lastRow = resolved.lastRow;
     const lastCol = resolved.lastCol;
     const allVals = resolved.allVals;
+
+    if (rawRowNums.length === 0) continue;
+
+    const isPendDel = isPendingSheetName_(sheetName);
+    const isRanapDel = !isPendDel && sheetName === SHEET_INAP;
+    const lockModDel = resolveLockModuleForSheet_(sheetName);
+    const rowNums = [];
+    for (let rIdx = 0; rIdx < rawRowNums.length; rIdx++) {
+      const rNum = rawRowNums[rIdx];
+      const rArr = (allVals && allVals[rNum - 1]) ? allVals[rNum - 1] : [];
+      const ym = isPendDel
+        ? extractPeriodYmFromRecord_(rArr[10], rArr[9], rArr[8], rArr[0])
+        : (isRanapDel
+            ? extractPeriodYmFromRecord_(rArr[9], rArr[8], rArr[7], rArr[0])
+            : extractPeriodYmFromRecord_(rArr[5], '', rArr[4], rArr[0]));
+      const isVer = isPendDel
+        ? isRowVerifiedFlagServer_(rArr[16], '')
+        : (isRanapDel ? isRowVerifiedFlagServer_(rArr[15], '') : isRowVerifiedFlagServer_(rArr[14], rArr[11]));
+      if (evaluateDataLockStatusServer_(activeLocksDel, lockModDel, ym, isVer).locked) {
+        skippedLockedCount++;
+      } else {
+        rowNums.push(rNum);
+      }
+    }
 
     if (rowNums.length === 0) continue;
 
@@ -12110,9 +12848,19 @@ function deleteMultipleClaimData(itemsToDelete, actorRole, allowObservasiCleanup
   }
 
   if (totalDeleted === 0) {
+    if (skippedLockedCount > 0) {
+      return {
+        success: false,
+        locked: true,
+        deletedCount: 0,
+        skippedLockedCount: skippedLockedCount,
+        message: 'Tidak ada baris yang dihapus: ' + skippedLockedCount + ' baris dilewati karena periode atau status verifikasi sedang dikunci.'
+      };
+    }
     return {
       success: true,
       deletedCount: 0,
+      skippedLockedCount: 0,
       message: 'Data klaim sudah bersih dari Spreadsheet dan cache Supabase!'
     };
   }
@@ -12123,13 +12871,17 @@ function deleteMultipleClaimData(itemsToDelete, actorRole, allowObservasiCleanup
   return {
     success: true,
     deletedCount: totalDeleted,
-    message: 'Berhasil menghapus permanen ' + totalDeleted + ' baris klaim dari Spreadsheet dan cache Supabase!'
+    skippedLockedCount: skippedLockedCount,
+    message: 'Berhasil menghapus permanen ' + totalDeleted + ' baris klaim dari Spreadsheet dan cache Supabase' +
+      (skippedLockedCount > 0 ? (' (' + skippedLockedCount + ' baris dilewati karena terkunci)') : '') + '!'
   };
+  });
 }
 
 // Fitur Konversi Cepat 1-Klik: Menjadikan baris pasien apa pun sebagai Konsul Internal (atau mengembalikannya ke SEP Utama / Reguler)
 // Berlaku untuk kondisi apa pun (tanggal berbeda, sudah memiliki SEP, maupun tanpa SEP)
 function setRowKonsulStatus(rowNumber, sheetTarget, makeKonsul, actorRole) {
+  return withWriteLock_('Ubah Status Konsul', function() {
   if (isViewerRole_(actorRole)) {
     return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan mengubah status Konsul.' };
   }
@@ -12172,6 +12924,19 @@ function setRowKonsulStatus(rowNumber, sheetTarget, makeKonsul, actorRole) {
 
   const tglReg = formatDateStr(rowVals[idxTglReg], currentSep);
   const tglAcuan = formatDateStr(rowVals[idxTglAcuan], currentSep) || tglReg;
+
+  const konsulLockEval = evaluateDataLockStatusServer_(
+    loadActiveDataLocksServer_(ss),
+    resolveLockModuleForSheet_(sheetTarget),
+    extractPeriodYmFromRecord_(tglAcuan, '', tglReg, currentSep),
+    isPendingSheet
+      ? isRowVerifiedFlagServer_(rowVals[16], '')
+      : (isRanapSheet ? isRowVerifiedFlagServer_(rowVals[15], '') : isRowVerifiedFlagServer_(rowVals[14], rowVals[11]))
+  );
+  if (konsulLockEval.locked) {
+    return { success: false, locked: true, message: buildLockedBlockMessage_(konsulLockEval) };
+  }
+
   const dpjp = fastCellToStr_(rowVals[idxDpjp]);
   const targetKategori = makeKonsul ? 'KONSUL' : 'REGULER';
   const newSepId = buildUniqueClaimId(currentSep, noRm, tglReg || tglAcuan, dpjp, namaPasien, targetKategori);
@@ -12215,6 +12980,7 @@ function setRowKonsulStatus(rowNumber, sheetTarget, makeKonsul, actorRole) {
       ? ('Pasien "' + namaPasien + '" (DPJP: ' + (dpjp || '-') + ') berhasil dijadikan Baris Konsul Internal (' + newSepId + ')!')
       : ('Pasien "' + namaPasien + '" berhasil dikembalikan menjadi baris SEP Utama / Reguler (' + newSepId + ')!')
   };
+  });
 }
 
 function getExpectedTrailSuffix_(routingInfo) {
@@ -12862,6 +13628,7 @@ function fastMoveDriveFilesBatch_(moveItems, primaryRootFolder, fastIndex, fastF
 }
 
 function syncDriveFilesToSheet(actorRole) {
+  return withWriteLock_('Sinkronisasi Drive CBGS', function() {
   if (isViewerRole_(actorRole)) {
     return { success: false, message: 'Akses ditolak: Role Viewer (Read-Only) tidak diizinkan menjalankan sinkronisasi Drive.' };
   }
@@ -13959,6 +14726,7 @@ function syncDriveFilesToSheet(actorRole) {
       updatedCount + " berkas baru/tidak sesuai ditautkan ke SEP dan " +
       statusRefreshedCount + " status klaim diperbarui" + infoNonCbgsRecovery + infoPendingDedup + infoMoved + infoExact + infoRepaired + infoTimeGuard + "."
   };
+  });
 }
 
 // Import / Update Sheet Master_ICD10 atau Master_ICD9 (Standar e-Klaim: CODE | DISPLAY | VERSION)
@@ -15450,6 +16218,7 @@ function getTimelineKerjaData(syncToSupabase) {
 }
 
 function saveOrUpdateTimelineTask(payload) {
+  return withWriteLock_('Simpan Timeline Kerja', function() {
   if (!payload || !payload.judul_kegiatan) {
     throw new Error('Judul kegiatan wajib diisi.');
   }
@@ -15521,9 +16290,11 @@ function saveOrUpdateTimelineTask(payload) {
     task: savedTask,
     tasks: (latest && Array.isArray(latest.tasks)) ? latest.tasks : [savedTask]
   };
+  });
 }
 
 function deleteTimelineTask(payload, userRoleArg) {
+  return withWriteLock_('Hapus Timeline Kerja', function() {
   const rawId = typeof payload === 'string'
     ? payload
     : (payload && (payload.id_kegiatan || payload.id) ? String(payload.id_kegiatan || payload.id) : '');
@@ -15564,6 +16335,7 @@ function deleteTimelineTask(payload, userRoleArg) {
   }
   SpreadsheetApp.flush();
   return getTimelineKerjaData(true);
+  });
 }
 
 function canRoleVerifyPdfServer_(roleVal) {
@@ -15611,6 +16383,7 @@ function syncSingleClaimPatchToSupabase_(sheetTarget, noSep, noRm, patchObj) {
 }
 
 function verifikasiUlangIsiPdfKlaim(payload) {
+  return withWriteLock_('Verifikasi Isi PDF', function() {
   if (!payload || !canRoleVerifyPdfServer_(payload.actorRole)) {
     return {
       success: false,
@@ -15709,6 +16482,20 @@ function verifikasiUlangIsiPdfKlaim(payload) {
     : '';
   const tglAcuan = formatDateStr(rowData[isPendingTarget ? 10 : (isRanapSheet ? 9 : 5)], noSepFinal) ||
     tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSepFinal);
+
+  const verLockEval = evaluateDataLockStatusServer_(
+    loadActiveDataLocksServer_(ss),
+    resolveLockModuleForSheet_(resolvedSheetName),
+    extractPeriodYmFromRecord_(tglAcuan, tglPlg, tglReg, noSepFinal),
+    modeVerifikasi === 'TIDAK_SESUAI'
+      ? (isPendingTarget
+          ? isRowVerifiedFlagServer_(rowData[16], '')
+          : (isRanapSheet ? isRowVerifiedFlagServer_(rowData[15], '') : isRowVerifiedFlagServer_(rowData[14], rowData[11])))
+      : false
+  );
+  if (verLockEval.locked) {
+    return { success: false, locked: true, message: buildLockedBlockMessage_(verLockEval) };
+  }
 
   const idxIcd10 = isPendingTarget ? 12 : (isRanapSheet ? 11 : 7);
   const idxIcd9 = isPendingTarget ? 13 : (isRanapSheet ? 12 : 8);
@@ -15889,6 +16676,7 @@ function verifikasiUlangIsiPdfKlaim(payload) {
           ? ('File PDF baru berhasil diunggah & ditandai Sudah Verifikasi Berkas untuk ' + noSepFinal + ' (Status: ' + nextStatusAkhir + ').')
           : ('Isi PDF ' + noSepFinal + ' berhasil ditandai Sudah Verifikasi Berkas (Status: ' + nextStatusAkhir + ').'))
   };
+  });
 }
 
 function syncBatchVerifiedClaimsToSupabase_(sheetTarget, sepList, patchObj) {
@@ -15932,6 +16720,7 @@ function syncBatchVerifiedClaimsToSupabase_(sheetTarget, sepList, patchObj) {
 }
 
 function verifikasiMassalIsiPdfKlaim(payload) {
+  return withWriteLock_('Validasi Massal PDF', function() {
   if (!payload || !canRoleVerifyPdfServer_(payload.actorRole)) {
     return {
       success: false,
@@ -15949,6 +16738,7 @@ function verifikasiMassalIsiPdfKlaim(payload) {
 
   setupInitialSheets();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const activeLocksVerMass = loadActiveDataLocksServer_(ss);
 
   // Kelompokkan berdasarkan sheetTarget
   const grouped = {};
@@ -15974,6 +16764,7 @@ function verifikasiMassalIsiPdfKlaim(payload) {
   let verifiedCount = 0;
   let alreadyVerifiedCount = 0;
   let skippedNotReadyCount = 0;
+  let skippedLockedCount = 0;
   const updatedItems = [];
 
   const sheetNames = Object.keys(grouped);
@@ -16082,6 +16873,11 @@ function verifikasiMassalIsiPdfKlaim(payload) {
         : '';
       const tglAcuan = formatDateStr(rowData[isPendingTarget ? 10 : (isRanapSheet ? 9 : 5)], noSepFinal) ||
         tglPlg || tglReg || resolveFallbackTglAcuanFromSep_(noSepFinal);
+
+      if (evaluateDataLockStatusServer_(activeLocksVerMass, resolveLockModuleForSheet_(resolvedSheetName), extractPeriodYmFromRecord_(tglAcuan, tglPlg, tglReg, noSepFinal), false).locked) {
+        skippedLockedCount++;
+        continue;
+      }
 
       const icd10Val = fastCellToStr_(rowData[idxIcd10]);
       const icd9Val = fastCellToStr_(rowData[idxIcd9]);
@@ -16288,15 +17084,20 @@ function verifikasiMassalIsiPdfKlaim(payload) {
   if (skippedNotReadyCount > 0) {
     msgParts.push(skippedNotReadyCount + ' berkas dilewati karena belum memiliki PDF atau belum berstatus Siap Klaim (LENGKAP).');
   }
+  if (skippedLockedCount > 0) {
+    msgParts.push(skippedLockedCount + ' berkas dilewati karena periode sedang dikunci.');
+  }
 
   return {
     success: verifiedCount > 0 || alreadyVerifiedCount > 0,
     verifiedCount: verifiedCount,
     alreadyVerifiedCount: alreadyVerifiedCount,
     skippedNotReadyCount: skippedNotReadyCount,
+    skippedLockedCount: skippedLockedCount,
     updatedItems: updatedItems,
     message: msgParts.join(' ')
   };
+  });
 }
 
 function doPost(e) {
@@ -17381,7 +18182,14 @@ function getObatKronisData() {
 }
 
 function saveObatKronisRecord(payload) {
-  // Jalur fallback dispatcher LUPIS & Kronis Direct Upload (kompatibilitas Loader.gs/cache lama)
+  // Jalur fallback dispatcher Kunci Data, LUPIS & Kronis Direct Upload (kompatibilitas Loader.gs/cache lama)
+  if (payload && payload._lockAction) {
+    const lkAct = String(payload._lockAction || '').trim().toUpperCase();
+    if (lkAct === 'GET') return getDataLocksData();
+    if (lkAct === 'SAVE') return saveDataLockRule(payload);
+    if (lkAct === 'DELETE') return deleteDataLockRule(payload);
+    if (lkAct === 'TOGGLE_VERIFIED') return toggleVerifiedRowGuardLock(payload);
+  }
   if (payload && payload._kronisAction) {
     const krAct = String(payload._kronisAction || '').trim().toUpperCase();
     if (krAct === 'INIT_UPLOAD') return initKronisPdfDriveUploadSession(payload);
@@ -17467,6 +18275,20 @@ function saveObatKronisRecord(payload) {
             break;
           }
         }
+      }
+    }
+
+    const kronisLocks = loadActiveDataLocksServer_(ss);
+    const kronisYmExisting = existingRowVals ? extractPeriodYmFromRecord_(existingRowVals[4], '', '', existingRowVals[1]) : '';
+    const kronisYmIncoming = extractPeriodYmFromRecord_(tglEntry, '', '', noSep);
+    const kronisLockEval = evaluateDataLockStatusServer_(kronisLocks, 'OBAT_KRONIS', kronisYmExisting || kronisYmIncoming, false);
+    if (kronisLockEval.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(kronisLockEval) };
+    }
+    if (kronisYmIncoming && kronisYmIncoming !== kronisYmExisting) {
+      const kronisLockIn = evaluateDataLockStatusServer_(kronisLocks, 'OBAT_KRONIS', kronisYmIncoming, false);
+      if (kronisLockIn.locked) {
+        return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(kronisLockIn) };
       }
     }
 
@@ -17605,7 +18427,7 @@ function deleteObatKronisRecord(payload) {
     const targetSep = String(payload.no_sep || '').trim().toUpperCase();
     const targetApotik = String(payload.no_apotik || '').trim().toUpperCase();
     const targetRow = parseInt(payload.row_number, 10) || 0;
-    const allData = sh.getRange(1, 1, lastRow, 4).getDisplayValues();
+    const allData = sh.getRange(1, 1, lastRow, 5).getDisplayValues();
     let deleteRowIdx = 0;
 
     if (targetRow > 1 && targetRow <= lastRow) {
@@ -17637,6 +18459,17 @@ function deleteObatKronisRecord(payload) {
       return { success: false, message: 'Baris data Obat Kronis tidak ditemukan di Sheet Obat_Kronis.' };
     }
 
+    const delKronisRow = allData[deleteRowIdx - 1] || [];
+    const delKronisLock = evaluateDataLockStatusServer_(
+      loadActiveDataLocksServer_(ss),
+      'OBAT_KRONIS',
+      extractPeriodYmFromRecord_(delKronisRow[4], '', '', delKronisRow[1]),
+      false
+    );
+    if (delKronisLock.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(delKronisLock) };
+    }
+
     sh.deleteRow(deleteRowIdx);
     return {
       success: true,
@@ -17659,6 +18492,10 @@ function clearAllObatKronisRecords(payload) {
       return { success: false, message: 'Akses ditolak: Role Anda tidak diizinkan mengosongkan Sheet Obat_Kronis.' };
     }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const clearKronisLock = hasAnyActivePeriodLockForModuleServer_(loadActiveDataLocksServer_(ss), 'OBAT_KRONIS');
+    if (clearKronisLock.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(clearKronisLock) };
+    }
     const sh = ensureObatKronisSheetExists_(ss);
     const width = KRONIS_HEADERS.length; // 11 kolom
     const lastRow = sh.getLastRow();
@@ -17716,8 +18553,10 @@ function importObatKronisBatch(rowsPayload, actor) {
     }
 
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const activeLocksKronisBatch = loadActiveDataLocksServer_(ss);
     const toAppend = [];
     let updatedCount = 0;
+    let skippedLockedCount = 0;
     let modifiedExisting = false;
     let lastValidTglBatch = '';
 
@@ -17770,6 +18609,14 @@ function importObatKronisBatch(rowsPayload, actor) {
         matchIdx = existingKeyToRow['SEP:' + noSep];
       } else if (noApotik && noApotik !== '-' && existingKeyToRow['APT:' + noApotik] !== undefined) {
         matchIdx = existingKeyToRow['APT:' + noApotik];
+      }
+
+      const rowYmKronis = (matchIdx >= 0 && existingAllRows[matchIdx])
+        ? (extractPeriodYmFromRecord_(existingAllRows[matchIdx][4], '', '', existingAllRows[matchIdx][1]) || extractPeriodYmFromRecord_(tglEntry, '', '', noSep))
+        : extractPeriodYmFromRecord_(tglEntry, '', '', noSep);
+      if (evaluateDataLockStatusServer_(activeLocksKronisBatch, 'OBAT_KRONIS', rowYmKronis, false).locked) {
+        skippedLockedCount++;
+        continue;
       }
 
       if (matchIdx >= 0 && existingAllRows[matchIdx]) {
@@ -17831,8 +18678,11 @@ function importObatKronisBatch(rowsPayload, actor) {
       ok: true,
       addedCount: toAppend.length,
       updatedCount: updatedCount,
+      skippedLockedCount: skippedLockedCount,
       message: 'Import Rekap Kronis selesai: ' + toAppend.length + ' baris baru ditambahkan' +
-        (updatedCount > 0 ? ', ' + updatedCount + ' baris diperbarui (sesuai Tanggal Entry Apotek Online) di Sheet Obat_Kronis.' : ' ke Sheet Obat_Kronis.')
+        (updatedCount > 0 ? ', ' + updatedCount + ' baris diperbarui (sesuai Tanggal Entry Apotek Online)' : '') +
+        (skippedLockedCount > 0 ? ' | ' + skippedLockedCount + ' baris dilewati karena periode terkunci' : '') +
+        ' di Sheet Obat_Kronis.'
     };
   } catch (eImpK) {
     return { success: false, ok: false, message: 'Gagal mengimpor data Obat Kronis: ' + eImpK.message };
@@ -18189,6 +19039,25 @@ function saveLupisRecord(payload) {
     }
 
     const tglEntry = normalizeKronisDateStr_(payload.tgl_entry, noSep, '') || new Date().toISOString().slice(0, 10);
+    const lupisLocks = loadActiveDataLocksServer_(ss);
+    let existingLupisPeriodYm = '';
+    if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
+      try {
+        const curLupisRow = sh.getRange(rowNumber, 1, 1, 5).getDisplayValues()[0] || [];
+        existingLupisPeriodYm = extractPeriodYmFromRecord_(curLupisRow[4], '', '', curLupisRow[1]);
+      } catch (eReadLupisLock) {}
+    }
+    const incomingLupisPeriodYm = extractPeriodYmFromRecord_(tglEntry, '', '', noSep);
+    const lupisLockCheck = evaluateDataLockStatusServer_(lupisLocks, 'LUPIS', existingLupisPeriodYm || incomingLupisPeriodYm, false);
+    if (lupisLockCheck.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(lupisLockCheck) };
+    }
+    if (incomingLupisPeriodYm && incomingLupisPeriodYm !== existingLupisPeriodYm) {
+      const lupisLockIn = evaluateDataLockStatusServer_(lupisLocks, 'LUPIS', incomingLupisPeriodYm, false);
+      if (lupisLockIn.locked) {
+        return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(lupisLockIn) };
+      }
+    }
     const byTagihan = parseKronisTagihanNumber_(payload.by_tagihan);
     const noteKendala = String(payload.note_kendala || '').trim();
     const rawSt = String(payload.status_kelengkapan || '').trim().toUpperCase();
@@ -18335,6 +19204,16 @@ function deleteLupisRecord(payload) {
     if (!rowToDelete) {
       return { success: false, message: 'Baris data LUPIS tidak ditemukan di Sheet LUPIS.' };
     }
+    const delLupisRowVals = sh.getRange(rowToDelete, 1, 1, 5).getDisplayValues()[0] || [];
+    const delLupisLock = evaluateDataLockStatusServer_(
+      loadActiveDataLocksServer_(ss),
+      'LUPIS',
+      extractPeriodYmFromRecord_(delLupisRowVals[4], '', '', delLupisRowVals[1]),
+      false
+    );
+    if (delLupisLock.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(delLupisLock) };
+    }
     sh.deleteRow(rowToDelete);
     return { success: true, ok: true, message: 'Baris berkas LUPIS berhasil dihapus dari Sheet LUPIS.' };
   } catch (eDelL) {
@@ -18356,6 +19235,10 @@ function clearAllLupisRecords(payload) {
       };
     }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const clearLupisLock = hasAnyActivePeriodLockForModuleServer_(loadActiveDataLocksServer_(ss), 'LUPIS');
+    if (clearLupisLock.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(clearLupisLock) };
+    }
     const sh = ensureLupisSheetExists_(ss);
     const width = LUPIS_HEADERS.length;
     const lastRow = sh.getLastRow();
@@ -18418,8 +19301,10 @@ function importLupisBatch(rowsPayload, actor) {
     }
 
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const activeLocksLupisBatch = loadActiveDataLocksServer_(ss);
     const toAppend = [];
     let updatedCount = 0;
+    let skippedLockedCount = 0;
     let modifiedExisting = false;
     let lastValidTglBatch = '';
 
@@ -18456,6 +19341,14 @@ function importLupisBatch(rowsPayload, actor) {
         matchIdx = existingKeyToRow['SEP:' + noSep];
       } else if (namaPasien && tglEntry !== '-' && existingKeyToRow[compKey] !== undefined) {
         matchIdx = existingKeyToRow[compKey];
+      }
+
+      const rowYmLupis = (matchIdx >= 0 && existingAllRows[matchIdx])
+        ? (extractPeriodYmFromRecord_(existingAllRows[matchIdx][4], '', '', existingAllRows[matchIdx][1]) || extractPeriodYmFromRecord_(tglEntry, '', '', noSep))
+        : extractPeriodYmFromRecord_(tglEntry, '', '', noSep);
+      if (evaluateDataLockStatusServer_(activeLocksLupisBatch, 'LUPIS', rowYmLupis, false).locked) {
+        skippedLockedCount++;
+        continue;
       }
 
       if (matchIdx >= 0 && existingAllRows[matchIdx]) {
@@ -18514,8 +19407,11 @@ function importLupisBatch(rowsPayload, actor) {
       ok: true,
       addedCount: toAppend.length,
       updatedCount: updatedCount,
+      skippedLockedCount: skippedLockedCount,
       message: 'Import Rekap LUPIS selesai: ' + toAppend.length + ' baris baru ditambahkan' +
-        (updatedCount > 0 ? ', ' + updatedCount + ' baris diperbarui di Sheet LUPIS.' : ' ke Sheet LUPIS.')
+        (updatedCount > 0 ? ', ' + updatedCount + ' baris diperbarui' : '') +
+        (skippedLockedCount > 0 ? ' | ' + skippedLockedCount + ' baris dilewati karena periode terkunci' : '') +
+        ' di Sheet LUPIS.'
     };
   } catch (eImpL) {
     return { success: false, ok: false, message: 'Gagal mengimpor data LUPIS: ' + eImpL.message };
@@ -18854,9 +19750,11 @@ function syncLupisDriveFilesToSheet(payload) {
 
     const cbgsPatientRef = Object.keys(missingSepSet).length > 0 ? lookupCbgsPatientMapReadOnly_(ss, missingSepSet) : {};
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const activeLocksLupisSync = loadActiveDataLocksServer_(ss);
     const toAppend = [];
     let linkedCount = 0;
     let alreadySyncedCount = 0;
+    let skippedLockedCount = 0;
     let modifiedExisting = false;
 
     for (let i = 0; i < parsedEntries.length; i++) {
@@ -18865,6 +19763,14 @@ function syncLupisDriveFilesToSheet(payload) {
       if (fileIdToIdx[item.fileId] !== undefined) matchIdx = fileIdToIdx[item.fileId];
       else if (item.canonSep && sepToIdx[item.canonSep] !== undefined) matchIdx = sepToIdx[item.canonSep];
       else if (item.cleanSep && sepToIdx[item.cleanSep] !== undefined) matchIdx = sepToIdx[item.cleanSep];
+
+      const syncLupisYm = (matchIdx >= 0 && existingRows[matchIdx])
+        ? (extractPeriodYmFromRecord_(existingRows[matchIdx][4], '', '', existingRows[matchIdx][1]) || extractPeriodYmFromRecord_(item.tglEntry, '', '', item.noSep))
+        : extractPeriodYmFromRecord_(item.tglEntry, '', '', item.noSep);
+      if (evaluateDataLockStatusServer_(activeLocksLupisSync, 'LUPIS', syncLupisYm, false).locked) {
+        skippedLockedCount++;
+        continue;
+      }
 
       if (matchIdx >= 0 && existingRows[matchIdx]) {
         const prev = existingRows[matchIdx];
@@ -18938,9 +19844,11 @@ function syncLupisDriveFilesToSheet(payload) {
       linkedCount: linkedCount,
       createdCount: toAppend.length,
       alreadySyncedCount: alreadySyncedCount,
+      skippedLockedCount: skippedLockedCount,
       message: 'Sinkron Drive LUPIS selesai: ' + pdfEntries.length + ' PDF dipindai · ' +
         linkedCount + ' ditautkan · ' + toAppend.length + ' baris baru dibuat · ' +
-        alreadySyncedCount + ' sudah sinkron.'
+        alreadySyncedCount + ' sudah sinkron' +
+        (skippedLockedCount > 0 ? (' · ' + skippedLockedCount + ' dilewati karena terkunci') : '') + '.'
     };
   } catch (eSyncL) {
     return {
@@ -20425,6 +21333,7 @@ function getArsipSuratPengajuanData() {
 }
 
 function saveArsipSuratPengajuan(payload) {
+  return withWriteLock_('Simpan Arsip Surat', function() {
   try {
     if (!payload) return { success: false, ok: false, message: 'Data arsip kosong.' };
     const actorRole = String(payload.actorRole || '').trim();
@@ -20442,6 +21351,13 @@ function saveArsipSuratPengajuan(payload) {
     const tanggalSurat = String(payload.tanggal_surat || Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')).trim();
     const periodeBulan = String(payload.periode_bulan || tanggalSurat.slice(5, 7) || '01').trim().padStart(2, '0');
     const periodeTahun = String(payload.periode_tahun || tanggalSurat.slice(0, 4) || new Date().getFullYear()).trim();
+
+    const arsipPeriodYm = normalizeLockPeriodYm_(periodeTahun + '-' + periodeBulan) || extractPeriodYmFromRecord_(tanggalSurat, '', '', '');
+    const arsipLockEval = evaluateDataLockStatusServer_(loadActiveDataLocksServer_(ss), 'ARSIP_SURAT', arsipPeriodYm, false);
+    if (arsipLockEval.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(arsipLockEval) };
+    }
+
     const jenisLayanan = normalizeArsipLayananGAS_(payload.jenis_layanan);
     const tahapPengajuan = String(payload.tahap_pengajuan || 'Reguler').trim();
     const perihalJudul = String(payload.perihal_judul || '').trim() || (kategori + ' ' + jenisLayanan + ' (' + periodeBulan + '/' + periodeTahun + ')');
@@ -20569,6 +21485,7 @@ function saveArsipSuratPengajuan(payload) {
       message: 'Gagal menyimpan Arsip Surat Pengajuan: ' + eSaveArsip.message
     };
   }
+  });
 }
 
 function buildArsipSuratFinalFileNameGAS_(kategori, jenisLayanan, periodeTahun, periodeBulan, nomorSurat, uploadedFileName, fileMimeType) {
@@ -20736,6 +21653,7 @@ function uploadArsipSuratDriveChunk(payload) {
 }
 
 function deleteArsipSuratPengajuan(payload) {
+  return withWriteLock_('Hapus Arsip Surat', function() {
   try {
     if (!payload) return { success: false, ok: false, message: 'Parameter hapus kosong.' };
     const actorRole = String(payload.actorRole || '').trim();
@@ -20748,18 +21666,24 @@ function deleteArsipSuratPengajuan(payload) {
     const lastRow = sh.getLastRow();
     let rowIdx = 0;
     let driveFileId = '';
+    let delArsipYm = '';
     if (lastRow > 1 && idTarget) {
       const vals = sh.getRange(2, 1, lastRow - 1, 16).getDisplayValues();
       for (let i = 0; i < vals.length; i++) {
         if (String(vals[i][0] || '').trim() === idTarget) {
           rowIdx = i + 2;
           driveFileId = String(vals[i][14] || '').trim();
+          delArsipYm = normalizeLockPeriodYm_(String(vals[i][5] || '').trim() + '-' + String(vals[i][4] || '').trim()) || extractPeriodYmFromRecord_(vals[i][3], '', '', '');
           break;
         }
       }
     }
     if (!rowIdx) {
       return { success: false, ok: false, message: 'Baris arsip tidak ditemukan di Sheet ' + SHEET_ARSIP_SURAT + '.' };
+    }
+    const delArsipLock = evaluateDataLockStatusServer_(loadActiveDataLocksServer_(ss), 'ARSIP_SURAT', delArsipYm, false);
+    if (delArsipLock.locked) {
+      return { success: false, ok: false, locked: true, message: buildLockedBlockMessage_(delArsipLock) };
     }
     sh.deleteRow(rowIdx);
     if (driveFileId) {
@@ -20779,6 +21703,7 @@ function deleteArsipSuratPengajuan(payload) {
       message: 'Gagal menghapus arsip surat: ' + eDelArsip.message
     };
   }
+  });
 }
 
 // Ekspos eksplisit fungsi-fungsi baru pada globalThis agar Loader.gs & doPost selalu menemukannya
@@ -20793,6 +21718,10 @@ try {
     globalThis.batchSaveLupisUploadRecords = batchSaveLupisUploadRecords;
     globalThis.syncLupisDriveFilesToSheet = syncLupisDriveFilesToSheet;
     globalThis.initKronisPdfDriveUploadSession = initKronisPdfDriveUploadSession;
+    globalThis.getDataLocksData = getDataLocksData;
+    globalThis.saveDataLockRule = saveDataLockRule;
+    globalThis.deleteDataLockRule = deleteDataLockRule;
+    globalThis.toggleVerifiedRowGuardLock = toggleVerifiedRowGuardLock;
     if (typeof mergePendingDuplicateDriveFolders === 'function') {
       globalThis.mergePendingDuplicateDriveFolders = mergePendingDuplicateDriveFolders;
     }

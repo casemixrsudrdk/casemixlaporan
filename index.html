@@ -4956,6 +4956,9 @@
           if (Array.isArray(gasPayload.roomDb) && gasPayload.roomDb.length > 0) {
             sbPayload.roomDb = gasPayload.roomDb;
           }
+          if (Array.isArray(gasPayload.dataLocks)) {
+            sbPayload.dataLocks = gasPayload.dataLocks;
+          }
 
           // Jika jumlah baris di Master Sheet lebih baru/berbeda saat klik Tarik Data Spreadsheet, gunakan baris Master Sheet langsung
           if (forceSyncFromSheets && gasPayload.rows.length > 0 && gasPayload.rows.length !== sbPayload.rows.length) {
@@ -6158,6 +6161,15 @@
                       <div>
                         <div class="fw-bold">Sheet Master ICD e-Klaim</div>
                         <div class="text-muted" style="font-size:0.68rem;">Kelola kamus kode ICD-10 &amp; ICD-9-CM</div>
+                      </div>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="dropdown-item donezo-dropdown-item" onclick="bukaModalKunciData()">
+                      <span class="donezo-dropdown-icon" style="background:#fef3c7; color:#b45309;"><i class="fa-solid fa-lock"></i></span>
+                      <div>
+                        <div class="fw-bold">Kunci Periode &amp; Deteksi Data</div>
+                        <div class="text-muted" style="font-size:0.68rem;">Kunci periode final (Super Admin) &amp; kunci identitas lintas modul</div>
                       </div>
                     </button>
                   </li>
@@ -11227,6 +11239,161 @@
   </div>
 </div>
 
+<!-- MODAL MANAJEMEN KUNCI PERIODE, DATA FINAL & MATRIKS DETEKSI UPDATE -->
+<div class="modal fade" id="modalKunciData" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content border" style="border-radius:14px; overflow:hidden; border-color:#e2e8f0 !important;">
+      <div class="modal-header bg-white border-bottom py-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between w-100 gap-2 pe-3">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="d-inline-flex align-items-center justify-content-center rounded-2 border" style="width:32px; height:32px; background:#fef3c7; border-color:#fde68a !important; color:#b45309;">
+                <i class="fa-solid fa-shield-halved"></i>
+              </span>
+              <h6 class="modal-title fw-bold mb-0 text-dark">Kunci Periode, Proteksi Final &amp; Kunci Deteksi Data</h6>
+            </div>
+            <div class="small text-muted mt-1" style="font-size:0.74rem;">
+              Proteksi 2 Lapis: Antrean Tulis Server (otomatis aktif) &middot; Kunci Periode &amp; Data Final (khusus Super Admin)
+            </div>
+          </div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Tab Kunci Data">
+            <button type="button" id="lk-tab-LOCKS" class="btn btn-sm btn-dark fw-semibold px-3" onclick="setKunciDataTab_('LOCKS')">Kunci Periode &amp; Final</button>
+            <button type="button" id="lk-tab-MATRIX" class="btn btn-sm btn-outline-secondary fw-semibold px-3" onclick="setKunciDataTab_('MATRIX')">Dasar Deteksi Update</button>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4" style="background:#f8fafc;">
+        <div id="lk-panel-LOCKS">
+          <div class="bg-white border rounded-3 p-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+              <div class="fw-bold text-dark" style="font-size:0.86rem;">
+                <i class="fa-solid fa-lock text-warning me-1"></i> Perlindungan Otomatis Baris Terverifikasi
+              </div>
+              <div class="small text-muted mt-1" style="font-size:0.75rem;">
+                Jika aktif, seluruh baris klaim bertanda <code>[SUDAH VERIFIKASI BERKAS]</code> tidak dapat diedit, dihapus, atau tertimpa ulang oleh proses import.
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span id="lk-verified-status-text" class="small fw-semibold text-muted">Nonaktif</span>
+              <button type="button" id="lk-btn-toggle-verified" class="btn btn-sm btn-outline-dark fw-semibold px-3" onclick="toggleKunciVerifikasiGlobal_()">
+                Aktifkan Proteksi
+              </button>
+            </div>
+          </div>
+
+          <div id="lk-superadmin-form-wrap" class="bg-white border rounded-3 p-3 mb-3">
+            <div class="fw-bold text-dark mb-2" style="font-size:0.85rem;">
+              Tambah Kunci Periode Final
+            </div>
+            <div class="row g-2 align-items-end">
+              <div class="col-md-2 col-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tahun</label>
+                <select id="lk-input-year" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-3 col-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Bulan</label>
+                <select id="lk-input-month" class="form-select form-select-sm">
+                  <option value="01">01 - Januari</option>
+                  <option value="02">02 - Februari</option>
+                  <option value="03">03 - Maret</option>
+                  <option value="04">04 - April</option>
+                  <option value="05">05 - Mei</option>
+                  <option value="06">06 - Juni</option>
+                  <option value="07">07 - Juli</option>
+                  <option value="08">08 - Agustus</option>
+                  <option value="09">09 - September</option>
+                  <option value="10">10 - Oktober</option>
+                  <option value="11">11 - November</option>
+                  <option value="12">12 - Desember</option>
+                </select>
+              </div>
+              <div class="col-md-3 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Cakupan Modul</label>
+                <select id="lk-input-module" class="form-select form-select-sm">
+                  <option value="ALL">Semua Modul (CBGS, Pending 1&amp;2, LUPIS, Kronis, Arsip)</option>
+                  <option value="CBGS_REGULER">CBGS Reguler (Rawat Inap &amp; Rawat Jalan)</option>
+                  <option value="PENDING_1">Pending Tahap 1 (Klaim_Pending)</option>
+                  <option value="PENDING_2">Pending Tahap 2 (Klaim_Pending_Tahap_2)</option>
+                  <option value="LUPIS">Berkas LUPIS</option>
+                  <option value="OBAT_KRONIS">Obat Kronis</option>
+                  <option value="ARSIP_SURAT">Arsip Surat Pengajuan</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Catatan Penguncian</label>
+                <input type="text" id="lk-input-reason" class="form-control form-control-sm" placeholder="Contoh: BA Pengajuan September Final">
+              </div>
+              <div class="col-md-1 d-grid">
+                <button type="button" id="lk-btn-add-lock" class="btn btn-sm btn-dark fw-semibold" onclick="simpanAturanKunciData_()">
+                  Kunci
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="lk-readonly-notice" class="bg-white border rounded-3 p-3 mb-3 small text-muted d-none">
+            <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+            Anda masuk dalam mode lihat saja untuk pengaturan kunci. <b>Hanya Super Admin</b> yang dapat mengunci atau membuka kunci periode dan proteksi data final.
+          </div>
+
+          <div class="bg-white border rounded-3 overflow-hidden">
+            <div class="d-flex justify-content-between align-items-center px-3 py-2.5 border-bottom bg-light">
+              <div class="fw-bold text-dark" style="font-size:0.82rem;">Daftar Periode Terkunci Aktif</div>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.72rem;" onclick="refreshDataLocksFromServer_(true)">
+                <i class="fa-solid fa-rotate me-1"></i> Muat Ulang
+              </button>
+            </div>
+            <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+              <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.8rem;">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th class="ps-3">Periode</th>
+                    <th>Cakupan Modul</th>
+                    <th>Catatan / Alasan</th>
+                    <th>Dikunci Oleh &amp; Waktu</th>
+                    <th class="text-end pe-3">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="lk-locks-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="lk-panel-MATRIX" class="d-none">
+          <div class="bg-white border rounded-3 p-3 mb-3 small text-muted" style="font-size:0.78rem;">
+            Seluruh modul memakai <b>Kunci Identitas Kanonis</b> agar proses import, edit, dan sinkronisasi selalu mendeteksi baris yang tepat untuk diperbarui tanpa duplikat, sekaligus terisolasi penuh antar sheet.
+          </div>
+          <div class="bg-white border rounded-3 overflow-hidden">
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0" style="font-size:0.79rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-3">Modul / Sheet</th>
+                    <th>Kunci Deteksi Utama (Primer)</th>
+                    <th>Kunci Cadangan (Fallback)</th>
+                    <th class="pe-3">Perilaku Saat Terkunci</th>
+                  </tr>
+                </thead>
+                <tbody id="lk-matrix-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer bg-white border-top d-flex justify-content-between align-items-center py-2.5 px-4">
+        <div class="small text-muted" style="font-size:0.74rem;" id="lk-footer-summary">
+          Antrean tulis server aktif (ScriptLock 30 detik)
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold px-3" data-bs-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL UPLOAD BANYAK FOLDER / BANYAK PDF LUPIS (PARALEL DI LATAR BELAKANG) -->
 <div class="modal fade" id="modalUploadFolderLupis" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -11633,6 +11800,7 @@
 
   let currentUser = null;
   let allData = [];
+  let allDataLocks = [];
   let allPendingHistory = [];
   let dashboardPendingStageFilter = 'ALL';
   let analitikPendingStageFilter = 'ALL';
@@ -20861,6 +21029,7 @@
         pendingHistory: unpackedPendingHistory,
         roomDb: Array.isArray(res.roomDb) ? res.roomDb : [],
         timelineTasks: Array.isArray(res.timelineTasks) ? res.timelineTasks : null,
+        dataLocks: Array.isArray(res.dataLocks) ? res.dataLocks : null,
         syncedAt: res.syncedAt || new Date().toISOString(),
         total: Number(res.total || unpackedClaims.length) || unpackedClaims.length
       };
@@ -21071,6 +21240,9 @@
       _syncStateMode = 'fresh';
       allData = sanitizeClaimsRujukPrbUI(unpacked.claims);
       allPendingHistory = sanitizeClaimsRujukPrbUI(Array.isArray(unpacked.pendingHistory) ? unpacked.pendingHistory : []);
+      if (Array.isArray(unpacked.dataLocks)) {
+        allDataLocks = unpacked.dataLocks;
+      }
 
       evictLegacyLocalClaimsCache_();
       idbSetClaimsSnapshot_(allData, _lastSyncedAt);
@@ -21083,6 +21255,9 @@
         applyTimelineTasksFromServer_(unpacked.timelineTasks, true);
       } else if (typeof loadTimelineFromServer === 'function') {
         loadTimelineFromServer(true);
+      }
+      if (!Array.isArray(unpacked.dataLocks) && typeof refreshDataLocksFromServer_ === 'function') {
+        refreshDataLocksFromServer_(false);
       }
       setTarikDataButtonsState_(false);
       updateSyncStatusUi_();
@@ -24169,6 +24344,13 @@
     }
     const item = currentTableFiltered[filteredIdx];
     if (!item) return;
+    if (typeof evaluateClaimItemLockUI_ === 'function') {
+      const lockStatus = evaluateClaimItemLockUI_(item);
+      if (lockStatus.locked) {
+        showInfoDialog(buildLockedAlertMessageUI_(lockStatus), 'Data Terkunci');
+        return;
+      }
+    }
     showConfirmDialog(
       'Apakah Anda yakin ingin menghapus data klaim untuk pasien "' + item.nama_pasien + '" (' + (item.no_sep || '-') + ') dari Sheet ' + (item.sheetTarget || 'Database') + '?',
       function() {
@@ -24557,6 +24739,23 @@
     const isPendingRev = document.getElementById('is_pending_revision').value === 'true';
     const statusPendingVal = document.getElementById('status_pending').value;
     const tglAcuanVal = document.getElementById('tgl_acuan').value.trim();
+    if (typeof evaluateDataLockStatusUI_ === 'function') {
+      const origStLock = document.getElementById('original_sheet_target') ? document.getElementById('original_sheet_target').value.trim() : '';
+      const driveTahapVal = document.getElementById('drive_tahap_pending') ? document.getElementById('drive_tahap_pending').value.trim() : '';
+      const isPendSaveLock = isPendingRev || statusPendingVal === 'Ya' || statusPendingVal === 'Selesai_Revisi' || isPendingSheetTargetUI_(origStLock);
+      const saveModScope = isPendSaveLock
+        ? ((origStLock === 'Klaim_Pending_Tahap_2' || driveTahapVal === 'Tahap_2') ? 'PENDING_2' : 'PENDING_1')
+        : 'CBGS_REGULER';
+      const tglPlgLockVal = document.getElementById('tgl_pulang') ? document.getElementById('tgl_pulang').value.trim() : '';
+      const tglRegLockVal = document.getElementById('tgl_registrasi') ? document.getElementById('tgl_registrasi').value.trim() : '';
+      const sepLockVal = document.getElementById('no_sep') ? document.getElementById('no_sep').value.trim() : '';
+      const ymSaveCheck = extractPeriodYmUI_(tglAcuanVal || tglPlgLockVal || tglRegLockVal, sepLockVal);
+      const formLockEval = evaluateDataLockStatusUI_(saveModScope, ymSaveCheck, false);
+      if (formLockEval.locked) {
+        showInfoDialog(buildLockedAlertMessageUI_(formLockEval), 'Data Terkunci');
+        return;
+      }
+    }
     const icd10Val = document.getElementById('icd_10').value.trim();
     const tarifVal = Number(document.getElementById('tarif').value || 0);
     const existingLinkVal = document.getElementById('existing_link').value.trim();
@@ -39344,6 +39543,378 @@
     if (typeof showToast === 'function') {
       showToast('Laporan Excel 4-Sheet Analitik Pending berhasil diunduh!', 'success');
     }
+  }
+
+  // ============================================================================
+  // MANAJEMEN KUNCI PERIODE, DATA FINAL & MATRIKS DETEKSI UPDATE (2-LAPIS)
+  // ============================================================================
+  let activeKunciDataTab_ = 'LOCKS';
+  let modalKunciDataInstance_ = null;
+
+  const LOCK_SCOPE_LABELS_UI_ = {
+    ALL: 'Semua Modul',
+    CBGS_REGULER: 'CBGS Reguler (Ranap & Rajal)',
+    PENDING_1: 'Pending Tahap 1',
+    PENDING_2: 'Pending Tahap 2',
+    LUPIS: 'Berkas LUPIS',
+    OBAT_KRONIS: 'Obat Kronis',
+    ARSIP_SURAT: 'Arsip Surat Pengajuan'
+  };
+
+  const ENTITY_DETECTION_MATRIX_UI_ = [
+    {
+      modul: 'CBGS Reguler (Rawat_Inap / Rawat_Jalan / IGD)',
+      primer: 'No. SEP Kanonis BPJS 19 digit',
+      fallback: 'No. RM + Tanggal Kunjungan + Jenis Layanan',
+      behavior: 'Edit/Hapus diblokir; Import & Upload PDF otomatis melewati baris terkunci'
+    },
+    {
+      modul: 'Pending Tahap 1 (Klaim_Pending)',
+      primer: 'No. SEP Kanonis BPJS (terisolasi di Klaim_Pending)',
+      fallback: 'No. RM + Tanggal Acuan Klaim',
+      behavior: 'Edit/Hapus diblokir; Import Pending 1 & TXT E-Klaim melewati baris terkunci'
+    },
+    {
+      modul: 'Pending Tahap 2 (Klaim_Pending_Tahap_2)',
+      primer: 'No. SEP Kanonis BPJS (terisolasi di Klaim_Pending_Tahap_2)',
+      fallback: 'No. RM + Tanggal Acuan Klaim',
+      behavior: 'Edit/Hapus diblokir; Import Pending 2 & TXT E-Klaim melewati baris terkunci'
+    },
+    {
+      modul: 'Konsul Internal (Rawat Jalan)',
+      primer: 'KONSUL_<SEP_Induk>_<DPJP>',
+      fallback: 'KONSUL_<No_RM>_<Tanggal>_<DPJP>',
+      behavior: 'Mengikuti kunci periode CBGS Reguler & proteksi baris terverifikasi'
+    },
+    {
+      modul: 'Bayi Sehat',
+      primer: 'No. RM + Nama Bayi + Tanggal + Jenis Layanan',
+      fallback: 'Nama Bayi + Tanggal + Nama DPJP',
+      behavior: 'Mengikuti kunci periode CBGS Reguler'
+    },
+    {
+      modul: 'Berkas LUPIS (Sheet LUPIS)',
+      primer: 'No. SEP Kanonis + Jenis Layanan',
+      fallback: 'Jenis Layanan + Nama Pasien + Tgl Entry',
+      behavior: 'Simpan/Hapus/Kosongkan diblokir; Import & Sinkron Drive melewati baris terkunci'
+    },
+    {
+      modul: 'Obat Kronis (Sheet Obat_Kronis)',
+      primer: 'No. SEP Kanonis / No. Apotik',
+      fallback: 'No. Kartu + Tgl Entry Apotek Online',
+      behavior: 'Simpan/Hapus/Kosongkan diblokir; Import Rekap Kronis melewati baris terkunci'
+    },
+    {
+      modul: 'Arsip Surat Pengajuan',
+      primer: 'ID Arsip (ARS-...)',
+      fallback: 'Nomor Surat + Kategori + Periode (YYYY-MM)',
+      behavior: 'Simpan, ubah lampiran, dan hapus diblokir saat periode terkunci'
+    }
+  ];
+
+  function extractPeriodYmUI_(dateLike, noSep) {
+    const s = String(dateLike || '').trim();
+    const mIso = s.match(/^(\d{4})-(\d{2})/);
+    if (mIso) return mIso[1] + '-' + mIso[2];
+    const mId = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (mId) return mId[3] + '-' + String(parseInt(mId[2], 10)).padStart(2, '0');
+    const sepStr = String(noSep || '').trim().toUpperCase();
+    const mSep = sepStr.match(/^\d{4}[A-Z](\d{2})(\d{2})/);
+    if (mSep) {
+      const mo = parseInt(mSep[1], 10);
+      const yr = 2000 + parseInt(mSep[2], 10);
+      if (mo >= 1 && mo <= 12) return yr + '-' + String(mo).padStart(2, '0');
+    }
+    return '';
+  }
+
+  function formatPeriodYmLabelUI_(ym) {
+    const s = String(ym || '').trim();
+    const m = s.match(/^(\d{4})-(\d{2})$/);
+    if (!m) return s || '-';
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    return (months[parseInt(m[2], 10) - 1] || m[2]) + ' ' + m[1];
+  }
+
+  function evaluateDataLockStatusUI_(moduleScope, periodYm, isVerifiedRow) {
+    const locks = Array.isArray(allDataLocks) ? allDataLocks : [];
+    const scope = String(moduleScope || 'ALL').trim().toUpperCase();
+    const ym = String(periodYm || '').trim();
+    if (ym) {
+      for (let i = 0; i < locks.length; i++) {
+        const l = locks[i];
+        if (!l || !l.is_locked || l.lock_id === 'GLOBAL__VERIFIED_GUARD') continue;
+        if (l.period_ym === ym && (l.module_scope === 'ALL' || l.module_scope === scope)) {
+          return {
+            locked: true,
+            lockType: 'PERIOD',
+            periodYm: ym,
+            scopeLabel: LOCK_SCOPE_LABELS_UI_[l.module_scope] || l.module_scope,
+            reason: l.reason || ('Periode ' + formatPeriodYmLabelUI_(ym) + ' dikunci final'),
+            lockedBy: l.locked_by || 'Super Admin'
+          };
+        }
+      }
+    }
+    if (isVerifiedRow) {
+      for (let j = 0; j < locks.length; j++) {
+        const v = locks[j];
+        if (v && v.lock_id === 'GLOBAL__VERIFIED_GUARD' && v.is_locked) {
+          return {
+            locked: true,
+            lockType: 'VERIFIED',
+            periodYm: ym,
+            scopeLabel: LOCK_SCOPE_LABELS_UI_[scope] || scope,
+            reason: v.reason || 'Baris sudah berstatus [SUDAH VERIFIKASI BERKAS]',
+            lockedBy: v.locked_by || 'Super Admin'
+          };
+        }
+      }
+    }
+    return { locked: false, lockType: '', periodYm: ym, scopeLabel: LOCK_SCOPE_LABELS_UI_[scope] || scope, reason: '' };
+  }
+
+  function evaluateClaimItemLockUI_(item) {
+    if (!item) return { locked: false };
+    const st = String(item.sheetTarget || '').trim();
+    const modScope = st === 'Klaim_Pending_Tahap_2'
+      ? 'PENDING_2'
+      : ((st === 'Klaim_Pending' || item.is_pending_sheet) ? 'PENDING_1' : 'CBGS_REGULER');
+    const ym = extractPeriodYmUI_(item.tgl_acuan || item.tgl_pulang || item.tgl_registrasi, item.no_sep);
+    const verText = String(item.ket_tidak_lengkap || '') + ' ' + String(item.alasan_pending || '');
+    const isVer = /\[(?:SUDAH\s+VERIFIKASI\s+BERKAS|ISI\s+PDF\s+FIX)\]/i.test(verText);
+    return evaluateDataLockStatusUI_(modScope, ym, isVer);
+  }
+
+  function buildLockedAlertMessageUI_(evalRes) {
+    if (!evalRes || !evalRes.locked) return '';
+    if (evalRes.lockType === 'VERIFIED') {
+      return 'Data terkunci (Proteksi Berkas Terverifikasi): ' + evalRes.reason + '. Hanya Super Admin yang dapat membuka kunci melalui menu Alat & Drive -> Kunci Periode & Deteksi Data.';
+    }
+    return 'Data terkunci untuk periode ' + formatPeriodYmLabelUI_(evalRes.periodYm) + ' (' + evalRes.scopeLabel + '): ' + evalRes.reason + '. Hanya Super Admin yang dapat membuka kunci melalui menu Alat & Drive -> Kunci Periode & Deteksi Data.';
+  }
+
+  function callLockServerAction_(actionType, payload, onSuccess, onFailure) {
+    const reqPayload = Object.assign({}, payload || {}, {
+      actorRole: (currentUser && currentUser.role) ? currentUser.role : 'Viewer (Read-Only)',
+      actorUsername: (currentUser && (currentUser.username || currentUser.name)) ? (currentUser.username || currentUser.name) : 'admin'
+    });
+    const runDirect_ = function() {
+      const runner = google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && Array.isArray(res.locks)) allDataLocks = res.locks;
+          if (typeof onSuccess === 'function') onSuccess(res);
+        })
+        .withFailureHandler(function(err) {
+          const fallbackPayload = Object.assign({}, reqPayload, { _lockAction: actionType });
+          google.script.run
+            .withSuccessHandler(function(res2) {
+              if (res2 && Array.isArray(res2.locks)) allDataLocks = res2.locks;
+              if (typeof onSuccess === 'function') onSuccess(res2);
+            })
+            .withFailureHandler(function(err2) {
+              if (typeof onFailure === 'function') onFailure(err2 || err);
+            })
+            .saveObatKronisRecord(fallbackPayload);
+        });
+      if (actionType === 'GET') runner.getDataLocksData();
+      else if (actionType === 'SAVE') runner.saveDataLockRule(reqPayload);
+      else if (actionType === 'DELETE') runner.deleteDataLockRule(reqPayload);
+      else if (actionType === 'TOGGLE_VERIFIED') runner.toggleVerifiedRowGuardLock(reqPayload);
+    };
+    runDirect_();
+  }
+
+  function refreshDataLocksFromServer_(showFeedback) {
+    callLockServerAction_('GET', {}, function(res) {
+      if (res && Array.isArray(res.locks)) {
+        allDataLocks = res.locks;
+      }
+      renderKunciDataModal_();
+      if (showFeedback && typeof showToast === 'function') {
+        showToast('Daftar kunci periode berhasil diperbarui.', 'success');
+      }
+    }, function(err) {
+      if (showFeedback && typeof showInfoDialog === 'function') {
+        showInfoDialog('Gagal memuat daftar kunci data: ' + (err && err.message ? err.message : String(err)), 'Error');
+      }
+    });
+  }
+
+  function setKunciDataTab_(tabName) {
+    activeKunciDataTab_ = tabName === 'MATRIX' ? 'MATRIX' : 'LOCKS';
+    const pLocks = document.getElementById('lk-panel-LOCKS');
+    const pMatrix = document.getElementById('lk-panel-MATRIX');
+    const bLocks = document.getElementById('lk-tab-LOCKS');
+    const bMatrix = document.getElementById('lk-tab-MATRIX');
+    if (pLocks) pLocks.classList.toggle('d-none', activeKunciDataTab_ !== 'LOCKS');
+    if (pMatrix) pMatrix.classList.toggle('d-none', activeKunciDataTab_ !== 'MATRIX');
+    if (bLocks) bLocks.className = 'btn btn-sm fw-semibold px-3 ' + (activeKunciDataTab_ === 'LOCKS' ? 'btn-dark' : 'btn-outline-secondary');
+    if (bMatrix) bMatrix.className = 'btn btn-sm fw-semibold px-3 ' + (activeKunciDataTab_ === 'MATRIX' ? 'btn-dark' : 'btn-outline-secondary');
+  }
+
+  function bukaModalKunciData() {
+    const yrEl = document.getElementById('lk-input-year');
+    if (yrEl && yrEl.options.length === 0) {
+      const nowY = new Date().getFullYear();
+      for (let y = nowY + 1; y >= nowY - 3; y--) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = String(y);
+        if (y === nowY) opt.selected = true;
+        yrEl.appendChild(opt);
+      }
+    }
+    const moEl = document.getElementById('lk-input-month');
+    const fBulan = document.getElementById('filterBulan');
+    if (moEl && fBulan && fBulan.value && /^\d{2}$/.test(fBulan.value)) {
+      moEl.value = fBulan.value;
+    }
+    setKunciDataTab_('LOCKS');
+    renderKunciDataModal_();
+    const modalEl = document.getElementById('modalKunciData');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      modalKunciDataInstance_ = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalKunciDataInstance_.show();
+    }
+    refreshDataLocksFromServer_(false);
+  }
+
+  function renderKunciDataModal_() {
+    const isSuper = typeof isSuperAdminUser_ === 'function' && isSuperAdminUser_();
+    const formWrap = document.getElementById('lk-superadmin-form-wrap');
+    const roNotice = document.getElementById('lk-readonly-notice');
+    const btnToggleVer = document.getElementById('lk-btn-toggle-verified');
+    const verStatusText = document.getElementById('lk-verified-status-text');
+    if (formWrap) formWrap.classList.toggle('d-none', !isSuper);
+    if (roNotice) roNotice.classList.toggle('d-none', isSuper);
+
+    const locks = Array.isArray(allDataLocks) ? allDataLocks : [];
+    const verRule = locks.find(function(l) { return l && l.lock_id === 'GLOBAL__VERIFIED_GUARD'; });
+    const verActive = Boolean(verRule && verRule.is_locked);
+    if (verStatusText) {
+      verStatusText.textContent = verActive ? 'Aktif (Baris Terverifikasi Terkunci)' : 'Nonaktif';
+      verStatusText.className = 'small fw-semibold ' + (verActive ? 'text-success' : 'text-muted');
+    }
+    if (btnToggleVer) {
+      btnToggleVer.disabled = !isSuper;
+      btnToggleVer.textContent = verActive ? 'Nonaktifkan Proteksi' : 'Aktifkan Proteksi';
+      btnToggleVer.className = 'btn btn-sm fw-semibold px-3 ' + (verActive ? 'btn-outline-danger' : 'btn-dark');
+    }
+
+    const periodLocks = locks.filter(function(l) {
+      return l && l.is_locked && l.lock_id !== 'GLOBAL__VERIFIED_GUARD';
+    }).sort(function(a, b) {
+      return String(b.period_ym || '').localeCompare(String(a.period_ym || ''));
+    });
+
+    const tbody = document.getElementById('lk-locks-tbody');
+    if (tbody) {
+      if (periodLocks.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Belum ada periode yang dikunci. Seluruh modul terbuka untuk pembaruan data.</td></tr>';
+      } else {
+        tbody.innerHTML = periodLocks.map(function(l) {
+          const safeId = String(l.lock_id || '').replace(/'/g, "\\'");
+          const scopeLabel = LOCK_SCOPE_LABELS_UI_[l.module_scope] || l.module_scope || 'Semua Modul';
+          const actionHtml = isSuper
+            ? '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold" style="font-size:0.72rem;" onclick="bukaKunciDataRule_(\'' + safeId + '\')"><i class="fa-solid fa-lock-open me-1"></i>Buka Kunci</button>'
+            : '<span class="small text-muted">Khusus Super Admin</span>';
+          return '<tr>' +
+            '<td class="ps-3 fw-bold mono-num text-dark">' + formatPeriodYmLabelUI_(l.period_ym) + '<div class="text-muted fw-normal" style="font-size:0.7rem;">' + (l.period_ym || '') + '</div></td>' +
+            '<td class="fw-semibold text-dark">' + scopeLabel + '</td>' +
+            '<td class="text-muted">' + (l.reason || '-') + '</td>' +
+            '<td class="small text-muted mono-num">' + (l.locked_by || 'Super Admin') + ' &middot; ' + (l.locked_at || '-') + '</td>' +
+            '<td class="text-end pe-3">' + actionHtml + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+    }
+
+    const matrixBody = document.getElementById('lk-matrix-tbody');
+    if (matrixBody) {
+      matrixBody.innerHTML = ENTITY_DETECTION_MATRIX_UI_.map(function(row) {
+        return '<tr>' +
+          '<td class="ps-3 fw-semibold text-dark">' + row.modul + '</td>' +
+          '<td class="mono-num text-dark">' + row.primer + '</td>' +
+          '<td class="text-muted">' + row.fallback + '</td>' +
+          '<td class="pe-3 text-muted">' + row.behavior + '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    const footerEl = document.getElementById('lk-footer-summary');
+    if (footerEl) {
+      footerEl.textContent = periodLocks.length + ' periode terkunci · Proteksi Verifikasi: ' + (verActive ? 'Aktif' : 'Nonaktif') + ' · Antrean Server: Aktif';
+    }
+  }
+
+  function simpanAturanKunciData_() {
+    if (!(typeof isSuperAdminUser_ === 'function' && isSuperAdminUser_())) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin yang dapat mengunci periode data.', 'Akses Dibatasi');
+      return;
+    }
+    const year = document.getElementById('lk-input-year') ? document.getElementById('lk-input-year').value : '';
+    const month = document.getElementById('lk-input-month') ? document.getElementById('lk-input-month').value : '';
+    const modScope = document.getElementById('lk-input-module') ? document.getElementById('lk-input-module').value : 'ALL';
+    const reason = document.getElementById('lk-input-reason') ? document.getElementById('lk-input-reason').value.trim() : '';
+    const periodYm = year + '-' + month;
+    const btn = document.getElementById('lk-btn-add-lock');
+    if (btn) { btn.disabled = true; btn.textContent = '...'; }
+    callLockServerAction_('SAVE', {
+      module_scope: modScope,
+      period_ym: periodYm,
+      is_locked: true,
+      reason: reason || ('Periode ' + formatPeriodYmLabelUI_(periodYm) + ' dikunci final')
+    }, function(res) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Kunci'; }
+      if (res && res.success) {
+        if (document.getElementById('lk-input-reason')) document.getElementById('lk-input-reason').value = '';
+        renderKunciDataModal_();
+        if (typeof showToast === 'function') showToast(res.message || 'Periode berhasil dikunci.', 'success');
+      } else {
+        showInfoDialog((res && res.message) || 'Gagal mengunci periode.', 'Gagal');
+      }
+    }, function(err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Kunci'; }
+      showInfoDialog('Gagal mengunci periode: ' + (err && err.message ? err.message : String(err)), 'Error');
+    });
+  }
+
+  function bukaKunciDataRule_(lockId) {
+    if (!(typeof isSuperAdminUser_ === 'function' && isSuperAdminUser_())) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin yang dapat membuka kunci periode.', 'Akses Dibatasi');
+      return;
+    }
+    callLockServerAction_('DELETE', { lock_id: lockId }, function(res) {
+      if (res && res.success) {
+        renderKunciDataModal_();
+        if (typeof showToast === 'function') showToast(res.message || 'Kunci periode dibuka.', 'success');
+      } else {
+        showInfoDialog((res && res.message) || 'Gagal membuka kunci periode.', 'Gagal');
+      }
+    }, function(err) {
+      showInfoDialog('Gagal membuka kunci periode: ' + (err && err.message ? err.message : String(err)), 'Error');
+    });
+  }
+
+  function toggleKunciVerifikasiGlobal_() {
+    if (!(typeof isSuperAdminUser_ === 'function' && isSuperAdminUser_())) {
+      showInfoDialog('Akses ditolak: Hanya Super Admin yang dapat mengubah proteksi berkas terverifikasi.', 'Akses Dibatasi');
+      return;
+    }
+    const locks = Array.isArray(allDataLocks) ? allDataLocks : [];
+    const curRule = locks.find(function(l) { return l && l.lock_id === 'GLOBAL__VERIFIED_GUARD'; });
+    const nextEnabled = !(curRule && curRule.is_locked);
+    callLockServerAction_('TOGGLE_VERIFIED', { enabled: nextEnabled }, function(res) {
+      if (res && res.success) {
+        renderKunciDataModal_();
+        if (typeof showToast === 'function') showToast(res.message || 'Status proteksi diperbarui.', 'success');
+      } else {
+        showInfoDialog((res && res.message) || 'Gagal memperbarui proteksi.', 'Gagal');
+      }
+    }, function(err) {
+      showInfoDialog('Gagal memperbarui proteksi: ' + (err && err.message ? err.message : String(err)), 'Error');
+    });
   }
 
   window.__casemixAppBooted = true;
