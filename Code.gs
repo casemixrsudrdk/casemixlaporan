@@ -17172,10 +17172,25 @@ function migrasiSemuaKeSupabase() {
     'jenis_kelamin', 'tanggal_lahir', 'usia_pasien'
   ], false);
 
+  kirimSheetKeSupabase_(ss, 'Klaim_Pending_Tahap_2', 'klaim_pending_tahap_2', [
+    'no_sep', 'nama_pasien', 'no_rm', 'jenis_layanan', 'hak_kelas', 'nama_ruangan',
+    'nomor_kamar', 'kelas_rawat', 'tanggal_registrasi', 'tanggal_pulang',
+    'tanggal_acuan_klaim', 'nama_dpjp', 'icd_10', 'icd_9', 'tarif_inacbg',
+    'status_pending', 'alasan_pending', 'rujuk_eksternal', 'status_awal',
+    'link_gdrive', 'status_akhir', 'rs_rujukan', 'tindak_lanjut',
+    'jenis_kelamin', 'tanggal_lahir', 'usia_pasien'
+  ], false);
+
   syncTimelineSheetToSupabase_(ss);
 
   Logger.log('=== MIGRASI SELESAI ===');
   return { success: true, ok: true };
+}
+
+function syncPendingTahap2ToSupabase() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  syncSheetsToSupabaseAfterMutation_(ss, [SHEET_PENDING_2]);
+  return { success: true, ok: true, sheet: SHEET_PENDING_2, table: 'klaim_pending_tahap_2' };
 }
 
 function syncTimelineSheetToSupabase_(ss, preloadedTasks) {

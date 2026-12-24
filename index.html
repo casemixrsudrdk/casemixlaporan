@@ -4475,10 +4475,42 @@
       pendingRows.forEach(function(r, idx) { pushPendingTuple(r, idx + 2, 'Klaim_Pending'); });
       pending2Rows.forEach(function(r, idx) { pushPendingTuple(r, idx + 2, 'Klaim_Pending_Tahap_2'); });
 
+      // Pastikan jika ada baris di Rawat_Inap/Rawat_Jalan yang berstatus PENDING (tanpa entri di tabel pending), tetap masuk riwayat pending
+      const seenSbHistKeys = {};
+      for (let h0 = 0; h0 < packedPendingHistory.length; h0++) {
+        const ht0 = packedPendingHistory[h0];
+        if (!ht0) continue;
+        const hStage0 = (Number(ht0[3] || 0) & 64) ? 'Tahap_2' : 'Tahap_1';
+        const hSep0 = extractCanonSepSb_(ht0[2]);
+        const hKey0 = hSep0 ? (hStage0 + '|SEP|' + hSep0) : (hStage0 + '|RM|' + String(ht0[5] || '') + '|' + String(ht0[16] || ht0[14] || ''));
+        seenSbHistKeys[hKey0] = true;
+      }
+      for (let r0 = 0; r0 < packedRows.length; r0++) {
+        const rt0 = packedRows[r0];
+        if (!rt0) continue;
+        const rf0 = Number(rt0[3] || 0);
+        const rStatus0 = String(dict[rt0[25]] || '').toUpperCase();
+        const rAlasan0 = String(dict[rt0[21]] || '');
+        const isPendLike0 = Boolean((rf0 & 2) || (rf0 & 16) || (rf0 & 64) || rStatus0 === 'PENDING');
+        if (!isPendLike0) continue;
+        const isT2Alasan0 = /\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(rAlasan0);
+        if (isT2Alasan0 && !(rf0 & 64)) {
+          rt0[3] = rf0 | 64 | 16;
+        }
+        const hStageR = (Number(rt0[3] || 0) & 64) ? 'Tahap_2' : 'Tahap_1';
+        const hSepR = extractCanonSepSb_(rt0[2]);
+        const hKeyR = hSepR ? (hStageR + '|SEP|' + hSepR) : (hStageR + '|RM|' + String(rt0[5] || '') + '|' + String(rt0[16] || rt0[14] || ''));
+        if (!seenSbHistKeys[hKeyR]) {
+          seenSbHistKeys[hKeyR] = true;
+          packedPendingHistory.push(rt0.slice());
+        }
+      }
+
       return {
         v: 2,
         syncedAt: new Date().toISOString(),
         total: packedRows.length,
+        sbPending2Count: pending2Rows.length,
         dict: dict,
         roomDb: [],
         timelineTasks: tlRes.tasks || [],
@@ -4889,11 +4921,113 @@
             console.warn('sbGetClaimDataCompact warning:', eSb);
             return null;
           }),
-          fetchMasterSheetCompact_(forceSyncFromSheets ? 45000 : 12000)
+          fetchMasterSheetCompact_(forceSyncFromSheets ? 60000 : 25000)
         ]);
 
-        if (!sbPayload && gasPayload) return gasPayload;
-        if (!gasPayload) return sbPayload;
+        const triggerPendingTahap2AutoBackfill_ = function(targetPayload) {
+          if (!targetPayload || !window.db || window.__SB_PENDING2_BACKFILL_IN_FLIGHT__) return;
+          const dictRef = Array.isArray(targetPayload.dict) ? targetPayload.dict : [''];
+          const histList = Array.isArray(targetPayload.pendingHistoryRows) ? targetPayload.pendingHistoryRows : [];
+          const getDictStr_ = function(idx) {
+            if (typeof idx === 'number') return String(dictRef[idx] || '');
+            return (idx !== undefined && idx !== null) ? String(idx) : '';
+          };
+          const extractCanonSepBf_ = function(rawSep) {
+            const s = String(rawSep || '').trim().toUpperCase().replace(/\s+/g, '');
+            if (!s || s === '-') return '';
+            const m = s.match(/\d{4}[A-Z]\d{3}\d{4}[A-Z]\d{6}/);
+            return m ? m[0] : s;
+          };
+          const t2TuplesToBackfill = histList.filter(function(ht) {
+            if (!ht) return false;
+            const sh = getDictStr_(ht[1]);
+            const al = getDictStr_(ht[21]);
+            return sh === 'Klaim_Pending_Tahap_2' || Boolean(Number(ht[3] || 0) & 64) || /\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(al);
+          });
+          const sbT2Count = Number((sbPayload && sbPayload.sbPending2Count) || targetPayload.sbPending2Count || 0);
+          if (t2TuplesToBackfill.length === 0 || sbT2Count >= t2TuplesToBackfill.length) return;
+
+          window.__SB_PENDING2_BACKFILL_IN_FLIGHT__ = true;
+          (async function() {
+            try {
+              const { data: existingT2, error: errCheckT2 } = await window.db
+                .from('klaim_pending_tahap_2')
+                .select('no_sep');
+              if (errCheckT2) {
+                console.warn('Auto-backfill klaim_pending_tahap_2 check warning:', errCheckT2.message || errCheckT2);
+                return;
+              }
+              const existingSepSet = {};
+              (existingT2 || []).forEach(function(er) {
+                const cs = extractCanonSepBf_(er && er.no_sep);
+                if (cs) existingSepSet[cs] = true;
+              });
+              const rowsToInsert = [];
+              const seenInsertSep = {};
+              for (let b = 0; b < t2TuplesToBackfill.length; b++) {
+                const bt = t2TuplesToBackfill[b];
+                const rawSepB = String(bt[2] || '').trim();
+                const canonSepB = extractCanonSepBf_(rawSepB);
+                if (canonSepB && (existingSepSet[canonSepB] || seenInsertSep[canonSepB])) continue;
+                if (canonSepB) seenInsertSep[canonSepB] = true;
+                const bFlags = Number(bt[3] || 0) || 0;
+                const isPendFlagB = Boolean(bFlags & 2);
+                const isRujukFlagB = Boolean(bFlags & 4);
+                const isCodedFlagB = Boolean(bFlags & 8);
+                rowsToInsert.push({
+                  no_sep: rawSepB || '-',
+                  nama_pasien: String(bt[4] || '').trim(),
+                  no_rm: String(bt[5] || '').trim(),
+                  jenis_layanan: getDictStr_(bt[9]) || 'Rawat Jalan',
+                  hak_kelas: getDictStr_(bt[10]) || '-',
+                  nama_ruangan: getDictStr_(bt[12]) || '-',
+                  nomor_kamar: getDictStr_(bt[13]) || '-',
+                  kelas_rawat: getDictStr_(bt[11]) || '-',
+                  tanggal_registrasi: String(bt[14] || '').trim(),
+                  tanggal_pulang: String(bt[15] || '').trim(),
+                  tanggal_acuan_klaim: String(bt[16] || bt[15] || bt[14] || '').trim(),
+                  nama_dpjp: getDictStr_(bt[17]) || '-',
+                  icd_10: getDictStr_(bt[18]) || '-',
+                  icd_9: getDictStr_(bt[19]) || '-',
+                  tarif_inacbg: Number(bt[20] || 0) || 0,
+                  status_pending: isPendFlagB ? 'Ya' : 'Tidak',
+                  alasan_pending: getDictStr_(bt[21]) || '',
+                  rujuk_eksternal: isRujukFlagB ? 'Ya' : 'Tidak',
+                  status_awal: isCodedFlagB ? 'Sudah' : 'Belum',
+                  link_gdrive: String(bt[24] || '').trim(),
+                  status_akhir: getDictStr_(bt[25]) || (isPendFlagB ? 'PENDING' : 'BELUM LENGKAP'),
+                  rs_rujukan: getDictStr_(bt[22]) || '',
+                  tindak_lanjut: getDictStr_(bt[23]) || 'Pulang',
+                  jenis_kelamin: String(bt[6] || '').trim(),
+                  tanggal_lahir: String(bt[7] || '').trim(),
+                  usia_pasien: String(bt[8] || '').trim()
+                });
+              }
+              const batchSize = 100;
+              for (let stIdx = 0; stIdx < rowsToInsert.length; stIdx += batchSize) {
+                const sliceRows = rowsToInsert.slice(stIdx, stIdx + batchSize);
+                const { error: errInsT2 } = await window.db.from('klaim_pending_tahap_2').insert(sliceRows);
+                if (errInsT2) {
+                  console.warn('Auto-backfill klaim_pending_tahap_2 insert warning:', errInsT2.message || errInsT2);
+                  break;
+                }
+              }
+            } catch (eBackfillT2) {
+              console.warn('Auto-backfill klaim_pending_tahap_2 warning:', eBackfillT2);
+            } finally {
+              window.__SB_PENDING2_BACKFILL_IN_FLIGHT__ = false;
+            }
+          })();
+        };
+
+        if (!sbPayload && gasPayload) {
+          triggerPendingTahap2AutoBackfill_(gasPayload);
+          return gasPayload;
+        }
+        if (!gasPayload) {
+          triggerPendingTahap2AutoBackfill_(sbPayload);
+          return sbPayload;
+        }
 
         // Rekonsiliasi Dual-Source: pastikan tautan PDF (link_gdrive), tarif, koding, status_akhir, serta seluruh baris
         // baru / Pending Tahap 2 (Klaim_Pending_Tahap_2) dari Master Google Sheets otomatis digabungkan ke dashboard
@@ -4936,6 +5070,11 @@
               } else {
                 copy[slot] = 0;
               }
+            }
+            const reSheet = getSbStr(copy[1]);
+            const reAlasan = getSbStr(copy[21]);
+            if (reSheet === 'Klaim_Pending_Tahap_2' || /\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(reAlasan)) {
+              copy[3] = (Number(copy[3] || 0) || 0) | 16 | 64;
             }
             copy[34] = Number(attachedSbId || copy[34] || 0) || 0;
             return copy;
@@ -5128,24 +5267,31 @@
           }
           sbPayload.total = sbPayload.rows.length;
 
-          // Gabungkan riwayat pending (Tahap 1 + Tahap 2) dari Master Google Sheets & Supabase tanpa duplikasi
+          // Gabungkan riwayat pending (Tahap 1 + Tahap 2) dari Master Google Sheets, Supabase, & seluruh baris PENDING di sbPayload.rows
           const mergedPendingHist = [];
           const seenHistKey = {};
-          const buildHistKey_ = function(shName, rawSep, rawRm, rawDate) {
+          const resolveTupleStageSheet_ = function(shName, flagsVal, alasanStr) {
+            if (shName === 'Klaim_Pending_Tahap_2' || (Number(flagsVal || 0) & 64) || /\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(String(alasanStr || ''))) {
+              return 'Klaim_Pending_Tahap_2';
+            }
+            return 'Klaim_Pending';
+          };
+          const buildHistKey_ = function(stageSheet, rawSep, rawRm, rawDate) {
             const cSep = extractCanonSepRec_(rawSep);
-            if (cSep) return shName + '|SEP|' + cSep;
-            return shName + '|RM|' + String(rawRm || '').trim() + '|' + String(rawDate || '').trim();
+            if (cSep) return stageSheet + '|SEP|' + cSep;
+            return stageSheet + '|RM|' + String(rawRm || '').trim() + '|' + String(rawDate || '').trim();
           };
           if (Array.isArray(gasPayload.pendingHistoryRows) && gasPayload.pendingHistoryRows.length > 0) {
             for (let gh = 0; gh < gasPayload.pendingHistoryRows.length; gh++) {
               const ght = gasPayload.pendingHistoryRows[gh];
               if (!ght) continue;
               const ghSheet = getGasStr(ght[1]);
-              const ghKey = buildHistKey_(ghSheet, ght[2], ght[5], ght[16] || ght[15] || ght[14]);
+              const ghStageSheet = resolveTupleStageSheet_(ghSheet, ght[3], getGasStr(ght[21]));
+              const ghKey = buildHistKey_(ghStageSheet, ght[2], ght[5], ght[16] || ght[15] || ght[14]);
               if (seenHistKey[ghKey]) continue;
               seenHistKey[ghKey] = true;
               const ghCanonSep = extractCanonSepRec_(ght[2]);
-              const knownHistId = (ghSheet && ghCanonSep) ? (sbIdBySheetSep[ghSheet + '|SEP|' + ghCanonSep] || 0) : 0;
+              const knownHistId = (ghStageSheet && ghCanonSep) ? (sbIdBySheetSep[ghStageSheet + '|SEP|' + ghCanonSep] || 0) : 0;
               const reHist = reinternGasTupleToSb_(ght, knownHistId);
               if (reHist) mergedPendingHist.push(reHist);
             }
@@ -5154,12 +5300,44 @@
             const sht = sbHistSeed[shIdx];
             if (!sht) continue;
             const shSheet = getSbStr(sht[1]);
-            const shKey = buildHistKey_(shSheet, sht[2], sht[5], sht[16] || sht[15] || sht[14]);
+            const shStageSheet = resolveTupleStageSheet_(shSheet, sht[3], getSbStr(sht[21]));
+            const shKey = buildHistKey_(shStageSheet, sht[2], sht[5], sht[16] || sht[15] || sht[14]);
             if (seenHistKey[shKey]) continue;
             seenHistKey[shKey] = true;
             mergedPendingHist.push(sht);
           }
+          // Jaring pengaman: setiap baris PENDING / Klaim_Pending_Tahap_2 yang hadir di sbPayload.rows WAJIB ada di mergedPendingHist
+          for (let rIdx = 0; rIdx < sbPayload.rows.length; rIdx++) {
+            const rt = sbPayload.rows[rIdx];
+            if (!rt) continue;
+            const rSheet = getSbStr(rt[1]);
+            const rFlags = Number(rt[3] || 0) || 0;
+            const rStatus = getSbStr(rt[25]).trim().toUpperCase();
+            const rAlasan = getSbStr(rt[21]);
+            const isPendRow = Boolean(
+              rSheet === 'Klaim_Pending' ||
+              rSheet === 'Klaim_Pending_Tahap_2' ||
+              (rFlags & 16) ||
+              (rFlags & 64) ||
+              (rFlags & 2) ||
+              rStatus === 'PENDING'
+            );
+            if (!isPendRow) continue;
+            const rStageSheet = resolveTupleStageSheet_(rSheet, rFlags, rAlasan);
+            const rKey = buildHistKey_(rStageSheet, rt[2], rt[5], rt[16] || rt[15] || rt[14]);
+            if (seenHistKey[rKey]) continue;
+            seenHistKey[rKey] = true;
+            const histCopy = rt.slice();
+            if (rStageSheet === 'Klaim_Pending_Tahap_2') {
+              histCopy[1] = internSbStr('Klaim_Pending_Tahap_2');
+              histCopy[3] = rFlags | 16 | 64;
+            }
+            mergedPendingHist.push(histCopy);
+          }
           sbPayload.pendingHistoryRows = mergedPendingHist;
+
+          // Auto-backfill ke Supabase tabel klaim_pending_tahap_2 jika Sheets memiliki baris Tahap 2 yang belum masuk Supabase
+          triggerPendingTahap2AutoBackfill_(sbPayload);
 
           if (Array.isArray(gasPayload.roomDb) && gasPayload.roomDb.length > 0) {
             sbPayload.roomDb = gasPayload.roomDb;
@@ -12025,7 +12203,9 @@
   }
   function getPendingStageCodeUI_(item) {
     if (!item) return 'Tahap_1';
-    if (item.tahap_pending === 'Tahap_2' || item.sheetTarget === 'Klaim_Pending_Tahap_2') return 'Tahap_2';
+    const tp = String(item.tahap_pending || '').trim().toUpperCase();
+    if (tp === 'TAHAP_2' || item.sheetTarget === 'Klaim_Pending_Tahap_2') return 'Tahap_2';
+    if (/\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(String(item.alasan_pending || ''))) return 'Tahap_2';
     return 'Tahap_1';
   }
   let chart10Instance = null;
@@ -19469,7 +19649,7 @@
         };
       }
       const isCreateNewPend = !pendRow && Boolean(regRow);
-      const isTahap2Match = Boolean(pendRow && (pendRow.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(pendRow) === 'TAHAP_2'));
+      const isTahap2Match = Boolean(pendRow && (pendRow.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(pendRow) === 'Tahap_2'));
       const pendTargetSheetName = isTahap2Match ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending';
       const acuan = refRow.tgl_acuan || (refRow.jenis_rawat === 'Rawat Inap' ? (refRow.tgl_pulang || refRow.tgl_registrasi) : refRow.tgl_registrasi) || '';
       const tahun = acuan ? acuan.substring(0, 4) : String(new Date().getFullYear());
@@ -20531,7 +20711,7 @@
     if (btnUpload) btnUpload.disabled = false;
 
     const isPend = Boolean(d.is_pending_sheet || isPendingSheetTargetUI_(d.sheetTarget) || d.status_pending === 'Ya');
-    const resolvedPendSheetName = (d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'TAHAP_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending';
+    const resolvedPendSheetName = (d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'Tahap_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending';
     const sheetLabel = isPend ? ('Sheet ' + resolvedPendSheetName) : ('Sheet ' + (d.sheetTarget || (d.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan')));
     document.getElementById('cekPdfHeaderTitle').innerText = (d.nama_pasien || '-') + ' · SEP: ' + (d.no_sep || '-');
     document.getElementById('cekPdfHeaderSubtitle').innerText = sheetLabel + ' · Tgl Acuan: ' + (d.tgl_acuan || '-') + ' · RM: ' + (d.no_rm || '-');
@@ -20669,7 +20849,7 @@
     const sepName = (d.no_sep && d.no_sep !== '-') ? (d.no_sep + '.pdf') : ('RM_' + (d.no_rm || 'Pasien') + '.pdf');
 
     if (isPend) {
-      const tahapLabelFolder = (d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'TAHAP_2') ? 'Tahap_2' : 'Tahap_1';
+      const tahapLabelFolder = (d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'Tahap_2') ? 'Tahap_2' : 'Tahap_1';
       box.innerHTML = '<i class="fa-solid fa-folder-tree text-warning me-1"></i><b>Folder Pending (6-Tier):</b> Pending / ' +
         escapeHtmlUI(yearStr + ' / ' + monthFolder + ' / ' + tahapLabelFolder + ' / ' + layananFolder + ' / ' + tglAcuan + ' / ' + sepName);
     } else {
@@ -20750,7 +20930,7 @@
       eligibleToVerify.forEach(function(d) {
         const isPend = Boolean(d.is_pending_sheet || isPendingSheetTargetUI_(d.sheetTarget) || d.status_pending === 'Ya');
         const resolvedSheet = isPend
-          ? ((d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'TAHAP_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending')
+          ? ((d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'Tahap_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending')
           : (d.sheetTarget || (d.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan'));
         d.pdf_verified_berkas = true;
         if (isPend) {
@@ -20877,7 +21057,7 @@
 
     const isPend = Boolean(d.is_pending_sheet || isPendingSheetTargetUI_(d.sheetTarget) || d.status_pending === 'Ya');
     const resolvedSheet = isPend
-      ? ((d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'TAHAP_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending')
+      ? ((d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'Tahap_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending')
       : (d.sheetTarget || (d.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan'));
     const hasLink = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
     const hasKoding = d.koding === 'Sudah' || (d.icd_10 && d.icd_10 !== '-');
@@ -21020,7 +21200,7 @@
 
     const isPend = Boolean(d.is_pending_sheet || isPendingSheetTargetUI_(d.sheetTarget) || d.status_pending === 'Ya');
     const resolvedSheet = isPend
-      ? ((d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'TAHAP_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending')
+      ? ((d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'Tahap_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending')
       : (d.sheetTarget || (d.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan'));
 
     const reader = new FileReader();
@@ -21206,10 +21386,11 @@
             status_akhir: getS(t[25], '')
           };
           if (t[26]) obj.parent_sep = String(t[26]);
-          if (isPendingSheetFlag || isPendingSheetTargetUI_(stTarget)) {
+          const isTahap2Reason = /\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(obj.alasan_pending || '');
+          if (isPendingSheetFlag || isPendingSheetTargetUI_(stTarget) || isTahap2Flag || isTahap2Reason) {
             obj.is_pending_sheet = true;
             obj.is_revised_pending = isRevisedPendingFlag;
-            obj.tahap_pending = (isTahap2Flag || stTarget === 'Klaim_Pending_Tahap_2') ? 'Tahap_2' : 'Tahap_1';
+            obj.tahap_pending = (isTahap2Flag || stTarget === 'Klaim_Pending_Tahap_2' || isTahap2Reason) ? 'Tahap_2' : 'Tahap_1';
           }
           if (t[28]) obj.reguler_row_number = Number(t[28]) || 0;
           if (t[29]) obj.reguler_sheet_target = getS(t[29], '');
@@ -21227,9 +21408,29 @@
       };
 
       const unpackedClaims = unpackTupleArray_(res.rows);
-      const unpackedPendingHistory = Array.isArray(res.pendingHistoryRows)
+      const rawUnpackedHistory = Array.isArray(res.pendingHistoryRows)
         ? unpackTupleArray_(res.pendingHistoryRows)
-        : unpackedClaims.filter(function(r) { return Boolean(r.is_pending_sheet || isPendingSheetTargetUI_(r.sheetTarget) || r.status_pending === 'Ya'); });
+        : [];
+      const unpackedPendingHistory = [];
+      const seenUnpackedHist = {};
+      const pushUnpackedHist_ = function(item) {
+        if (!item) return;
+        const stg = getPendingStageCodeUI_(item);
+        const sep = String(item.no_sep || '').trim().toUpperCase().replace(/\s+/g, '');
+        const key = (sep && sep !== '-')
+          ? (stg + '|SEP|' + sep)
+          : (stg + '|RM|' + String(item.no_rm || '').trim() + '|' + String(item.tgl_acuan || item.tgl_registrasi || '').trim());
+        if (seenUnpackedHist[key]) return;
+        seenUnpackedHist[key] = true;
+        unpackedPendingHistory.push(item);
+      };
+      for (let hi = 0; hi < rawUnpackedHistory.length; hi++) pushUnpackedHist_(rawUnpackedHistory[hi]);
+      for (let ci = 0; ci < unpackedClaims.length; ci++) {
+        const cr = unpackedClaims[ci];
+        if (cr && (cr.is_pending_sheet || isPendingSheetTargetUI_(cr.sheetTarget) || cr.status_pending === 'Ya' || cr.status_akhir === 'PENDING' || cr.tahap_pending === 'Tahap_2')) {
+          pushUnpackedHist_(cr);
+        }
+      }
 
       if (Array.isArray(res.roomDb) && typeof setActiveRoomDatabaseRulesUI === 'function') {
         setActiveRoomDatabaseRulesUI(res.roomDb);
@@ -24059,7 +24260,7 @@
       const isBayiSehat = isRowBayiSehatUI_(d);
       const isKonsul = !isBayiSehat && isKonsulRow(d.no_sep, d.nama_pasien, d.jenis_rawat);
       const isPendingSheetRow = (isPendingSheetTargetUI_(d.sheetTarget) || Boolean(d.is_pending_sheet));
-      const isTahap2RowUI = isPendingSheetRow && (d.sheetTarget === "Klaim_Pending_Tahap_2" || getPendingStageCodeUI_(d) === 'TAHAP_2');
+      const isTahap2RowUI = isPendingSheetRow && (d.sheetTarget === "Klaim_Pending_Tahap_2" || getPendingStageCodeUI_(d) === 'Tahap_2');
       const pendSheetLabelUI = isTahap2RowUI ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending';
       const isRevisedPendingRow = isPendingSheetRow && d.status_pending !== "Ya";
 
@@ -24534,7 +24735,7 @@
       document.getElementById('drive_bulan_folder').value = 'AUTO';
     }
     if (document.getElementById('drive_tahap_pending')) {
-      document.getElementById('drive_tahap_pending').value = (item.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(item) === 'TAHAP_2') ? 'Tahap_2' : 'AUTO';
+      document.getElementById('drive_tahap_pending').value = (item.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(item) === 'Tahap_2') ? 'Tahap_2' : 'AUTO';
     }
     toggleKetTidakLengkap();
     aturHakAksesForm(isRevisiPending || item.status_pending === 'Ya' || isFromPendingSheet);
@@ -24542,7 +24743,7 @@
     const mb = document.querySelector('#modalSEP .modal-body');
     if (mb) mb.scrollTop = 0;
 
-    const modalPendSheetName = (item.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(item) === 'TAHAP_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending';
+    const modalPendSheetName = (item.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(item) === 'Tahap_2') ? 'Klaim_Pending_Tahap_2' : 'Klaim_Pending';
     document.getElementById('modalTitle').innerText = isViewerUser_()
       ? ('Detail Berkas Klaim (Viewer / Read-Only): ' + item.nama_pasien)
       : (isRevisiPending
@@ -25794,7 +25995,7 @@
       let kategoriBaris = 'SEP Utama (Reguler)';
       if (isKonsul) kategoriBaris = 'Konsul Internal (2 DPJP)';
       else if (isBayiSehat) kategoriBaris = 'Bayi Sehat (BY)';
-      else if (isPendingSheet) kategoriBaris = (d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'TAHAP_2') ? 'Sheet Klaim_Pending_Tahap_2' : 'Sheet Klaim_Pending';
+      else if (isPendingSheet) kategoriBaris = (d.sheetTarget === 'Klaim_Pending_Tahap_2' || getPendingStageCodeUI_(d) === 'Tahap_2') ? 'Sheet Klaim_Pending_Tahap_2' : 'Sheet Klaim_Pending';
 
       const hasPdf = Boolean(d.link && String(d.link).trim() !== '' && String(d.link).trim() !== '-');
       const statusPdfTxt = hasPdf ? 'Ada PDF' : (isBayiSehat ? 'Cukup Koding (Tanpa PDF)' : 'Belum Ada');
@@ -39258,11 +39459,30 @@
   // =========================================================================================
   function getPeriodFilteredPendingHistoryUI_(stageFilter) {
     const stageMode = String(stageFilter || 'ALL').toUpperCase();
-    const basePool = (Array.isArray(allPendingHistory) && allPendingHistory.length > 0)
-      ? allPendingHistory
-      : (allData || []).filter(function(r) {
-          return Boolean(r && (r.is_pending_sheet || isPendingSheetTargetUI_(r.sheetTarget) || r.status_pending === 'Ya'));
-        });
+    const basePool = [];
+    const seenPoolKey = {};
+    const addPoolRow_ = function(r) {
+      if (!r) return;
+      const stg = getPendingStageCodeUI_(r);
+      const sep = String(r.no_sep || '').trim().toUpperCase().replace(/\s+/g, '');
+      const key = (sep && sep !== '-')
+        ? (stg + '|SEP|' + sep)
+        : (stg + '|RM|' + String(r.no_rm || '').trim() + '|' + String(r.tgl_acuan || r.tgl_registrasi || '').trim());
+      if (seenPoolKey[key]) return;
+      seenPoolKey[key] = true;
+      basePool.push(r);
+    };
+    if (Array.isArray(allPendingHistory)) {
+      for (let h = 0; h < allPendingHistory.length; h++) addPoolRow_(allPendingHistory[h]);
+    }
+    if (Array.isArray(allData)) {
+      for (let a = 0; a < allData.length; a++) {
+        const ar = allData[a];
+        if (ar && (ar.is_pending_sheet || isPendingSheetTargetUI_(ar.sheetTarget) || ar.status_pending === 'Ya' || ar.status_akhir === 'PENDING' || ar.tahap_pending === 'Tahap_2')) {
+          addPoolRow_(ar);
+        }
+      }
+    }
 
     const layanan = document.getElementById('filterLayanan') ? document.getElementById('filterLayanan').value : 'ALL';
     const fHari = document.getElementById('filterHari') ? document.getElementById('filterHari').value : 'ALL';
