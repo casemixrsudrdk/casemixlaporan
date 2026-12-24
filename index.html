@@ -4273,10 +4273,14 @@
 
     // 3. Tarik Data Klaim Kompak (Format Identik dengan getClaimDataCompact di Code.gs)
     async function sbGetClaimDataCompact() {
-      const [inapRows, jalanRows, pendingRows, tlRes] = await Promise.all([
+      const [inapRows, jalanRows, pendingRows, pending2Rows, tlRes] = await Promise.all([
         fetchAllRows('rawat_inap'),
         fetchAllRows('rawat_jalan'),
         fetchAllRows('klaim_pending'),
+        fetchAllRows('klaim_pending_tahap_2').catch(function(eP2) {
+          console.warn('Supabase klaim_pending_tahap_2 info (belum dibuat / kosong):', eP2 && eP2.message ? eP2.message : eP2);
+          return [];
+        }),
         sbGetTimelineKerja().catch(function() { return { tasks: [] }; })
       ]);
 
@@ -4293,8 +4297,16 @@
       }
 
       const packedRows = [];
+      const packedPendingHistory = [];
+      const rowIdxByCanonSep = {};
+      const extractCanonSepSb_ = function(rawSep) {
+        const s = String(rawSep || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (!s || s === '-') return '';
+        const m = s.match(/\d{4}[A-Z]\d{3}\d{4}[A-Z]\d{6}/);
+        return m ? m[0] : s;
+      };
 
-      function pushTuple(r, sheetRowNum, sheetTarget, isPendingSheet) {
+      function buildTuple(r, sheetRowNum, sheetTarget, isPendingSheet) {
         const noSep = (r.no_sep && r.no_sep !== '-') ? String(r.no_sep) : '';
         const nama = String(r.nama_pasien || '');
         const isBayi = !noSep && /\b(BY|BAYI)\b/i.test(nama);
@@ -4302,6 +4314,7 @@
         const isRujuk = String(r.rujuk_eksternal || '').toLowerCase() === 'ya';
         const isCoded = String(r.status_awal || r.status_koding || '').toLowerCase() === 'sudah' || (r.icd_10 && r.icd_10 !== '-');
         const isRevised = isPendingSheet && !isPending;
+        const isTahap2 = sheetTarget === 'Klaim_Pending_Tahap_2';
 
         const flags =
           (isBayi ? 1 : 0) |
@@ -4309,7 +4322,8 @@
           (isRujuk ? 4 : 0) |
           (isCoded ? 8 : 0) |
           (isPendingSheet ? 16 : 0) |
-          (isRevised ? 32 : 0);
+          (isRevised ? 32 : 0) |
+          (isTahap2 ? 64 : 0);
 
         const rawJenisLayanan = String(r.jenis_layanan || '').trim();
         const isIgdService = /^(?:igd|ugd|igd\s*\/\s*umum|instalasi\s*gawat\s*darurat|unit\s*gawat\s*darurat|gawat\s*darurat)$/i.test(rawJenisLayanan);
@@ -4360,7 +4374,7 @@
           effectiveStatusAkhir = 'LENGKAP';
         }
 
-        const tuple = [
+        return [
           Number(sheetRowNum || 0),
           internStr(sheetTarget),
           noSep,
@@ -4397,12 +4411,69 @@
           '',
           Number(r.id || 0)
         ];
-        packedRows.push(tuple);
       }
 
-      inapRows.forEach(function(r, idx) { pushTuple(r, idx + 2, 'Rawat_Inap', false); });
-      jalanRows.forEach(function(r, idx) { pushTuple(r, idx + 2, 'Rawat_Jalan', false); });
-      pendingRows.forEach(function(r, idx) { pushTuple(r, idx + 2, 'Klaim_Pending', true); });
+      function pushRegularTuple(r, sheetRowNum, sheetTarget) {
+        const tuple = buildTuple(r, sheetRowNum, sheetTarget, false);
+        const sepKey = extractCanonSepSb_(tuple[2]);
+        const idx = packedRows.length;
+        packedRows.push(tuple);
+        if (sepKey && rowIdxByCanonSep[sepKey] === undefined) {
+          rowIdxByCanonSep[sepKey] = idx;
+        }
+      }
+
+      function pushPendingTuple(r, sheetRowNum, sheetTarget) {
+        const histTuple = buildTuple(r, sheetRowNum, sheetTarget, true);
+        packedPendingHistory.push(histTuple);
+
+        const sepKey = extractCanonSepSb_(histTuple[2]);
+        const existingIdx = sepKey ? rowIdxByCanonSep[sepKey] : undefined;
+        if (existingIdx !== undefined && packedRows[existingIdx]) {
+          const base = packedRows[existingIdx];
+          const baseFlags = Number(base[3] || 0);
+          const baseIsPend = Boolean(baseFlags & 16);
+          const merged = histTuple.slice();
+          if (!baseIsPend) {
+            merged[28] = Number(base[0] || 0) || 0;
+            merged[29] = base[1];
+            merged[30] = Number(base[20] || 0) || 0;
+            merged[31] = base[18];
+            merged[32] = base[19];
+            merged[33] = String(base[24] || '');
+          } else {
+            merged[28] = Number(base[28] || 0) || 0;
+            merged[29] = base[29] || 0;
+            merged[30] = Number(base[30] || 0) || 0;
+            merged[31] = base[31] || 0;
+            merged[32] = base[32] || 0;
+            merged[33] = String(base[33] || '');
+          }
+          if (!merged[4] && base[4]) merged[4] = base[4];
+          if (!merged[5] && base[5]) merged[5] = base[5];
+          if (!merged[6] && base[6]) merged[6] = base[6];
+          if (!merged[7] && base[7]) merged[7] = base[7];
+          if (!merged[8] && base[8]) merged[8] = base[8];
+          if ((!merged[20] || Number(merged[20]) <= 0) && Number(base[20]) > 0) merged[20] = base[20];
+          if (!merged[16] && base[16]) merged[16] = base[16];
+          const prevLink = String(base[24] || '');
+          const regLink = String(merged[33] || '');
+          const ownLink = String(merged[24] || '');
+          if (ownLink && (ownLink === regLink || (sheetTarget === 'Klaim_Pending_Tahap_2' && baseIsPend && ownLink === prevLink))) {
+            merged[24] = '';
+          }
+          packedRows[existingIdx] = merged;
+        } else {
+          const idx = packedRows.length;
+          packedRows.push(histTuple.slice());
+          if (sepKey) rowIdxByCanonSep[sepKey] = idx;
+        }
+      }
+
+      inapRows.forEach(function(r, idx) { pushRegularTuple(r, idx + 2, 'Rawat_Inap'); });
+      jalanRows.forEach(function(r, idx) { pushRegularTuple(r, idx + 2, 'Rawat_Jalan'); });
+      pendingRows.forEach(function(r, idx) { pushPendingTuple(r, idx + 2, 'Klaim_Pending'); });
+      pending2Rows.forEach(function(r, idx) { pushPendingTuple(r, idx + 2, 'Klaim_Pending_Tahap_2'); });
 
       return {
         v: 2,
@@ -4411,7 +4482,8 @@
         dict: dict,
         roomDb: [],
         timelineTasks: tlRes.tasks || [],
-        rows: packedRows
+        rows: packedRows,
+        pendingHistoryRows: packedPendingHistory
       };
     }
 
@@ -4422,14 +4494,15 @@
         const tableMap = {
           'Rawat_Inap': 'rawat_inap',
           'Rawat_Jalan': 'rawat_jalan',
-          'Klaim_Pending': 'klaim_pending'
+          'Klaim_Pending': 'klaim_pending',
+          'Klaim_Pending_Tahap_2': 'klaim_pending_tahap_2'
         };
         const tableName = tableMap[info.sheetTarget];
         if (!tableName) return false;
         const patchObj = {};
         if (info.link !== undefined) patchObj.link_gdrive = String(info.link || '');
         if (info.statusAkhir !== undefined) patchObj.status_akhir = String(info.statusAkhir || '');
-        if (info.sheetTarget === 'Klaim_Pending') {
+        if (info.sheetTarget === 'Klaim_Pending' || info.sheetTarget === 'Klaim_Pending_Tahap_2') {
           if (info.statusPending !== undefined) patchObj.status_pending = String(info.statusPending || 'Ya');
           if (info.alasanPending !== undefined) patchObj.alasan_pending = String(info.alasanPending || '');
         } else if (info.sheetTarget === 'Rawat_Inap') {
@@ -4501,9 +4574,10 @@
         const tableMap = {
           'Rawat_Inap': 'rawat_inap',
           'Rawat_Jalan': 'rawat_jalan',
-          'Klaim_Pending': 'klaim_pending'
+          'Klaim_Pending': 'klaim_pending',
+          'Klaim_Pending_Tahap_2': 'klaim_pending_tahap_2'
         };
-        const groupedIds = { rawat_inap: [], rawat_jalan: [], klaim_pending: [] };
+        const groupedIds = { rawat_inap: [], rawat_jalan: [], klaim_pending: [], klaim_pending_tahap_2: [] };
         const fallbackSepRows = [];
         const fallbackRows = [];
 
@@ -4524,7 +4598,7 @@
         });
 
         const chunkSize = 100;
-        const tableNames = ['rawat_inap', 'rawat_jalan', 'klaim_pending'];
+        const tableNames = ['rawat_inap', 'rawat_jalan', 'klaim_pending', 'klaim_pending_tahap_2'];
         for (let t = 0; t < tableNames.length; t++) {
           const tblName = tableNames[t];
           const ids = groupedIds[tblName];
@@ -4571,14 +4645,17 @@
         const tableMap = {
           'Rawat_Inap': 'rawat_inap',
           'Rawat_Jalan': 'rawat_jalan',
-          'Klaim_Pending': 'klaim_pending'
+          'Klaim_Pending': 'klaim_pending',
+          'Klaim_Pending_Tahap_2': 'klaim_pending_tahap_2'
         };
         const targetSheet = String(rec.sheetTarget || (rec.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan')).trim();
         const tbl = tableMap[targetSheet];
         if (!tbl) return false;
 
         // Jika berpindah jenis layanan antara Rawat_Inap <-> Rawat_Jalan, hapus baris lama dari tabel lama
-        if (prevItem && prevItem.sheetTarget && prevItem.sheetTarget !== targetSheet && prevItem.sheetTarget !== 'Klaim_Pending' && targetSheet !== 'Klaim_Pending') {
+        const isPendingTarget = targetSheet === 'Klaim_Pending' || targetSheet === 'Klaim_Pending_Tahap_2';
+        const prevIsPending = prevItem && (prevItem.sheetTarget === 'Klaim_Pending' || prevItem.sheetTarget === 'Klaim_Pending_Tahap_2');
+        if (prevItem && prevItem.sheetTarget && prevItem.sheetTarget !== targetSheet && !prevIsPending && !isPendingTarget) {
           await sbDeleteClaimsFromSupabase([prevItem]);
         }
 
@@ -4621,7 +4698,7 @@
             tanggal_lahir: String(rec.tgl_lahir || '').trim(),
             usia_pasien: String(rec.usia_pasien || '').trim()
           };
-        } else if (targetSheet === 'Klaim_Pending') {
+        } else if (targetSheet === 'Klaim_Pending' || targetSheet === 'Klaim_Pending_Tahap_2') {
           rowObj = {
             no_sep: String(rec.no_sep || '-').trim(),
             nama_pasien: String(rec.nama_pasien || '').trim(),
@@ -4734,7 +4811,8 @@
         const tableMap = {
           'Rawat_Inap': 'rawat_inap',
           'Rawat_Jalan': 'rawat_jalan',
-          'Klaim_Pending': 'klaim_pending'
+          'Klaim_Pending': 'klaim_pending',
+          'Klaim_Pending_Tahap_2': 'klaim_pending_tahap_2'
         };
         const targetSheet = String(rec.sheetTarget || (rec.jenis_rawat === 'Rawat Inap' ? 'Rawat_Inap' : 'Rawat_Jalan')).trim();
         const tbl = tableMap[targetSheet];
@@ -4817,8 +4895,9 @@
         if (!sbPayload && gasPayload) return gasPayload;
         if (!gasPayload) return sbPayload;
 
-        // Rekonsiliasi Dual-Source: pastikan tautan PDF (link_gdrive), tarif, koding, dan status_akhir yang sudah ada di Data Master
-        // langsung diterapkan ke payload dashboard dan disinkronkan otomatis ke Supabase bila baris Supabase tertinggal.
+        // Rekonsiliasi Dual-Source: pastikan tautan PDF (link_gdrive), tarif, koding, status_akhir, serta seluruh baris
+        // baru / Pending Tahap 2 (Klaim_Pending_Tahap_2) dari Master Google Sheets otomatis digabungkan ke dashboard
+        // dan disinkronkan ke Supabase bila tertinggal.
         try {
           const sbDict = sbPayload.dict || [''];
           const sbDictMap = {};
@@ -4842,30 +4921,81 @@
             if (typeof idx === 'number') return String(sbDict[idx] || '');
             return (idx !== undefined && idx !== null) ? String(idx) : '';
           };
+          const DICT_TUPLE_INDICES = [1, 9, 10, 11, 12, 13, 17, 18, 19, 21, 22, 23, 25, 29, 31, 32];
+          const reinternGasTupleToSb_ = function(gt, attachedSbId) {
+            if (!Array.isArray(gt)) return null;
+            const copy = gt.slice();
+            while (copy.length < 35) {
+              copy.push(copy.length === 28 || copy.length === 30 || copy.length === 34 ? 0 : '');
+            }
+            for (let k = 0; k < DICT_TUPLE_INDICES.length; k++) {
+              const slot = DICT_TUPLE_INDICES[k];
+              if (slot < copy.length && copy[slot] !== undefined && copy[slot] !== null && copy[slot] !== '') {
+                const rawStr = getGasStr(copy[slot]);
+                copy[slot] = internSbStr(rawStr);
+              } else {
+                copy[slot] = 0;
+              }
+            }
+            copy[34] = Number(attachedSbId || copy[34] || 0) || 0;
+            return copy;
+          };
+          const extractCanonSepRec_ = function(rawSep) {
+            const s = String(rawSep || '').trim().toUpperCase().replace(/\s+/g, '');
+            if (!s || s === '-') return '';
+            const m = s.match(/\d{4}[A-Z]\d{3}\d{4}[A-Z]\d{6}/);
+            return m ? m[0] : s;
+          };
+
+          const sbIdBySheetSep = {};
+          const sbHistSeed = Array.isArray(sbPayload.pendingHistoryRows) ? sbPayload.pendingHistoryRows : [];
+          const indexSbIdTuple_ = function(t) {
+            if (!t) return;
+            const sh = getSbStr(t[1]);
+            const sep = extractCanonSepRec_(t[2]);
+            const idNum = Number(t[34] || 0) || 0;
+            if (sh && sep && idNum > 0) {
+              sbIdBySheetSep[sh + '|SEP|' + sep] = idNum;
+            }
+          };
+          for (let i0 = 0; i0 < sbPayload.rows.length; i0++) indexSbIdTuple_(sbPayload.rows[i0]);
+          for (let i1 = 0; i1 < sbHistSeed.length; i1++) indexSbIdTuple_(sbHistSeed[i1]);
 
           const gasBySheetSepDpjp = {};
           const gasBySheetAndSep = {};
           const gasBySheetRmDateDpjp = {};
           const gasBySheetAndRmDate = {};
+          const gasPendingByCanonSep = {};
           const gasRowNumIndex = {};
+          const gasMatchedIndices = {};
+
           for (let g = 0; g < gasPayload.rows.length; g++) {
             const gt = gasPayload.rows[g];
             if (!gt) continue;
             const gRowNum = Number(gt[0] || 0) || 0;
             const gSheet = getGasStr(gt[1]);
             const gSep = String(gt[2] || '').trim().toUpperCase();
+            const gCanonSep = extractCanonSepRec_(gSep);
             const gRm = String(gt[5] || '').trim();
             const gDate = String(gt[16] || gt[15] || gt[14] || '').trim();
             const gDpjp = getGasStr(gt[17]).trim().toUpperCase();
             const gLink = String(gt[24] || '').trim();
+            const gEntry = { idx: g, tuple: gt };
+
             if (gSheet && gSep && gSep !== '-') {
               const kSepDpjp = gSheet + '|SEP|' + gSep + '|DPJP|' + gDpjp;
-              if (!gasBySheetSepDpjp[kSepDpjp] || (!gasBySheetSepDpjp[kSepDpjp][24] && gLink)) {
-                gasBySheetSepDpjp[kSepDpjp] = gt;
+              if (!gasBySheetSepDpjp[kSepDpjp] || (!gasBySheetSepDpjp[kSepDpjp].tuple[24] && gLink)) {
+                gasBySheetSepDpjp[kSepDpjp] = gEntry;
               }
               const kSep = gSheet + '|SEP|' + gSep;
-              if (!gasBySheetAndSep[kSep] || (!gasBySheetAndSep[kSep][24] && gLink)) {
-                gasBySheetAndSep[kSep] = gt;
+              if (!gasBySheetAndSep[kSep] || (!gasBySheetAndSep[kSep].tuple[24] && gLink)) {
+                gasBySheetAndSep[kSep] = gEntry;
+              }
+              if ((gSheet === 'Klaim_Pending_Tahap_2' || gSheet === 'Klaim_Pending') && gCanonSep) {
+                const prevPend = gasPendingByCanonSep[gCanonSep];
+                if (!prevPend || gSheet === 'Klaim_Pending_Tahap_2') {
+                  gasPendingByCanonSep[gCanonSep] = gEntry;
+                }
               }
               if (gRowNum > 1) {
                 gasRowNumIndex[kSepDpjp] = gRowNum;
@@ -4874,12 +5004,12 @@
             }
             if (gSheet && gRm && gRm !== '-' && gDate) {
               const kRmDpjp = gSheet + '|RM|' + gRm + '|' + gDate + '|DPJP|' + gDpjp;
-              if (!gasBySheetRmDateDpjp[kRmDpjp] || (!gasBySheetRmDateDpjp[kRmDpjp][24] && gLink)) {
-                gasBySheetRmDateDpjp[kRmDpjp] = gt;
+              if (!gasBySheetRmDateDpjp[kRmDpjp] || (!gasBySheetRmDateDpjp[kRmDpjp].tuple[24] && gLink)) {
+                gasBySheetRmDateDpjp[kRmDpjp] = gEntry;
               }
               const kRm = gSheet + '|RM|' + gRm + '|' + gDate;
-              if (!gasBySheetAndRmDate[kRm] || (!gasBySheetAndRmDate[kRm][24] && gLink)) {
-                gasBySheetAndRmDate[kRm] = gt;
+              if (!gasBySheetAndRmDate[kRm] || (!gasBySheetAndRmDate[kRm].tuple[24] && gLink)) {
+                gasBySheetAndRmDate[kRm] = gEntry;
               }
               if (gRowNum > 1) {
                 gasRowNumIndex[kRmDpjp] = gRowNum;
@@ -4895,13 +5025,33 @@
             if (!st) continue;
             const sSheet = getSbStr(st[1]);
             const sSep = String(st[2] || '').trim().toUpperCase();
+            const sCanonSep = extractCanonSepRec_(sSep);
             const sRm = String(st[5] || '').trim();
             const sDate = String(st[16] || st[15] || st[14] || '').trim();
             const sDpjp = getSbStr(st[17]).trim().toUpperCase();
-            const gt = (sSheet && sSep && sSep !== '-')
+
+            // Jika di Master Sheets SEP ini sudah terkonsolidasi ke Klaim_Pending_Tahap_2 (atau Klaim_Pending)
+            // sedangkan di Supabase masih tertahan di sheet reguler / Tahap 1, upgrade baris aktif di tempat tanpa menggandakan SEP!
+            const upgradedPendEntry = (sCanonSep && gasPendingByCanonSep[sCanonSep]) ? gasPendingByCanonSep[sCanonSep] : null;
+            if (upgradedPendEntry && !gasMatchedIndices[upgradedPendEntry.idx]) {
+              const upSheet = getGasStr(upgradedPendEntry.tuple[1]);
+              if (upSheet && upSheet !== sSheet && (upSheet === 'Klaim_Pending_Tahap_2' || (upSheet === 'Klaim_Pending' && sSheet !== 'Klaim_Pending_Tahap_2'))) {
+                const knownSbId = sbIdBySheetSep[upSheet + '|SEP|' + sCanonSep] || 0;
+                const upgradedTuple = reinternGasTupleToSb_(upgradedPendEntry.tuple, knownSbId);
+                if (upgradedTuple) {
+                  sbPayload.rows[s] = upgradedTuple;
+                  gasMatchedIndices[upgradedPendEntry.idx] = true;
+                  continue;
+                }
+              }
+            }
+
+            const matchedEntry = (sSheet && sSep && sSep !== '-')
               ? (gasBySheetSepDpjp[sSheet + '|SEP|' + sSep + '|DPJP|' + sDpjp] || gasBySheetAndSep[sSheet + '|SEP|' + sSep] || null)
               : ((sSheet && sRm && sRm !== '-' && sDate && (gasBySheetRmDateDpjp[sSheet + '|RM|' + sRm + '|' + sDate + '|DPJP|' + sDpjp] || gasBySheetAndRmDate[sSheet + '|RM|' + sRm + '|' + sDate])) || null);
-            if (!gt) continue;
+            if (!matchedEntry) continue;
+            gasMatchedIndices[matchedEntry.idx] = true;
+            const gt = matchedEntry.tuple;
             if (Number(gt[0]) > 1) {
               st[0] = Number(gt[0]);
             }
@@ -4916,6 +5066,9 @@
             const gasIcd10 = getGasStr(gt[18]).trim();
             const sbIcd9 = getSbStr(st[19]).trim();
             const gasIcd9 = getGasStr(gt[19]).trim();
+            const sbAlasan = getSbStr(st[21]).trim();
+            const gasAlasan = getGasStr(gt[21]).trim();
+            const gasFlags = Number(gt[3] || 0) || 0;
 
             const patchForSb = {};
             if (gasLink && gasLink !== '-' && sbLink !== gasLink) {
@@ -4937,7 +5090,13 @@
               st[19] = internSbStr(gasIcd9);
               patchForSb.icd_9 = gasIcd9;
             }
-            if (gasStatus && sbStatus !== gasStatus && (gasStatus === 'LENGKAP' || Boolean(patchForSb.link_gdrive))) {
+            if ((sSheet === 'Klaim_Pending' || sSheet === 'Klaim_Pending_Tahap_2') && gasAlasan && gasAlasan !== sbAlasan) {
+              st[21] = internSbStr(gasAlasan);
+              st[3] = gasFlags;
+              patchForSb.alasan_pending = gasAlasan;
+              patchForSb.status_pending = (gasFlags & 2) ? 'Ya' : 'Tidak';
+            }
+            if (gasStatus && sbStatus !== gasStatus && (gasStatus === 'LENGKAP' || gasStatus === 'PENDING' || Boolean(patchForSb.link_gdrive))) {
               st[25] = internSbStr(gasStatus);
               if (gasStatus === 'LENGKAP') st[27] = '';
               patchForSb.status_akhir = gasStatus;
@@ -4952,6 +5111,55 @@
               });
             }
           }
+
+          // Otomatis gabungkan seluruh baris Master Google Sheets yang belum ada di Supabase
+          // (termasuk seluruh baris Klaim_Pending_Tahap_2 bila tabel Supabase belum diisi/dibuat)
+          for (let gAdd = 0; gAdd < gasPayload.rows.length; gAdd++) {
+            if (gasMatchedIndices[gAdd]) continue;
+            const gtAdd = gasPayload.rows[gAdd];
+            if (!gtAdd) continue;
+            const gAddSheet = getGasStr(gtAdd[1]);
+            const gAddCanonSep = extractCanonSepRec_(gtAdd[2]);
+            const knownId = (gAddSheet && gAddCanonSep) ? (sbIdBySheetSep[gAddSheet + '|SEP|' + gAddCanonSep] || 0) : 0;
+            const reTuple = reinternGasTupleToSb_(gtAdd, knownId);
+            if (reTuple) {
+              sbPayload.rows.push(reTuple);
+            }
+          }
+          sbPayload.total = sbPayload.rows.length;
+
+          // Gabungkan riwayat pending (Tahap 1 + Tahap 2) dari Master Google Sheets & Supabase tanpa duplikasi
+          const mergedPendingHist = [];
+          const seenHistKey = {};
+          const buildHistKey_ = function(shName, rawSep, rawRm, rawDate) {
+            const cSep = extractCanonSepRec_(rawSep);
+            if (cSep) return shName + '|SEP|' + cSep;
+            return shName + '|RM|' + String(rawRm || '').trim() + '|' + String(rawDate || '').trim();
+          };
+          if (Array.isArray(gasPayload.pendingHistoryRows) && gasPayload.pendingHistoryRows.length > 0) {
+            for (let gh = 0; gh < gasPayload.pendingHistoryRows.length; gh++) {
+              const ght = gasPayload.pendingHistoryRows[gh];
+              if (!ght) continue;
+              const ghSheet = getGasStr(ght[1]);
+              const ghKey = buildHistKey_(ghSheet, ght[2], ght[5], ght[16] || ght[15] || ght[14]);
+              if (seenHistKey[ghKey]) continue;
+              seenHistKey[ghKey] = true;
+              const ghCanonSep = extractCanonSepRec_(ght[2]);
+              const knownHistId = (ghSheet && ghCanonSep) ? (sbIdBySheetSep[ghSheet + '|SEP|' + ghCanonSep] || 0) : 0;
+              const reHist = reinternGasTupleToSb_(ght, knownHistId);
+              if (reHist) mergedPendingHist.push(reHist);
+            }
+          }
+          for (let shIdx = 0; shIdx < sbHistSeed.length; shIdx++) {
+            const sht = sbHistSeed[shIdx];
+            if (!sht) continue;
+            const shSheet = getSbStr(sht[1]);
+            const shKey = buildHistKey_(shSheet, sht[2], sht[5], sht[16] || sht[15] || sht[14]);
+            if (seenHistKey[shKey]) continue;
+            seenHistKey[shKey] = true;
+            mergedPendingHist.push(sht);
+          }
+          sbPayload.pendingHistoryRows = mergedPendingHist;
 
           if (Array.isArray(gasPayload.roomDb) && gasPayload.roomDb.length > 0) {
             sbPayload.roomDb = gasPayload.roomDb;
@@ -4973,7 +5181,8 @@
               const tableMap = {
                 'Rawat_Inap': 'rawat_inap',
                 'Rawat_Jalan': 'rawat_jalan',
-                'Klaim_Pending': 'klaim_pending'
+                'Klaim_Pending': 'klaim_pending',
+                'Klaim_Pending_Tahap_2': 'klaim_pending_tahap_2'
               };
               const maxPatch = Math.min(staleSbPatches.length, 150);
               for (let p = 0; p < maxPatch; p++) {
@@ -11937,6 +12146,7 @@
             syncedAt: syncedAt || new Date().toISOString(),
             totalRows: claims.length,
             claims: claims,
+            pendingHistory: Array.isArray(allPendingHistory) ? allPendingHistory : [],
             roomDb: typeof getActiveRoomDatabaseRulesUI === 'function' ? getActiveRoomDatabaseRulesUI() : []
           }, CASEMIX_IDB_KEY);
           tx.oncomplete = function() {
@@ -21166,6 +21376,9 @@
           setActiveRoomDatabaseRulesUI(snap.roomDb);
         }
         allData = sanitizeClaimsRujukPrbUI(snap.claims);
+        allPendingHistory = Array.isArray(snap.pendingHistory) && snap.pendingHistory.length > 0
+          ? sanitizeClaimsRujukPrbUI(snap.pendingHistory)
+          : allData.filter(function(r) { return Boolean(r && (r.is_pending_sheet || isPendingSheetTargetUI_(r.sheetTarget) || r.status_pending === 'Ya')); });
         _lastSyncedAt = snap.syncedAt || '';
         _syncStateMode = _isFetchInFlight ? 'cache' : 'fresh';
         populatePeriodFilters();

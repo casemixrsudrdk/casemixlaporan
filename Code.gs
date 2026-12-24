@@ -14685,7 +14685,7 @@ function syncDriveFilesToSheet(actorRole) {
 
   if ((updatedCount > 0 || statusRefreshedCount > 0 || repairedCellsCount > 0 || movedFilesCount > 0 || detachedNonCbgsLinksCount > 0) && typeof syncSheetsToSupabaseAfterMutation_ === 'function') {
     try {
-      syncSheetsToSupabaseAfterMutation_(ss, [SHEET_INAP, SHEET_JALAN, SHEET_PENDING]);
+      syncSheetsToSupabaseAfterMutation_(ss, [SHEET_INAP, SHEET_JALAN, SHEET_PENDING, SHEET_PENDING_2]);
     } catch (eSbDriveSync) {}
   }
 
@@ -16349,7 +16349,8 @@ function syncSingleClaimPatchToSupabase_(sheetTarget, noSep, noRm, patchObj) {
     const tableMap = {
       'Rawat_Inap': 'rawat_inap',
       'Rawat_Jalan': 'rawat_jalan',
-      'Klaim_Pending': 'klaim_pending'
+      'Klaim_Pending': 'klaim_pending',
+      'Klaim_Pending_Tahap_2': 'klaim_pending_tahap_2'
     };
     const tableName = tableMap[sheetTarget];
     if (!tableName) return false;
@@ -16376,6 +16377,10 @@ function syncSingleClaimPatchToSupabase_(sheetTarget, noSep, noRm, patchObj) {
       muteHttpExceptions: true
     });
     const code = res.getResponseCode();
+    if (code === 404) {
+      Logger.log('syncSingleClaimPatchToSupabase_ info: tabel Supabase "' + tableName + '" belum dibuat (HTTP 404), dilewati aman.');
+      return false;
+    }
     return code >= 200 && code < 300;
   } catch (eSyncSb) {
     return false;
@@ -16599,7 +16604,7 @@ function verifikasiUlangIsiPdfKlaim(payload) {
     sheet.getRange(targetRowIdx, idxLink + 1).setValue(currentLink);
     sheet.getRange(targetRowIdx, idxStatusAkhir + 1).setValue(nextStatusAkhir);
 
-    syncSingleClaimPatchToSupabase_(SHEET_PENDING, noSepFinal, noRmFinal, {
+    syncSingleClaimPatchToSupabase_(resolvedSheetName, noSepFinal, noRmFinal, {
       status_pending: nextStatusPending,
       alasan_pending: nextAlasanPending,
       link_gdrive: currentLink,
@@ -16921,7 +16926,7 @@ function verifikasiMassalIsiPdfKlaim(payload) {
         rowData[idxStatusAkhir] = 'LENGKAP';
         sheetModified = true;
         verifiedCount++;
-        syncSingleClaimPatchToSupabase_(SHEET_PENDING, noSepFinal, noRmFinal, {
+        syncSingleClaimPatchToSupabase_(resolvedSheetName, noSepFinal, noRmFinal, {
           status_pending: nextStatusPending,
           alasan_pending: nextAlasanPending,
           status_akhir: 'LENGKAP'
@@ -17258,6 +17263,17 @@ const SUPABASE_SHEET_CONFIG_MAP_ = {
       'link_gdrive', 'status_akhir', 'rs_rujukan', 'tindak_lanjut',
       'jenis_kelamin', 'tanggal_lahir', 'usia_pasien'
     ]
+  },
+  'Klaim_Pending_Tahap_2': {
+    tableName: 'klaim_pending_tahap_2',
+    cols: [
+      'no_sep', 'nama_pasien', 'no_rm', 'jenis_layanan', 'hak_kelas', 'nama_ruangan',
+      'nomor_kamar', 'kelas_rawat', 'tanggal_registrasi', 'tanggal_pulang',
+      'tanggal_acuan_klaim', 'nama_dpjp', 'icd_10', 'icd_9', 'tarif_inacbg',
+      'status_pending', 'alasan_pending', 'rujuk_eksternal', 'status_awal',
+      'link_gdrive', 'status_akhir', 'rs_rujukan', 'tindak_lanjut',
+      'jenis_kelamin', 'tanggal_lahir', 'usia_pasien'
+    ]
   }
 };
 
@@ -17311,7 +17327,7 @@ function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
         if (recoveredLink) obj[colName] = recoveredLink;
       }
     }
-    if (tableName === 'rawat_inap' || tableName === 'rawat_jalan' || tableName === 'klaim_pending') {
+    if (tableName === 'rawat_inap' || tableName === 'rawat_jalan' || tableName === 'klaim_pending' || tableName === 'klaim_pending_tahap_2') {
       const isPendingRow = String(obj.status_pending || '').trim().toLowerCase() === 'ya';
       const hasCodingRow =
         String(obj.status_awal || obj.status_koding || '').trim().toLowerCase() === 'sudah' ||
@@ -17333,7 +17349,7 @@ function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
 
     const prevSep = oldRowData ? String(oldRowData[0] || '').trim() : '';
     const prevRm = oldRowData ? String(oldRowData[2] || '').trim() : '';
-    const tglRegColIdx = sheetName === 'Rawat_Inap' ? 7 : (sheetName === 'Klaim_Pending' ? 8 : 4);
+    const tglRegColIdx = sheetName === 'Rawat_Inap' ? 7 : ((sheetName === 'Klaim_Pending' || sheetName === 'Klaim_Pending_Tahap_2') ? 8 : 4);
     const prevTglReg = oldRowData ? (typeof formatDateStr === 'function' ? formatDateStr(oldRowData[tglRegColIdx]) : String(oldRowData[tglRegColIdx] || '').trim()) : '';
 
     const candidateQueries = [];
@@ -17366,7 +17382,12 @@ function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
           muteHttpExceptions: true
         }
       );
-      if (checkRes.getResponseCode() >= 200 && checkRes.getResponseCode() < 300) {
+      const checkCode = checkRes.getResponseCode();
+      if (checkCode === 404) {
+        Logger.log('syncSingleRowValuesToSupabase_ info: tabel Supabase "' + tableName + '" belum dibuat (HTTP 404), simpan di Spreadsheet tetap aman.');
+        return false;
+      }
+      if (checkCode >= 200 && checkCode < 300) {
         const parsed = JSON.parse(checkRes.getContentText() || '[]');
         if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].id !== undefined) {
           existingId = parsed[0].id;
@@ -17451,7 +17472,7 @@ function kirimSheetKeSupabase_(ss, sheetName, tableName, cols, ignoreDuplicates,
 
   if (!ignoreDuplicates) {
     try {
-      UrlFetchApp.fetch(SUPABASE_URL_MIGRASI + '/rest/v1/' + tableName + '?id=gt.0', {
+      const delRes = UrlFetchApp.fetch(SUPABASE_URL_MIGRASI + '/rest/v1/' + tableName + '?id=gt.0', {
         method: 'delete',
         headers: {
           'apikey': SUPABASE_KEY_MIGRASI,
@@ -17459,6 +17480,10 @@ function kirimSheetKeSupabase_(ss, sheetName, tableName, cols, ignoreDuplicates,
         },
         muteHttpExceptions: true
       });
+      if (delRes.getResponseCode() === 404) {
+        Logger.log('kirimSheetKeSupabase_ info: tabel Supabase "' + tableName + '" belum dibuat (HTTP 404). Data di Google Sheet "' + sheetName + '" tetap tersimpan aman.');
+        return;
+      }
     } catch (eDelSb) {
       Logger.log('Delete before sync warning (' + tableName + '): ' + eDelSb);
     }
@@ -17490,7 +17515,7 @@ function kirimSheetKeSupabase_(ss, sheetName, tableName, cols, ignoreDuplicates,
         if (recoveredLink) obj[colName] = recoveredLink;
       }
     }
-    if (tableName === 'rawat_inap' || tableName === 'rawat_jalan' || tableName === 'klaim_pending') {
+    if (tableName === 'rawat_inap' || tableName === 'rawat_jalan' || tableName === 'klaim_pending' || tableName === 'klaim_pending_tahap_2') {
       const isPendingRow = String(obj.status_pending || '').trim().toLowerCase() === 'ya';
       const hasCodingRow =
         String(obj.status_awal || obj.status_koding || '').trim().toLowerCase() === 'sudah' ||
@@ -17534,6 +17559,9 @@ function kirimSheetKeSupabase_(ss, sheetName, tableName, cols, ignoreDuplicates,
     const code = res.getResponseCode();
     if (code >= 200 && code < 300) {
       Logger.log(tableName + ': Berhasil kirim ' + (start + batch.length) + ' / ' + records.length + ' baris');
+    } else if (code === 404) {
+      Logger.log('INFO ' + tableName + ' (404): Tabel Supabase belum dibuat, melewati sinkronisasi batch dengan aman.');
+      break;
     } else {
       Logger.log('ERROR ' + tableName + ' (' + code + '): ' + res.getContentText());
       break;
