@@ -8,7 +8,11 @@ const SHEET_ICD9 = 'Master_ICD9';
 const SHEET_TIMELINE = 'Timeline_Kerja';
 const SHEET_KRONIS = 'Obat_Kronis';
 const SHEET_OBAT_KRONIS = SHEET_KRONIS;
+const SHEET_KRONIS_PENDING = 'Kronis_Pending';
+const SHEET_KRONIS_PENDING_2 = 'Kronis_Pending_Tahap_2';
 const SHEET_LUPIS = 'LUPIS';
+const SHEET_LUPIS_PENDING = 'LUPIS_Pending';
+const SHEET_LUPIS_PENDING_2 = 'LUPIS_Pending_Tahap_2';
 const SHEET_LOCKS = 'Kunci_Data';
 
 const LOCK_HEADERS = [
@@ -77,8 +81,8 @@ function resolveLockModuleForSheet_(sheetName) {
   const s = String(sheetName || '').trim();
   if (s === SHEET_PENDING_2) return 'PENDING_2';
   if (s === SHEET_PENDING) return 'PENDING_1';
-  if (s === SHEET_LUPIS) return 'LUPIS';
-  if (s === SHEET_KRONIS) return 'OBAT_KRONIS';
+  if (s === SHEET_LUPIS || s === SHEET_LUPIS_PENDING || s === SHEET_LUPIS_PENDING_2) return 'LUPIS';
+  if (s === SHEET_KRONIS || s === SHEET_KRONIS_PENDING || s === SHEET_KRONIS_PENDING_2) return 'OBAT_KRONIS';
   if (s === 'Arsip_Surat_Pengajuan') return 'ARSIP_SURAT';
   return 'CBGS_REGULER';
 }
@@ -556,13 +560,15 @@ const TIMELINE_HEADERS = [
 const KRONIS_HEADERS = [
   'No_Apotik', 'No_SEP', 'No_Kartu', 'Nama_Pasien', 'Tgl_Entry',
   'By_Tagihan', 'Note_Kendala', 'Status_Kelengkapan',
-  'Link_GDrive', 'Updated_At', 'Updated_By'
+  'Link_GDrive', 'Updated_At', 'Updated_By',
+  'Status_Pending', 'Tahap_Pending', 'Alasan_Pending'
 ];
 
 const LUPIS_HEADERS = [
   'Jenis_Layanan', 'No_SEP', 'No_Kartu', 'Nama_Pasien', 'Tgl_Entry',
   'By_Tagihan', 'Note_Kendala', 'Status_Kelengkapan',
-  'Link_GDrive', 'Updated_At', 'Updated_By'
+  'Link_GDrive', 'Updated_At', 'Updated_By',
+  'Status_Pending', 'Tahap_Pending', 'Alasan_Pending'
 ];
 
 const PENDING_HEADERS = [
@@ -9841,7 +9847,7 @@ function resolveDriveRouting(noSepFinal, jenisLayanan, tglRegistrasi, tglPulang,
   };
 }
 
-function resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext) {
+function resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext, tahapPendingHint) {
   const safeExt = ext || '.pdf';
   const cleanSep = String(noSep || 'BERKAS_KRONIS').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
   const normDate = (typeof normalizeKronisDateStr_ === 'function' ? normalizeKronisDateStr_(tglPelayanan, noSep, '') : '') ||
@@ -9877,10 +9883,16 @@ function resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPen
     }
   }
 
+  const tahapRaw = String(tahapPendingHint || '').trim().toUpperCase();
+  const folderTahapPending = isPendingFolder
+    ? ((tahapRaw === 'TAHAP_2' || tahapRaw === 'TAHAP 2' || tahapRaw === '2') ? 'Tahap_2' : 'Tahap_1')
+    : '';
   const folderDomain = 'Obat_Kronis';
   const folderKategori = isPendingFolder ? 'Pending' : (isSusulanFolder ? 'Susulan' : 'Reguler');
   const finalFileName = cleanSep + safeExt;
-  const folderPathPreview = folderDomain + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + ymd + ' / ' + finalFileName;
+  const folderPathPreview = isPendingFolder
+    ? (folderDomain + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + folderTahapPending + ' / ' + ymd + ' / ' + finalFileName)
+    : (folderDomain + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + ymd + ' / ' + finalFileName);
 
   return {
     folderDomain: folderDomain,
@@ -9893,7 +9905,7 @@ function resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPen
     tahun: tahun,
     folderKategori: folderKategori,
     folderBulan: ym,
-    folderTahapPending: '',
+    folderTahapPending: folderTahapPending,
     folderLayananName: '',
     subFolderDetail: ymd,
     finalFileName: finalFileName,
@@ -10107,8 +10119,8 @@ function parseLupisFolderPathMetadata_(trailArrOrStr, fileName, fallbackDate, fa
 }
 
 // C. Berkas LUPIS (Luar Paket INA-CBG):
-//    LUPIS / [Jenis Layanan] / [Reguler | Susulan | Pending] / [Tahun YYYY] / [YYYY-MM] / [YYYY-MM-DD] / [NoSEP].pdf
-function resolveLupisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext, jenisLayanan) {
+//    LUPIS / [Jenis Layanan] / [Reguler | Susulan | Pending] / [Tahun YYYY] / [YYYY-MM] / ([Tahap_1 | Tahap_2]) / [YYYY-MM-DD] / [NoSEP].pdf
+function resolveLupisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext, jenisLayanan, tahapPendingHint) {
   const safeExt = ext || '.pdf';
   const cleanSep = String(noSep || 'BERKAS_LUPIS').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_LUPIS';
   const normDate = (typeof normalizeKronisDateStr_ === 'function' ? normalizeKronisDateStr_(tglPelayanan, noSep, '') : '') ||
@@ -10144,11 +10156,17 @@ function resolveLupisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPend
     }
   }
 
+  const tahapRaw = String(tahapPendingHint || '').trim().toUpperCase();
+  const folderTahapPending = isPendingFolder
+    ? ((tahapRaw === 'TAHAP_2' || tahapRaw === 'TAHAP 2' || tahapRaw === '2') ? 'Tahap_2' : 'Tahap_1')
+    : '';
   const folderDomain = 'LUPIS';
   const folderLayananLupis = sanitizeLupisServiceFolderName_(jenisLayanan);
   const folderKategori = isPendingFolder ? 'Pending' : (isSusulanFolder ? 'Susulan' : 'Reguler');
   const finalFileName = cleanSep + safeExt;
-  const folderPathPreview = folderDomain + ' / ' + folderLayananLupis + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + ymd + ' / ' + finalFileName;
+  const folderPathPreview = isPendingFolder
+    ? (folderDomain + ' / ' + folderLayananLupis + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + folderTahapPending + ' / ' + ymd + ' / ' + finalFileName)
+    : (folderDomain + ' / ' + folderLayananLupis + ' / ' + folderKategori + ' / ' + tahun + ' / ' + ym + ' / ' + ymd + ' / ' + finalFileName);
 
   return {
     folderDomain: folderDomain,
@@ -10162,7 +10180,7 @@ function resolveLupisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPend
     folderLayananLupis: folderLayananLupis,
     folderKategori: folderKategori,
     folderBulan: ym,
-    folderTahapPending: '',
+    folderTahapPending: folderTahapPending,
     folderLayananName: folderLayananLupis,
     subFolderDetail: ymd,
     finalFileName: finalFileName,
@@ -10680,7 +10698,7 @@ function ensureTargetHierarchicalFolder_(rootFolder, routingInfo, folderCache) {
     const targetBulanFolder = getOrCreateSubfolderWithAliases_(targetTahunFolder, routingInfo.folderBulan);
 
     let parentBeforeTanggal = targetBulanFolder;
-    if (!isNonCbgsDomain && routingInfo.isPendingFolder) {
+    if (routingInfo.isPendingFolder && (!isNonCbgsDomain || Boolean(routingInfo.folderTahapPending))) {
       const stageName = routingInfo.folderTahapPending || 'Tahap_1';
       const stageAliases = stageName === 'Tahap_2'
         ? ['Tahap_2', 'Tahap 2', 'TAHAP 2', 'KE-2', 'KE 2']
@@ -17289,6 +17307,38 @@ const SUPABASE_SHEET_CONFIG_MAP_ = {
       'link_gdrive', 'status_akhir', 'rs_rujukan', 'tindak_lanjut',
       'jenis_kelamin', 'tanggal_lahir', 'usia_pasien'
     ]
+  },
+  'Kronis_Pending': {
+    tableName: 'kronis_pending',
+    cols: [
+      'no_apotik', 'no_sep', 'no_kartu', 'nama_pasien', 'tgl_entry',
+      'by_tagihan', 'note_kendala', 'status_kelengkapan', 'link_gdrive',
+      'updated_at', 'updated_by', 'status_pending', 'tahap_pending', 'alasan_pending'
+    ]
+  },
+  'Kronis_Pending_Tahap_2': {
+    tableName: 'kronis_pending_tahap_2',
+    cols: [
+      'no_apotik', 'no_sep', 'no_kartu', 'nama_pasien', 'tgl_entry',
+      'by_tagihan', 'note_kendala', 'status_kelengkapan', 'link_gdrive',
+      'updated_at', 'updated_by', 'status_pending', 'tahap_pending', 'alasan_pending'
+    ]
+  },
+  'LUPIS_Pending': {
+    tableName: 'lupis_pending',
+    cols: [
+      'jenis_layanan', 'no_sep', 'no_kartu', 'nama_pasien', 'tgl_entry',
+      'by_tagihan', 'note_kendala', 'status_kelengkapan', 'link_gdrive',
+      'updated_at', 'updated_by', 'status_pending', 'tahap_pending', 'alasan_pending'
+    ]
+  },
+  'LUPIS_Pending_Tahap_2': {
+    tableName: 'lupis_pending_tahap_2',
+    cols: [
+      'jenis_layanan', 'no_sep', 'no_kartu', 'nama_pasien', 'tgl_entry',
+      'by_tagihan', 'note_kendala', 'status_kelengkapan', 'link_gdrive',
+      'updated_at', 'updated_by', 'status_pending', 'tahap_pending', 'alasan_pending'
+    ]
   }
 };
 
@@ -17332,7 +17382,7 @@ function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
     for (let c = 0; c < cols.length; c++) {
       const colName = cols[c];
       const val = rowValues[c];
-      if (colName === 'tarif_inacbg') {
+      if (colName === 'tarif_inacbg' || colName === 'by_tagihan') {
         obj[colName] = typeof parseTarifNum === 'function' ? parseTarifNum(val) : (Number(String(val).replace(/[^0-9]/g, '')) || 0);
       } else {
         obj[colName] = typeof fastCellToStr_ === 'function' ? fastCellToStr_(val) : String(val || '').trim();
@@ -17362,8 +17412,12 @@ function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
       }
     }
 
-    const prevSep = oldRowData ? String(oldRowData[0] || '').trim() : '';
-    const prevRm = oldRowData ? String(oldRowData[2] || '').trim() : '';
+    const sepColIdx = cols.indexOf('no_sep');
+    const rmColIdx = cols.indexOf('no_rm');
+    const apotikColIdx = cols.indexOf('no_apotik');
+    const prevSep = (oldRowData && sepColIdx >= 0) ? String(oldRowData[sepColIdx] || '').trim() : '';
+    const prevRm = (oldRowData && rmColIdx >= 0) ? String(oldRowData[rmColIdx] || '').trim() : '';
+    const prevApotik = (oldRowData && apotikColIdx >= 0) ? String(oldRowData[apotikColIdx] || '').trim() : '';
     const tglRegColIdx = sheetName === 'Rawat_Inap' ? 7 : ((sheetName === 'Klaim_Pending' || sheetName === 'Klaim_Pending_Tahap_2') ? 8 : 4);
     const prevTglReg = oldRowData ? (typeof formatDateStr === 'function' ? formatDateStr(oldRowData[tglRegColIdx]) : String(oldRowData[tglRegColIdx] || '').trim()) : '';
 
@@ -17374,9 +17428,15 @@ function syncSingleRowValuesToSupabase_(sheetName, rowValues, oldRowData) {
     if (obj.no_sep && obj.no_sep !== '-' && obj.no_sep !== prevSep) {
       candidateQueries.push('no_sep=eq.' + encodeURIComponent(obj.no_sep));
     }
+    if ((!prevSep || prevSep === '-') && (!obj.no_sep || obj.no_sep === '-') && apotikColIdx >= 0) {
+      const lookupApotik = prevApotik || obj.no_apotik || '';
+      if (lookupApotik && lookupApotik !== '-') {
+        candidateQueries.push('no_apotik=eq.' + encodeURIComponent(lookupApotik));
+      }
+    }
     const lookupRm = prevRm || obj.no_rm || '';
     const lookupTglReg = prevTglReg || obj.tanggal_registrasi || '';
-    if ((!prevSep || prevSep === '-') && (!obj.no_sep || obj.no_sep === '-') && lookupRm && lookupRm !== '-') {
+    if ((!prevSep || prevSep === '-') && (!obj.no_sep || obj.no_sep === '-') && rmColIdx >= 0 && lookupRm && lookupRm !== '-') {
       if (lookupTglReg) {
         candidateQueries.push('no_rm=eq.' + encodeURIComponent(lookupRm) + '&tanggal_registrasi=eq.' + encodeURIComponent(lookupTglReg));
       } else {
@@ -17520,7 +17580,7 @@ function kirimSheetKeSupabase_(ss, sheetName, tableName, cols, ignoreDuplicates,
     for (let c = 0; c < cols.length; c++) {
       const colName = cols[c];
       let val = row[c];
-      if (colName === 'tarif_inacbg') {
+      if (colName === 'tarif_inacbg' || colName === 'by_tagihan') {
         obj[colName] = typeof parseTarifNum === 'function' ? parseTarifNum(val) : (Number(String(val).replace(/[^0-9]/g, '')) || 0);
       } else {
         obj[colName] = typeof fastCellToStr_ === 'function' ? fastCellToStr_(val) : String(val || '').trim();
@@ -17950,9 +18010,189 @@ function migrateLegacy11ColObatKronisSheetIfNeeded_(sh) {
   } catch (eMig) {}
 }
 
+function normalizeKronisLupisTahap_(rawVal, alasanHint, sheetNameHint) {
+  const s = String(rawVal || '').trim().toUpperCase();
+  const sh = String(sheetNameHint || '').trim();
+  const al = String(alasanHint || '').trim();
+  if (
+    s === 'TAHAP_2' || s === 'TAHAP 2' || s === '2' ||
+    sh === SHEET_KRONIS_PENDING_2 || sh === SHEET_LUPIS_PENDING_2 ||
+    /\[\s*PENDING\s+TAHAP\s*2\s*\]|\bPENDING\s+TAHAP\s*2\b/i.test(al)
+  ) {
+    return 'Tahap_2';
+  }
+  return 'Tahap_1';
+}
+
+function ensurePendingSubSheetExists_(ss, sheetName, headersArr) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  const width = headersArr.length;
+  let sh = ss.getSheetByName(sheetName);
+  if (!sh) {
+    sh = ss.insertSheet(sheetName);
+    sh.getRange(1, 1, 1, width).setValues(normalizeKronisRowsWidth_([headersArr], width));
+  } else if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, width).setValues(normalizeKronisRowsWidth_([headersArr], width));
+  } else {
+    try {
+      const curCols = sh.getLastColumn();
+      if (curCols < width) {
+        sh.getRange(1, 1, 1, width).setValues(normalizeKronisRowsWidth_([headersArr], width));
+      }
+    } catch (eHdrSub) {}
+  }
+  return sh;
+}
+
+function safeSyncKronisLupisPendingSupabase_(ss, sheetNames) {
+  try {
+    if (typeof syncSheetsToSupabaseAfterMutation_ === 'function' && Array.isArray(sheetNames) && sheetNames.length > 0) {
+      syncSheetsToSupabaseAfterMutation_(ss, sheetNames);
+    }
+  } catch (eSbSyncKL) {}
+}
+
+function readKronisPendingHistoryRows_(ss) {
+  const out = [];
+  if (!ss) return out;
+  const targets = [
+    { name: SHEET_KRONIS_PENDING, stage: 'Tahap_1' },
+    { name: SHEET_KRONIS_PENDING_2, stage: 'Tahap_2' }
+  ];
+  for (let t = 0; t < targets.length; t++) {
+    const sh = ss.getSheetByName(targets[t].name);
+    if (!sh || sh.getLastRow() <= 1) continue;
+    const lastRow = sh.getLastRow();
+    const lastCol = Math.max(sh.getLastColumn(), KRONIS_HEADERS.length);
+    const range = sh.getRange(1, 1, lastRow, lastCol);
+    const rawVals = range.getValues();
+    const dispVals = range.getDisplayValues();
+    for (let i = 1; i < dispVals.length; i++) {
+      const d = dispVals[i] || [];
+      const r = rawVals[i] || [];
+      const noApotik = fastCellToStr_(d[0] || r[0]);
+      const noSep = fastCellToStr_(d[1] || r[1]);
+      const noKartu = fastCellToStr_(d[2] || r[2]);
+      const namaPasien = fastCellToStr_(d[3] || r[3]);
+      if (!noApotik && !noSep && !namaPasien) continue;
+      const tglEntry = normalizeKronisDateStr_(d[4], noSep, noApotik) || normalizeKronisDateStr_(r[4], noSep, noApotik) || fastCellToStr_(d[4]) || '-';
+      const byTagihan = (r[5] instanceof Date || typeof r[5] === 'number')
+        ? parseKronisTagihanNumber_(r[5])
+        : parseKronisTagihanNumber_(d[5] !== '' ? d[5] : r[5]);
+      const noteKendala = fastCellToStr_(d[6] || r[6]);
+      const rawStatus = fastCellToStr_(d[7] || r[7]).toUpperCase();
+      const linkGdrive = fastCellToStr_(d[8] || r[8]);
+      const updatedAt = fastCellToStr_(d[9] || r[9]);
+      const updatedBy = fastCellToStr_(d[10] || r[10]);
+      const rawPending = fastCellToStr_(d[11] || r[11]);
+      const rawTahap = fastCellToStr_(d[12] || r[12]);
+      const alasanPending = fastCellToStr_(d[13] || r[13]) || noteKendala;
+      const isPendingNow = rawPending
+        ? /^YA$/i.test(rawPending)
+        : (rawStatus !== 'LENGKAP' && rawStatus !== 'SIAP KLAIM');
+      const statusKelengkapan = isPendingNow
+        ? 'PENDING'
+        : ((rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') ? 'LENGKAP' : 'BELUM LENGKAP');
+      const tahapPending = normalizeKronisLupisTahap_(rawTahap, alasanPending, targets[t].name);
+
+      out.push({
+        row_number: i + 1,
+        sheet_target: targets[t].name,
+        is_pending_sheet: true,
+        no_apotik: noApotik || '-',
+        no_sep: noSep || '-',
+        no_kartu: noKartu || '-',
+        nama_pasien: namaPasien || '-',
+        tgl_entry: tglEntry,
+        by_tagihan: byTagihan,
+        note_kendala: noteKendala,
+        status_kelengkapan: statusKelengkapan,
+        status_pending: isPendingNow ? 'Ya' : 'Tidak',
+        tahap_pending: tahapPending,
+        alasan_pending: alasanPending,
+        no_rm: noKartu || '-',
+        tgl_pelayanan: tglEntry,
+        keterangan_berkas: noteKendala,
+        link_gdrive: linkGdrive,
+        updated_at: updatedAt,
+        updated_by: updatedBy
+      });
+    }
+  }
+  return out;
+}
+
+function upsertKronisPendingHistoryRow_(ss, rowArr14, stageCode, isPendingNow) {
+  if (!ss || !Array.isArray(rowArr14)) return;
+  const width = KRONIS_HEADERS.length;
+  const normStage = normalizeKronisLupisTahap_(stageCode, rowArr14[13], '');
+  const noApotikKey = fastCellToStr_(rowArr14[0]).toUpperCase();
+  const noSepKey = fastCellToStr_(rowArr14[1]).toUpperCase();
+  const syncedSheets = [];
+
+  const updateOneSheet_ = function(targetSheetName, createIfMissing) {
+    let sh = ss.getSheetByName(targetSheetName);
+    if (!sh) {
+      if (!createIfMissing) return;
+      sh = ensurePendingSubSheetExists_(ss, targetSheetName, KRONIS_HEADERS);
+    } else {
+      ensurePendingSubSheetExists_(ss, targetSheetName, KRONIS_HEADERS);
+    }
+    const lastRow = sh.getLastRow();
+    let matchRow = 0;
+    let prevAlasan = '';
+    let prevLink = '';
+    if (lastRow > 1) {
+      const vals = sh.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+      for (let i = 0; i < vals.length; i++) {
+        const rAp = fastCellToStr_(vals[i][0]).toUpperCase();
+        const rSep = fastCellToStr_(vals[i][1]).toUpperCase();
+        if ((noSepKey && noSepKey !== '-' && rSep === noSepKey) || (noApotikKey && noApotikKey !== '-' && rAp === noApotikKey)) {
+          matchRow = i + 2;
+          prevLink = fastCellToStr_(vals[i][8]);
+          prevAlasan = fastCellToStr_(vals[i][13]);
+          break;
+        }
+      }
+    }
+    if (!matchRow && !createIfMissing) return;
+    const copy = rowArr14.slice(0, width);
+    while (copy.length < width) copy.push('');
+    copy[11] = isPendingNow ? 'Ya' : 'Tidak';
+    copy[12] = targetSheetName === SHEET_KRONIS_PENDING_2 ? 'Tahap_2' : 'Tahap_1';
+    if (!isPendingNow) {
+      if (!copy[13] && prevAlasan) copy[13] = prevAlasan;
+      if (!copy[8] && prevLink) copy[8] = prevLink;
+    } else {
+      copy[7] = 'PENDING';
+    }
+    const normRow = normalizeKronisRowsWidth_([copy], width);
+    if (matchRow > 1) {
+      sh.getRange(matchRow, 1, 1, width).setValues(normRow);
+      sh.getRange(matchRow, 6, 1, 1).setNumberFormat('#,##0');
+    } else {
+      const nextR = sh.getLastRow() + 1;
+      sh.getRange(nextR, 1, 1, width).setValues(normRow);
+      sh.getRange(nextR, 6, 1, 1).setNumberFormat('#,##0');
+    }
+    syncedSheets.push(targetSheetName);
+  };
+
+  if (isPendingNow) {
+    const targetName = normStage === 'Tahap_2' ? SHEET_KRONIS_PENDING_2 : SHEET_KRONIS_PENDING;
+    updateOneSheet_(targetName, true);
+  } else {
+    updateOneSheet_(SHEET_KRONIS_PENDING, false);
+    updateOneSheet_(SHEET_KRONIS_PENDING_2, false);
+  }
+  if (syncedSheets.length > 0) {
+    safeSyncKronisLupisPendingSupabase_(ss, syncedSheets);
+  }
+}
+
 function ensureObatKronisSheetExists_(ss) {
   if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
-  const width = KRONIS_HEADERS.length; // 11 kolom
+  const width = KRONIS_HEADERS.length; // 14 kolom (11 lama + 3 kolom Pending di ujung kanan)
   let sh = getSheetFlexible_(ss, SHEET_KRONIS, [
     'Obat_Kronis',
     'Obat Kronis',
@@ -17973,6 +18213,12 @@ function ensureObatKronisSheetExists_(ss) {
     } catch (eHdrInit) {}
   } else {
     migrateLegacy11ColObatKronisSheetIfNeeded_(sh);
+    try {
+      const hdrFirst = fastCellToStr_(sh.getRange(1, 1).getDisplayValue()).toUpperCase();
+      if (hdrFirst === 'NO_APOTIK' && sh.getLastColumn() < width) {
+        sh.getRange(1, 12, 1, 3).setValues([['Status_Pending', 'Tahap_Pending', 'Alasan_Pending']]);
+      }
+    } catch (eExpandK) {}
   }
   applyObatKronisColumnFormats_(sh);
   return sh;
@@ -17989,7 +18235,7 @@ function canMutateObatKronisRole_(roleInput) {
   return false;
 }
 
-function uploadObatKronisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileNameHint, existingLinkToReplace, kategoriOverride, isPendingHint) {
+function uploadObatKronisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileNameHint, existingLinkToReplace, kategoriOverride, isPendingHint, tahapPendingHint) {
   try {
     const rootFolder = getOrCreateRootClaimDriveFolder_();
     let ext = '.pdf';
@@ -17997,7 +18243,7 @@ function uploadObatKronisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, 
     const mExt = rawHint.match(/\.[a-zA-Z0-9]{2,5}$/);
     if (mExt) ext = mExt[0].toLowerCase();
 
-    const routingInfo = resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext);
+    const routingInfo = resolveKronisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext, tahapPendingHint);
     const folderTanggal = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, null);
     const finalFileName = routingInfo.finalFileName;
 
@@ -18037,9 +18283,10 @@ function getObatKronisData() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ensureObatKronisSheetExists_(ss);
     const lastRow = sh.getLastRow();
-    const lastCol = Math.max(sh.getLastColumn(), KRONIS_HEADERS.length, 12);
+    const lastCol = Math.max(sh.getLastColumn(), KRONIS_HEADERS.length, 14);
+    const pendingHistory = readKronisPendingHistoryRows_(ss);
     if (lastRow <= 1) {
-      return { success: true, ok: true, items: [] };
+      return { success: true, ok: true, items: [], pendingHistory: pendingHistory };
     }
 
     const range = sh.getRange(1, 1, lastRow, lastCol);
@@ -18047,7 +18294,7 @@ function getObatKronisData() {
     const dispVals = range.getDisplayValues();
     const items = [];
 
-    // Deteksi format sheet: skema 11 kolom standar (No_Apotik .. Updated_By), skema 11 kolom lama (No_SEP ..), atau tempelan langsung REKAP KRONIS Excel (sampai kolom NOTE)
+    // Deteksi format sheet: skema 14 kolom standar (No_Apotik .. Alasan_Pending), skema 11 kolom lama, atau tempelan langsung REKAP KRONIS Excel
     let headerRowIdx = 0;
     let isLegacySepFirst = false;
     let isRawRekapExcel = false;
@@ -18057,7 +18304,6 @@ function getObatKronisData() {
     if (h0[0] === 'NO_SEP' && h0[1] === 'NAMA_PASIEN' && h0[2] === 'NO_RM') {
       isLegacySepFirst = true;
     } else if (h0[0] !== 'NO_APOTIK') {
-      // Cek baris 1..5 apakah merupakan format REKAP KRONIS Excel langsung (hanya baca sampai kolom NOTE)
       for (let rIdx = 0; rIdx < Math.min(5, dispVals.length); rIdx++) {
         const rowUpper = dispVals[rIdx].map(function(x) { return fastCellToStr_(x).toUpperCase().replace(/\s+/g, ' ').trim(); });
         const idxApotik = rowUpper.findIndex(function(c) { return c.indexOf('NO APOTIK') !== -1 || c.indexOf('NO.APOTIK') !== -1 || c === 'NO_APOTIK'; });
@@ -18108,9 +18354,11 @@ function getObatKronisData() {
       let linkGdrive = '';
       let updatedAt = '';
       let updatedBy = '';
+      let statusPending = 'Tidak';
+      let tahapPending = '';
+      let alasanPending = '';
 
       if (isRawRekapExcel && rawRekapColMap) {
-        // Hanya baca sampai kolom NOTE saja
         noApotik = fastCellToStr_(d[rawRekapColMap.apotik] || r[rawRekapColMap.apotik]);
         noSep = fastCellToStr_(d[rawRekapColMap.sep] || r[rawRekapColMap.sep]);
         noKartu = rawRekapColMap.kartu >= 0 ? fastCellToStr_(d[rawRekapColMap.kartu] || r[rawRekapColMap.kartu]) : '-';
@@ -18147,7 +18395,7 @@ function getObatKronisData() {
         noteKendala = fastCellToStr_(d[7] || r[7]);
         if (noteKendala.indexOf(' || TL: ') !== -1) noteKendala = String(noteKendala.split(' || TL: ')[0] || '').trim();
         linkGdrive = fastCellToStr_(d[8] || r[8]);
-        statusKelengkapan = (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') ? 'LENGKAP' : 'BELUM LENGKAP';
+        statusKelengkapan = (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') ? 'LENGKAP' : (rawStatus === 'PENDING' ? 'PENDING' : 'BELUM LENGKAP');
         updatedAt = fastCellToStr_(d[9] || r[9]);
         updatedBy = fastCellToStr_(d[10] || r[10]);
       } else {
@@ -18160,18 +18408,16 @@ function getObatKronisData() {
 
         const rawTgl = r[4] !== '' && r[4] !== null && r[4] !== undefined ? r[4] : d[4];
         tglEntry = normalizeKronisDateStr_(d[4], noSep, noApotik) || normalizeKronisDateStr_(rawTgl, noSep, noApotik) || fastCellToStr_(d[4]) || '-';
-        // Prioritaskan r[5] jika berupa Date atau number agar serial number tagihan (misal 9068) tidak terpotong oleh format tampilan tanggal
         byTagihan = (r[5] instanceof Date || typeof r[5] === 'number')
           ? parseKronisTagihanNumber_(r[5])
           : parseKronisTagihanNumber_(d[5] !== '' ? d[5] : r[5]);
         noteKendala = fastCellToStr_(d[6] || r[6]);
 
-        // Dukungan membaca baris 11-kolom standar maupun baris 12-kolom lama
         const col7Upper = fastCellToStr_(d[7] || r[7]).toUpperCase();
         const col8Upper = fastCellToStr_(d[8] || r[8]).toUpperCase();
         let rawStatus = col7Upper;
-        if (col7Upper !== 'LENGKAP' && col7Upper !== 'BELUM LENGKAP' && col7Upper !== 'SIAP KLAIM' &&
-            (col8Upper === 'LENGKAP' || col8Upper === 'BELUM LENGKAP' || col8Upper === 'SIAP KLAIM')) {
+        if (col7Upper !== 'LENGKAP' && col7Upper !== 'BELUM LENGKAP' && col7Upper !== 'SIAP KLAIM' && col7Upper !== 'PENDING' &&
+            (col8Upper === 'LENGKAP' || col8Upper === 'BELUM LENGKAP' || col8Upper === 'SIAP KLAIM' || col8Upper === 'PENDING')) {
           rawStatus = col8Upper;
           linkGdrive = fastCellToStr_(d[9] || r[9]);
           updatedAt = fastCellToStr_(d[10] || r[10]);
@@ -18180,9 +18426,25 @@ function getObatKronisData() {
           linkGdrive = fastCellToStr_(d[8] || r[8]);
           updatedAt = fastCellToStr_(d[9] || r[9]);
           updatedBy = fastCellToStr_(d[10] || r[10]);
+          const rawPendCell = fastCellToStr_(d[11] || r[11]);
+          const rawTahapCell = fastCellToStr_(d[12] || r[12]);
+          const rawAlasanCell = fastCellToStr_(d[13] || r[13]);
+          if (/^YA$/i.test(rawPendCell) || rawStatus === 'PENDING') {
+            statusPending = 'Ya';
+          }
+          alasanPending = rawAlasanCell;
+          if (statusPending === 'Ya' || rawTahapCell || alasanPending) {
+            tahapPending = rawTahapCell
+              ? normalizeKronisLupisTahap_(rawTahapCell, alasanPending, '')
+              : (statusPending === 'Ya' ? normalizeKronisLupisTahap_('', alasanPending, '') : '');
+          }
         }
 
-        if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
+        if (statusPending === 'Ya' || rawStatus === 'PENDING') {
+          statusPending = 'Ya';
+          statusKelengkapan = 'PENDING';
+          if (!tahapPending) tahapPending = normalizeKronisLupisTahap_('', alasanPending, '');
+        } else if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
           statusKelengkapan = 'LENGKAP';
         } else if (rawStatus === 'BELUM LENGKAP') {
           statusKelengkapan = 'BELUM LENGKAP';
@@ -18193,6 +18455,8 @@ function getObatKronisData() {
 
       items.push({
         row_number: i + 1,
+        sheet_target: SHEET_KRONIS,
+        is_pending_sheet: false,
         no_apotik: noApotik || '-',
         no_sep: noSep || '-',
         no_kartu: noKartu || '-',
@@ -18201,7 +18465,9 @@ function getObatKronisData() {
         by_tagihan: byTagihan,
         note_kendala: noteKendala || '',
         status_kelengkapan: statusKelengkapan,
-        // Alias properti lama agar tetap kompatibel di seluruh fungsi filter/UI
+        status_pending: statusPending,
+        tahap_pending: tahapPending,
+        alasan_pending: alasanPending,
         no_rm: noKartu || '-',
         tgl_pelayanan: tglEntry || '-',
         keterangan_berkas: noteKendala || '',
@@ -18218,9 +18484,9 @@ function getObatKronisData() {
       return (a.row_number || 0) - (b.row_number || 0);
     });
 
-    return { success: true, ok: true, items: items };
+    return { success: true, ok: true, items: items, pendingHistory: pendingHistory };
   } catch (eGetK) {
-    return { success: false, ok: false, message: 'Gagal memuat data Obat Kronis: ' + eGetK.message, items: [] };
+    return { success: false, ok: false, message: 'Gagal memuat data Obat Kronis: ' + eGetK.message, items: [], pendingHistory: [] };
   }
 }
 
@@ -18236,6 +18502,7 @@ function saveObatKronisRecord(payload) {
   if (payload && payload._kronisAction) {
     const krAct = String(payload._kronisAction || '').trim().toUpperCase();
     if (krAct === 'INIT_UPLOAD') return initKronisPdfDriveUploadSession(payload);
+    if (krAct === 'IMPORT_PENDING') return importObatKronisPendingBatch(payload);
   }
   if (payload && payload._lupisAction) {
     const lpAct = String(payload._lupisAction || '').trim().toUpperCase();
@@ -18244,6 +18511,7 @@ function saveObatKronisRecord(payload) {
     if (lpAct === 'DELETE') return deleteLupisRecord(payload);
     if (lpAct === 'CLEAR') return clearAllLupisRecords(payload);
     if (lpAct === 'IMPORT') return importLupisBatch(payload.rowsPayload || [], payload.actor || { role: payload.actorRole, username: payload.actorUsername });
+    if (lpAct === 'IMPORT_PENDING') return importLupisPendingBatch(payload);
     if (lpAct === 'INIT_UPLOAD') return initLupisPdfDriveUploadSession(payload);
     if (lpAct === 'BATCH_SAVE') return batchSaveLupisUploadRecords(payload);
     if (lpAct === 'SYNC_DRIVE') return syncLupisDriveFilesToSheet(payload);
@@ -18262,7 +18530,7 @@ function saveObatKronisRecord(payload) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ensureObatKronisSheetExists_(ss);
-    const width = KRONIS_HEADERS.length; // 11 kolom
+    const width = KRONIS_HEADERS.length; // 14 kolom
 
     const noApotik = String(payload.no_apotik || '').trim().toUpperCase();
     const noSep = String(payload.no_sep || '').trim().toUpperCase();
@@ -18281,7 +18549,7 @@ function saveObatKronisRecord(payload) {
       noteKendala = String(noteKendala.split(' || TL: ')[0] || '').trim();
     }
 
-    let targetRow = parseInt(payload.row_number, 10) || 0;
+    let targetRow = (payload.sheet_target && payload.sheet_target !== SHEET_KRONIS) ? 0 : (parseInt(payload.row_number, 10) || 0);
     const lastRow = sh.getLastRow();
     let existingRowVals = null;
 
@@ -18338,9 +18606,20 @@ function saveObatKronisRecord(payload) {
     let finalLinkGdrive = String(payload.link_gdrive || (existingRowVals ? existingRowVals[8] : '') || '').trim();
     let uploadedFolderPath = '';
     const fileIdentifier = (noSep && noSep !== '-') ? noSep : ((noApotik && noApotik !== '-') ? noApotik : (namaPasien || 'KRONIS'));
+
     const rawStatus = String(payload.status_kelengkapan || '').trim().toUpperCase();
+    const rawPendFlag = String(payload.status_pending !== undefined ? payload.status_pending : (existingRowVals ? existingRowVals[11] : 'Tidak')).trim();
+    const isPendingNow = Boolean(/^YA$/i.test(rawPendFlag) || rawStatus === 'PENDING');
+    let alasanPending = String(payload.alasan_pending !== undefined ? payload.alasan_pending : (existingRowVals ? existingRowVals[13] : '')).trim();
+    const rawTahapReq = String(payload.tahap_pending !== undefined ? payload.tahap_pending : (existingRowVals ? existingRowVals[12] : '')).trim();
+    const tahapPending = isPendingNow
+      ? normalizeKronisLupisTahap_(rawTahapReq, alasanPending, payload.sheet_target)
+      : (rawTahapReq ? normalizeKronisLupisTahap_(rawTahapReq, alasanPending, payload.sheet_target) : '');
+
     let statusKelengkapan = 'LENGKAP';
-    if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
+    if (isPendingNow) {
+      statusKelengkapan = 'PENDING';
+    } else if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
       statusKelengkapan = 'LENGKAP';
     } else if (rawStatus === 'BELUM LENGKAP') {
       statusKelengkapan = 'BELUM LENGKAP';
@@ -18348,10 +18627,12 @@ function saveObatKronisRecord(payload) {
       statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
     }
 
-    const driveKategoriReq = String(payload.drive_kategori || 'AUTO').trim().toUpperCase();
+    const driveKategoriReq = isPendingNow
+      ? 'PENDING'
+      : String(payload.drive_kategori || 'AUTO').trim().toUpperCase();
     const isPendingKronisHint = Boolean(
-      statusKelengkapan === 'BELUM LENGKAP' &&
-      /PENDING|REVISI|KURANG|KENDALA/i.test(noteKendala)
+      isPendingNow ||
+      (statusKelengkapan === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteKendala))
     );
 
     const preUploadedLinkK = String(payload.uploaded_drive_link || '').trim();
@@ -18378,13 +18659,14 @@ function saveObatKronisRecord(payload) {
         payload.fileName || (fileIdentifier + '.pdf'),
         finalLinkGdrive,
         driveKategoriReq,
-        isPendingKronisHint
+        isPendingKronisHint,
+        tahapPending || 'Tahap_1'
       );
       finalLinkGdrive = upRes.url;
       uploadedFolderPath = upRes.folderPath;
     } else if (finalLinkGdrive) {
       try {
-        const routingInfoK = resolveKronisDriveRouting_(fileIdentifier, tglEntry, driveKategoriReq, isPendingKronisHint, '.pdf');
+        const routingInfoK = resolveKronisDriveRouting_(fileIdentifier, tglEntry, driveKategoriReq, isPendingKronisHint, '.pdf', tahapPending || 'Tahap_1');
         const moveResK = moveDriveFileToTargetFolder_(finalLinkGdrive, routingInfoK, null, null);
         if (moveResK && moveResK.moved) {
           uploadedFolderPath = routingInfoK.folderPathPreview;
@@ -18393,7 +18675,6 @@ function saveObatKronisRecord(payload) {
     }
 
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    // Tepat 11 kolom sesuai KRONIS_HEADERS (Hanya sampai kolom NOTE + Status/PDF/Audit)
     const rowArray = [
       noApotik || '-',
       noSep || '-',
@@ -18405,7 +18686,10 @@ function saveObatKronisRecord(payload) {
       statusKelengkapan,
       finalLinkGdrive,
       nowIso,
-      actorUsername
+      actorUsername,
+      isPendingNow ? 'Ya' : 'Tidak',
+      tahapPending,
+      alasanPending
     ];
 
     const normRow = normalizeKronisRowsWidth_([rowArray], width);
@@ -18418,8 +18702,13 @@ function saveObatKronisRecord(payload) {
     }
     sh.getRange(targetRow, 6, 1, 1).setNumberFormat('#,##0');
 
+    // Sinkronkan riwayat Pending Tahap 1 / Tahap 2 (non-destruktif seperti CBGS)
+    upsertKronisPendingHistoryRow_(ss, rowArray, tahapPending || 'Tahap_1', isPendingNow);
+
     const savedItem = {
       row_number: targetRow,
+      sheet_target: SHEET_KRONIS,
+      is_pending_sheet: false,
       no_apotik: rowArray[0],
       no_sep: rowArray[1],
       no_kartu: rowArray[2],
@@ -18428,6 +18717,9 @@ function saveObatKronisRecord(payload) {
       by_tagihan: rowArray[5],
       note_kendala: rowArray[6],
       status_kelengkapan: rowArray[7],
+      status_pending: rowArray[11],
+      tahap_pending: rowArray[12],
+      alasan_pending: rowArray[13],
       no_rm: rowArray[2],
       tgl_pelayanan: rowArray[4],
       keterangan_berkas: rowArray[6],
@@ -18440,6 +18732,7 @@ function saveObatKronisRecord(payload) {
       success: true,
       ok: true,
       message: 'Berkas Obat Kronis (' + (noSep !== '-' ? noSep : (noApotik !== '-' ? noApotik : namaPasien)) + ') berhasil disimpan' +
+        (isPendingNow ? (' [PENDING ' + (tahapPending === 'Tahap_2' ? 'Tahap 2' : 'Tahap 1') + ']') : '') +
         (uploadedFolderPath ? ' & PDF diunggah ke ' + uploadedFolderPath : '') + '.',
       item: savedItem
     };
@@ -18667,6 +18960,10 @@ function importObatKronisBatch(rowsPayload, actor) {
         const prevLink = fastCellToStr_(prevRow[8]).indexOf('http') === 0
           ? fastCellToStr_(prevRow[8])
           : (fastCellToStr_(prevRow[9]).indexOf('http') === 0 ? fastCellToStr_(prevRow[9]) : '');
+        const prevStatusPend = fastCellToStr_(prevRow[11]) || 'Tidak';
+        const prevTahapPend = fastCellToStr_(prevRow[12]) || '';
+        const prevAlasanPend = fastCellToStr_(prevRow[13]) || '';
+        const keepPending = /^YA$/i.test(prevStatusPend);
         existingAllRows[matchIdx] = [
           (noApotik && noApotik !== '-') ? noApotik : (fastCellToStr_(prevRow[0]) || '-'),
           (noSep && noSep !== '-') ? noSep : (fastCellToStr_(prevRow[1]) || '-'),
@@ -18675,10 +18972,13 @@ function importObatKronisBatch(rowsPayload, actor) {
           (tglEntry && tglEntry !== '-') ? tglEntry : (normalizeKronisDateStr_(prevRow[4], noSep, noApotik) || fastCellToStr_(prevRow[4]) || '-'),
           byTagihan > 0 ? byTagihan : (parseKronisTagihanNumber_(prevRow[5]) || 0),
           noteKendala,
-          st,
+          keepPending ? 'PENDING' : st,
           link || prevLink,
           nowIso,
-          actorUsername
+          actorUsername,
+          prevStatusPend,
+          prevTahapPend,
+          prevAlasanPend
         ];
         modifiedExisting = true;
         updatedCount++;
@@ -18688,7 +18988,6 @@ function importObatKronisBatch(rowsPayload, actor) {
       if (noSep && noSep !== '-') existingKeyToRow['SEP:' + noSep] = -2;
       if (noApotik && noApotik !== '-') existingKeyToRow['APT:' + noApotik] = -2;
 
-      // Tepat 11 kolom sesuai KRONIS_HEADERS
       toAppend.push([
         noApotik || '-',
         noSep || '-',
@@ -18700,7 +18999,10 @@ function importObatKronisBatch(rowsPayload, actor) {
         st,
         link,
         nowIso,
-        actorUsername
+        actorUsername,
+        'Tidak',
+        '',
+        ''
       ]);
     }
 
@@ -18734,6 +19036,171 @@ function importObatKronisBatch(rowsPayload, actor) {
   }
 }
 
+function importObatKronisPendingBatch(payload) {
+  return withWriteLock_('importObatKronisPendingBatch', function() {
+    const rowsPayload = Array.isArray(payload && payload.rowsPayload) ? payload.rowsPayload : [];
+    const actorRole = (payload && (payload.actorRole || (payload.actor && payload.actor.role))) || 'Akses Kronis';
+    const actorUsername = (payload && (payload.actorUsername || (payload.actor && payload.actor.username))) || 'kronis';
+    if (!canMutateObatKronisRole_(actorRole)) {
+      return { success: false, ok: false, message: 'Akses ditolak: Role Anda tidak memiliki izin mengimpor Pending Obat Kronis.' };
+    }
+    if (rowsPayload.length === 0) {
+      return { success: false, ok: false, message: 'Tidak ada baris Pending Obat Kronis untuk diimpor.' };
+    }
+
+    const stageCode = normalizeKronisLupisTahap_(payload && (payload.tahapPending || payload.tahap_pending), '', '');
+    const targetHistSheetName = stageCode === 'Tahap_2' ? SHEET_KRONIS_PENDING_2 : SHEET_KRONIS_PENDING;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const shMain = ensureObatKronisSheetExists_(ss);
+    const shHist = ensurePendingSubSheetExists_(ss, targetHistSheetName, KRONIS_HEADERS);
+    const width = KRONIS_HEADERS.length;
+    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const activeLocks = loadActiveDataLocksServer_(ss);
+
+    const lastMainRow = shMain.getLastRow();
+    let mainRows = lastMainRow > 1 ? normalizeKronisRowsWidth_(shMain.getRange(2, 1, lastMainRow - 1, width).getValues(), width) : [];
+    const mainIdxMap = {};
+    for (let i = 0; i < mainRows.length; i++) {
+      const ap = fastCellToStr_(mainRows[i][0]).toUpperCase();
+      const sp = fastCellToStr_(mainRows[i][1]).toUpperCase();
+      if (sp && sp !== '-') mainIdxMap['SEP:' + sp] = i;
+      if (ap && ap !== '-') mainIdxMap['APT:' + ap] = i;
+    }
+
+    const lastHistRow = shHist.getLastRow();
+    let histRows = lastHistRow > 1 ? normalizeKronisRowsWidth_(shHist.getRange(2, 1, lastHistRow - 1, width).getValues(), width) : [];
+    const histIdxMap = {};
+    for (let h = 0; h < histRows.length; h++) {
+      const hap = fastCellToStr_(histRows[h][0]).toUpperCase();
+      const hsp = fastCellToStr_(histRows[h][1]).toUpperCase();
+      if (hsp && hsp !== '-') histIdxMap['SEP:' + hsp] = h;
+      if (hap && hap !== '-') histIdxMap['APT:' + hap] = h;
+    }
+
+    const mainAppend = [];
+    const histAppend = [];
+    let matchedCount = 0;
+    let addedMainCount = 0;
+    let skippedLockedCount = 0;
+    let mainDirty = false;
+    let histDirty = false;
+
+    for (let r = 0; r < rowsPayload.length; r++) {
+      const it = rowsPayload[r] || {};
+      const noApotik = String(it.no_apotik || '').trim().toUpperCase();
+      const noSep = String(it.no_sep || '').trim().toUpperCase();
+      const noKartu = String(it.no_kartu || it.no_rm || '').trim();
+      const namaPasien = String(it.nama_pasien || '').trim().toUpperCase();
+      if (!noSep && !noApotik && !namaPasien) continue;
+
+      let rawAlasan = String(it.alasan_pending || it.note_kendala || 'Kasus Pending Obat Kronis').trim();
+      if (stageCode === 'Tahap_2' && !/\[\s*PENDING\s+TAHAP\s*2\s*\]/i.test(rawAlasan)) {
+        rawAlasan = '[PENDING TAHAP 2] ' + rawAlasan;
+      }
+
+      let matchIdx = -1;
+      if (noSep && noSep !== '-' && mainIdxMap['SEP:' + noSep] !== undefined) matchIdx = mainIdxMap['SEP:' + noSep];
+      else if (noApotik && noApotik !== '-' && mainIdxMap['APT:' + noApotik] !== undefined) matchIdx = mainIdxMap['APT:' + noApotik];
+
+      const tglEntryIn = normalizeKronisDateStr_(it.tgl_entry || it.tgl_pelayanan, noSep, noApotik) || '';
+      const resolvedTgl = (matchIdx >= 0 && mainRows[matchIdx])
+        ? (tglEntryIn || normalizeKronisDateStr_(mainRows[matchIdx][4], noSep, noApotik) || fastCellToStr_(mainRows[matchIdx][4]) || new Date().toISOString().slice(0, 10))
+        : (tglEntryIn || new Date().toISOString().slice(0, 10));
+      const rowYm = extractPeriodYmFromRecord_(resolvedTgl, '', '', noSep);
+      if (evaluateDataLockStatusServer_(activeLocks, 'OBAT_KRONIS', rowYm, false).locked) {
+        skippedLockedCount++;
+        continue;
+      }
+
+      const tagihanIn = parseKronisTagihanNumber_(it.by_tagihan);
+      let rowOut;
+      if (matchIdx >= 0 && mainRows[matchIdx]) {
+        const prev = mainRows[matchIdx];
+        rowOut = [
+          (noApotik && noApotik !== '-') ? noApotik : (fastCellToStr_(prev[0]) || '-'),
+          (noSep && noSep !== '-') ? noSep : (fastCellToStr_(prev[1]) || '-'),
+          (noKartu && noKartu !== '-') ? noKartu : (fastCellToStr_(prev[2]) || '-'),
+          (namaPasien && namaPasien !== '-') ? namaPasien : (fastCellToStr_(prev[3]) || '-'),
+          resolvedTgl,
+          tagihanIn > 0 ? tagihanIn : (parseKronisTagihanNumber_(prev[5]) || 0),
+          fastCellToStr_(prev[6]),
+          'PENDING',
+          fastCellToStr_(prev[8]),
+          nowIso,
+          actorUsername,
+          'Ya',
+          stageCode,
+          rawAlasan
+        ];
+        mainRows[matchIdx] = rowOut;
+        mainDirty = true;
+        matchedCount++;
+      } else {
+        rowOut = [
+          noApotik || '-',
+          noSep || '-',
+          noKartu || '-',
+          namaPasien || '-',
+          resolvedTgl,
+          tagihanIn,
+          String(it.note_kendala || '').trim(),
+          'PENDING',
+          '',
+          nowIso,
+          actorUsername,
+          'Ya',
+          stageCode,
+          rawAlasan
+        ];
+        mainAppend.push(rowOut);
+        addedMainCount++;
+      }
+
+      const hKeySep = (rowOut[1] && rowOut[1] !== '-') ? ('SEP:' + String(rowOut[1]).toUpperCase()) : '';
+      const hKeyApt = (rowOut[0] && rowOut[0] !== '-') ? ('APT:' + String(rowOut[0]).toUpperCase()) : '';
+      let hIdx = -1;
+      if (hKeySep && histIdxMap[hKeySep] !== undefined) hIdx = histIdxMap[hKeySep];
+      else if (hKeyApt && histIdxMap[hKeyApt] !== undefined) hIdx = histIdxMap[hKeyApt];
+      if (hIdx >= 0 && histRows[hIdx]) {
+        histRows[hIdx] = rowOut.slice();
+        histDirty = true;
+      } else {
+        histAppend.push(rowOut.slice());
+        if (hKeySep) histIdxMap[hKeySep] = -2;
+        if (hKeyApt) histIdxMap[hKeyApt] = -2;
+      }
+    }
+
+    if (mainDirty && mainRows.length > 0) {
+      shMain.getRange(2, 1, mainRows.length, width).setValues(normalizeKronisRowsWidth_(mainRows, width));
+    }
+    if (mainAppend.length > 0) {
+      shMain.getRange(shMain.getLastRow() + 1, 1, mainAppend.length, width).setValues(normalizeKronisRowsWidth_(mainAppend, width));
+    }
+    if (histDirty && histRows.length > 0) {
+      shHist.getRange(2, 1, histRows.length, width).setValues(normalizeKronisRowsWidth_(histRows, width));
+    }
+    if (histAppend.length > 0) {
+      shHist.getRange(shHist.getLastRow() + 1, 1, histAppend.length, width).setValues(normalizeKronisRowsWidth_(histAppend, width));
+    }
+    applyObatKronisColumnFormats_(shMain);
+    applyObatKronisColumnFormats_(shHist);
+    safeSyncKronisLupisPendingSupabase_(ss, [targetHistSheetName]);
+
+    return {
+      success: true,
+      ok: true,
+      matchedCount: matchedCount,
+      addedMainCount: addedMainCount,
+      skippedLockedCount: skippedLockedCount,
+      targetSheet: targetHistSheetName,
+      message: 'Import Pending Obat Kronis (' + (stageCode === 'Tahap_2' ? 'Tahap 2' : 'Tahap 1') + ') selesai: ' +
+        matchedCount + ' baris cocok ditandai PENDING, ' + addedMainCount + ' baris baru ditambahkan ke ' + targetHistSheetName +
+        (skippedLockedCount > 0 ? (' | ' + skippedLockedCount + ' dilewati (periode terkunci)') : '') + '.'
+    };
+  });
+}
+
 // ============================================================================
 // MODUL KHUSUS AKSES LUPIS — KELENGKAPAN BERKAS LUPIS / LUAR PAKET INA-CBG (Sheet: LUPIS)
 // Kolom: Jenis_Layanan, No_SEP, No_Kartu, Nama_Pasien, Tgl_Entry, By_Tagihan,
@@ -18754,9 +19221,148 @@ function applyLupisColumnFormats_(sh) {
   } catch (eFmtL) {}
 }
 
+function readLupisPendingHistoryRows_(ss) {
+  const out = [];
+  if (!ss) return out;
+  const targets = [
+    { name: SHEET_LUPIS_PENDING, stage: 'Tahap_1' },
+    { name: SHEET_LUPIS_PENDING_2, stage: 'Tahap_2' }
+  ];
+  for (let t = 0; t < targets.length; t++) {
+    const sh = ss.getSheetByName(targets[t].name);
+    if (!sh || sh.getLastRow() <= 1) continue;
+    const lastRow = sh.getLastRow();
+    const lastCol = Math.max(sh.getLastColumn(), LUPIS_HEADERS.length);
+    const range = sh.getRange(1, 1, lastRow, lastCol);
+    const rawVals = range.getValues();
+    const dispVals = range.getDisplayValues();
+    for (let r = 1; r < dispVals.length; r++) {
+      const dRow = dispVals[r] || [];
+      const rRow = rawVals[r] || [];
+      const jenisLayanan = String(dRow[0] || '').trim();
+      const noSep = String(dRow[1] || '').trim();
+      const noKartu = String(dRow[2] || '').trim();
+      const namaPasien = String(dRow[3] || '').trim();
+      if (!jenisLayanan && !noSep && !namaPasien) continue;
+      const tglEntry = normalizeKronisDateStr_(rRow[4] || dRow[4], noSep, '') || String(dRow[4] || '').trim() || '-';
+      const byTagihan = parseKronisTagihanNumber_(rRow[5] !== '' && rRow[5] !== null && rRow[5] !== undefined ? rRow[5] : dRow[5]);
+      const noteKendala = String(dRow[6] || '').trim();
+      const rawStatus = String(dRow[7] || '').trim().toUpperCase();
+      const linkGdrive = String(dRow[8] || '').trim();
+      const updatedAt = String(dRow[9] || '').trim();
+      const updatedBy = String(dRow[10] || '').trim();
+      const rawPend = String(dRow[11] || '').trim();
+      const rawTahap = String(dRow[12] || '').trim();
+      const alasanPending = String(dRow[13] || '').trim() || noteKendala;
+      const isPendingNow = rawPend
+        ? /^YA$/i.test(rawPend)
+        : (rawStatus !== 'LENGKAP' && rawStatus !== 'SIAP KLAIM');
+      const statusKelengkapan = isPendingNow
+        ? 'PENDING'
+        : ((rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') ? 'LENGKAP' : 'BELUM LENGKAP');
+      const tahapPending = normalizeKronisLupisTahap_(rawTahap, alasanPending, targets[t].name);
+
+      out.push({
+        row_number: r + 1,
+        sheet_target: targets[t].name,
+        is_pending_sheet: true,
+        jenis_layanan: jenisLayanan || '-',
+        no_sep: noSep || '-',
+        no_kartu: noKartu || '-',
+        nama_pasien: namaPasien || '-',
+        tgl_entry: tglEntry,
+        by_tagihan: byTagihan,
+        note_kendala: noteKendala,
+        status_kelengkapan: statusKelengkapan,
+        status_pending: isPendingNow ? 'Ya' : 'Tidak',
+        tahap_pending: tahapPending,
+        alasan_pending: alasanPending,
+        link_gdrive: linkGdrive,
+        updated_at: updatedAt,
+        updated_by: updatedBy
+      });
+    }
+  }
+  return out;
+}
+
+function upsertLupisPendingHistoryRow_(ss, rowArr14, stageCode, isPendingNow) {
+  if (!ss || !Array.isArray(rowArr14)) return;
+  const width = LUPIS_HEADERS.length;
+  const normStage = normalizeKronisLupisTahap_(stageCode, rowArr14[13], '');
+  const jlKey = fastCellToStr_(rowArr14[0]).toUpperCase();
+  const sepKey = fastCellToStr_(rowArr14[1]).toUpperCase();
+  const nmKey = fastCellToStr_(rowArr14[3]).toUpperCase();
+  const tgKey = fastCellToStr_(rowArr14[4]);
+  const syncedSheets = [];
+
+  const updateOneLupisSheet_ = function(targetSheetName, createIfMissing) {
+    let sh = ss.getSheetByName(targetSheetName);
+    if (!sh) {
+      if (!createIfMissing) return;
+      sh = ensurePendingSubSheetExists_(ss, targetSheetName, LUPIS_HEADERS);
+    } else {
+      ensurePendingSubSheetExists_(ss, targetSheetName, LUPIS_HEADERS);
+    }
+    const lastRow = sh.getLastRow();
+    let matchRow = 0;
+    let prevAlasan = '';
+    let prevLink = '';
+    if (lastRow > 1) {
+      const vals = sh.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+      for (let i = 0; i < vals.length; i++) {
+        const rJl = fastCellToStr_(vals[i][0]).toUpperCase();
+        const rSep = fastCellToStr_(vals[i][1]).toUpperCase();
+        const rNm = fastCellToStr_(vals[i][3]).toUpperCase();
+        const rTg = fastCellToStr_(vals[i][4]);
+        const matchBySep = Boolean(sepKey && sepKey !== '-' && rSep === sepKey);
+        const matchByComp = Boolean(!matchBySep && nmKey && nmKey !== '-' && tgKey && tgKey !== '-' && rJl === jlKey && rNm === nmKey && rTg === tgKey);
+        if (matchBySep || matchByComp) {
+          matchRow = i + 2;
+          prevLink = fastCellToStr_(vals[i][8]);
+          prevAlasan = fastCellToStr_(vals[i][13]);
+          break;
+        }
+      }
+    }
+    if (!matchRow && !createIfMissing) return;
+    const copy = rowArr14.slice(0, width);
+    while (copy.length < width) copy.push('');
+    copy[11] = isPendingNow ? 'Ya' : 'Tidak';
+    copy[12] = targetSheetName === SHEET_LUPIS_PENDING_2 ? 'Tahap_2' : 'Tahap_1';
+    if (!isPendingNow) {
+      if (!copy[13] && prevAlasan) copy[13] = prevAlasan;
+      if (!copy[8] && prevLink) copy[8] = prevLink;
+    } else {
+      copy[7] = 'PENDING';
+    }
+    const normRow = normalizeKronisRowsWidth_([copy], width);
+    if (matchRow > 1) {
+      sh.getRange(matchRow, 1, 1, width).setValues(normRow);
+      sh.getRange(matchRow, 6, 1, 1).setNumberFormat('#,##0');
+    } else {
+      const nextR = sh.getLastRow() + 1;
+      sh.getRange(nextR, 1, 1, width).setValues(normRow);
+      sh.getRange(nextR, 6, 1, 1).setNumberFormat('#,##0');
+    }
+    syncedSheets.push(targetSheetName);
+  };
+
+  if (isPendingNow) {
+    const targetName = normStage === 'Tahap_2' ? SHEET_LUPIS_PENDING_2 : SHEET_LUPIS_PENDING;
+    updateOneLupisSheet_(targetName, true);
+  } else {
+    updateOneLupisSheet_(SHEET_LUPIS_PENDING, false);
+    updateOneLupisSheet_(SHEET_LUPIS_PENDING_2, false);
+  }
+  if (syncedSheets.length > 0) {
+    safeSyncKronisLupisPendingSupabase_(ss, syncedSheets);
+  }
+}
+
 function ensureLupisSheetExists_(ss) {
   if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
-  const width = LUPIS_HEADERS.length; // 11 kolom
+  const width = LUPIS_HEADERS.length; // 14 kolom
   let sh = getSheetFlexible_(ss, SHEET_LUPIS, [
     'LUPIS',
     'Lupis',
@@ -18774,6 +19380,13 @@ function ensureLupisSheetExists_(ss) {
     try {
       sh.getRange(1, 1, 1, width).setValues(normalizeKronisRowsWidth_([LUPIS_HEADERS], width));
     } catch (eHdrL) {}
+  } else {
+    try {
+      const hdrFirstL = fastCellToStr_(sh.getRange(1, 1).getDisplayValue()).toUpperCase();
+      if (hdrFirstL === 'JENIS_LAYANAN' && sh.getLastColumn() < width) {
+        sh.getRange(1, 12, 1, 3).setValues([['Status_Pending', 'Tahap_Pending', 'Alasan_Pending']]);
+      }
+    } catch (eExpandL) {}
   }
   applyLupisColumnFormats_(sh);
   return sh;
@@ -18790,7 +19403,7 @@ function canMutateLupisRole_(roleInput) {
   return false;
 }
 
-function uploadLupisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileNameHint, existingLinkToReplace, kategoriOverride, isPendingHint, jenisLayanan) {
+function uploadLupisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileNameHint, existingLinkToReplace, kategoriOverride, isPendingHint, jenisLayanan, tahapPendingHint) {
   try {
     const rootFolder = getOrCreateRootClaimDriveFolder_();
     let ext = '.pdf';
@@ -18798,7 +19411,7 @@ function uploadLupisPdfToDrive_(base64Data, mimeType, noSep, tglPelayanan, fileN
     const mExt = rawHint.match(/\.[a-zA-Z0-9]{2,5}$/);
     if (mExt) ext = mExt[0].toLowerCase();
 
-    const routingInfo = resolveLupisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext, jenisLayanan);
+    const routingInfo = resolveLupisDriveRouting_(noSep, tglPelayanan, kategoriOverride, isPendingHint, ext, jenisLayanan, tahapPendingHint);
     const folderTanggal = ensureTargetHierarchicalFolder_(rootFolder, routingInfo, null);
     const finalFileName = routingInfo.finalFileName;
 
@@ -18946,8 +19559,9 @@ function initKronisPdfDriveUploadSession(payload) {
     const tglEntry = String((payload && payload.tglEntry) || '').trim();
     const kategoriOverride = String((payload && payload.driveKategori) || 'AUTO').trim();
     const isPendingHint = Boolean(payload && payload.isPendingHint);
+    const tahapPending = String((payload && (payload.tahapPending || payload.tahap_pending)) || '').trim();
 
-    const routingInfo = resolveKronisDriveRouting_(noSepFinal, tglEntry, kategoriOverride, isPendingHint, ext);
+    const routingInfo = resolveKronisDriveRouting_(noSepFinal, tglEntry, kategoriOverride, isPendingHint, ext, tahapPending);
     return createDirectDriveResumableSession_(routingInfo, totalBytes, mimeType, payload && payload.origin, 'Obat Kronis');
   } catch (eInitK) {
     return {
@@ -18982,8 +19596,9 @@ function initLupisPdfDriveUploadSession(payload) {
     const kategoriOverride = String((payload && payload.driveKategori) || 'AUTO').trim();
     const isPendingHint = Boolean(payload && payload.isPendingHint);
     const jenisLayanan = String((payload && (payload.jenisLayanan || payload.jenis_layanan)) || '').trim();
+    const tahapPending = String((payload && (payload.tahapPending || payload.tahap_pending)) || '').trim();
 
-    const routingInfo = resolveLupisDriveRouting_(noSepFinal, tglEntry, kategoriOverride, isPendingHint, ext, jenisLayanan);
+    const routingInfo = resolveLupisDriveRouting_(noSepFinal, tglEntry, kategoriOverride, isPendingHint, ext, jenisLayanan, tahapPending);
     return createDirectDriveResumableSession_(routingInfo, totalBytes, mimeType, payload && payload.origin, 'LUPIS');
   } catch (eInitL) {
     return {
@@ -18999,9 +19614,10 @@ function getLupisData() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ensureLupisSheetExists_(ss);
     const lastRow = sh.getLastRow();
-    const lastCol = Math.max(sh.getLastColumn(), LUPIS_HEADERS.length);
+    const lastCol = Math.max(sh.getLastColumn(), LUPIS_HEADERS.length, 14);
+    const pendingHistory = readLupisPendingHistoryRows_(ss);
     if (lastRow <= 1) {
-      return { success: true, ok: true, items: [] };
+      return { success: true, ok: true, items: [], pendingHistory: pendingHistory };
     }
 
     const range = sh.getRange(1, 1, lastRow, lastCol);
@@ -19023,15 +19639,26 @@ function getLupisData() {
       const byTagihan = parseKronisTagihanNumber_(rRow[5] !== '' && rRow[5] !== null && rRow[5] !== undefined ? rRow[5] : dRow[5]);
       const noteKendala = String(dRow[6] || '').trim();
       const rawStatus = String(dRow[7] || '').trim().toUpperCase();
-      const statusKelengkapan = (rawStatus === 'BELUM LENGKAP')
-        ? 'BELUM LENGKAP'
-        : (rawStatus === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP'));
       const linkGdrive = String(dRow[8] || '').trim();
       const updatedAt = String(dRow[9] || '').trim();
       const updatedBy = String(dRow[10] || '').trim();
+      const rawPend = String(dRow[11] || '').trim();
+      const rawTahap = String(dRow[12] || '').trim();
+      const alasanPending = String(dRow[13] || '').trim();
+      const isPendingNow = Boolean(/^YA$/i.test(rawPend) || rawStatus === 'PENDING');
+      const tahapPending = (isPendingNow || rawTahap || alasanPending)
+        ? normalizeKronisLupisTahap_(rawTahap, alasanPending, '')
+        : '';
+      const statusKelengkapan = isPendingNow
+        ? 'PENDING'
+        : ((rawStatus === 'BELUM LENGKAP')
+            ? 'BELUM LENGKAP'
+            : (rawStatus === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP')));
 
       items.push({
         row_number: r + 1,
+        sheet_target: SHEET_LUPIS,
+        is_pending_sheet: false,
         jenis_layanan: jenisLayanan || '-',
         no_sep: noSep || '-',
         no_kartu: noKartu || '-',
@@ -19040,15 +19667,18 @@ function getLupisData() {
         by_tagihan: byTagihan,
         note_kendala: noteKendala,
         status_kelengkapan: statusKelengkapan,
+        status_pending: isPendingNow ? 'Ya' : 'Tidak',
+        tahap_pending: tahapPending,
+        alasan_pending: alasanPending,
         link_gdrive: linkGdrive,
         updated_at: updatedAt,
         updated_by: updatedBy
       });
     }
 
-    return { success: true, ok: true, items: items };
+    return { success: true, ok: true, items: items, pendingHistory: pendingHistory };
   } catch (eGetL) {
-    return { success: false, ok: false, items: [], message: 'Gagal membaca data Sheet LUPIS: ' + eGetL.message };
+    return { success: false, ok: false, items: [], pendingHistory: [], message: 'Gagal membaca data Sheet LUPIS: ' + eGetL.message };
   }
 }
 
@@ -19071,7 +19701,7 @@ function saveLupisRecord(payload) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ensureLupisSheetExists_(ss);
     const width = LUPIS_HEADERS.length;
-    const rowNumber = Number(payload.row_number) || 0;
+    let rowNumber = (payload.sheet_target && payload.sheet_target !== SHEET_LUPIS) ? 0 : (Number(payload.row_number) || 0);
 
     const jenisLayanan = String(payload.jenis_layanan || '').trim() || '-';
     const noSep = String(payload.no_sep || '').trim().toUpperCase();
@@ -19081,15 +19711,27 @@ function saveLupisRecord(payload) {
       return { success: false, message: 'No. SEP / Kunjungan atau Nama Pasien wajib diisi.' };
     }
 
+    let existingLupisRowVals = null;
+    if (sh.getLastRow() > 1) {
+      const allL = sh.getRange(1, 1, sh.getLastRow(), width).getDisplayValues();
+      if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
+        existingLupisRowVals = allL[rowNumber - 1];
+      } else if (noSep && noSep !== '-') {
+        for (let i = 1; i < allL.length; i++) {
+          if (fastCellToStr_(allL[i][1]).toUpperCase() === noSep) {
+            rowNumber = i + 1;
+            existingLupisRowVals = allL[i];
+            break;
+          }
+        }
+      }
+    }
+
     const tglEntry = normalizeKronisDateStr_(payload.tgl_entry, noSep, '') || new Date().toISOString().slice(0, 10);
     const lupisLocks = loadActiveDataLocksServer_(ss);
-    let existingLupisPeriodYm = '';
-    if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
-      try {
-        const curLupisRow = sh.getRange(rowNumber, 1, 1, 5).getDisplayValues()[0] || [];
-        existingLupisPeriodYm = extractPeriodYmFromRecord_(curLupisRow[4], '', '', curLupisRow[1]);
-      } catch (eReadLupisLock) {}
-    }
+    const existingLupisPeriodYm = existingLupisRowVals
+      ? extractPeriodYmFromRecord_(existingLupisRowVals[4], '', '', existingLupisRowVals[1])
+      : '';
     const incomingLupisPeriodYm = extractPeriodYmFromRecord_(tglEntry, '', '', noSep);
     const lupisLockCheck = evaluateDataLockStatusServer_(lupisLocks, 'LUPIS', existingLupisPeriodYm || incomingLupisPeriodYm, false);
     if (lupisLockCheck.locked) {
@@ -19104,14 +19746,25 @@ function saveLupisRecord(payload) {
     const byTagihan = parseKronisTagihanNumber_(payload.by_tagihan);
     const noteKendala = String(payload.note_kendala || '').trim();
     const rawSt = String(payload.status_kelengkapan || '').trim().toUpperCase();
-    const statusKelengkapan = (rawSt === 'BELUM LENGKAP')
-      ? 'BELUM LENGKAP'
-      : (rawSt === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP'));
+    const rawPendFlag = String(payload.status_pending !== undefined ? payload.status_pending : (existingLupisRowVals ? existingLupisRowVals[11] : 'Tidak')).trim();
+    const isPendingNow = Boolean(/^YA$/i.test(rawPendFlag) || rawSt === 'PENDING');
+    const alasanPending = String(payload.alasan_pending !== undefined ? payload.alasan_pending : (existingLupisRowVals ? existingLupisRowVals[13] : '')).trim();
+    const rawTahapReq = String(payload.tahap_pending !== undefined ? payload.tahap_pending : (existingLupisRowVals ? existingLupisRowVals[12] : '')).trim();
+    const tahapPending = isPendingNow
+      ? normalizeKronisLupisTahap_(rawTahapReq, alasanPending, payload.sheet_target)
+      : (rawTahapReq ? normalizeKronisLupisTahap_(rawTahapReq, alasanPending, payload.sheet_target) : '');
 
-    let existingLink = String(payload.existing_link || payload.link_gdrive || '').trim();
+    const statusKelengkapan = isPendingNow
+      ? 'PENDING'
+      : ((rawSt === 'BELUM LENGKAP')
+          ? 'BELUM LENGKAP'
+          : (rawSt === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP')));
+
+    let existingLink = String(payload.existing_link || payload.link_gdrive || (existingLupisRowVals ? existingLupisRowVals[8] : '') || '').trim();
     let finalLink = existingLink;
     let uploadedFolderPath = '';
 
+    const driveKategoriReq = isPendingNow ? 'PENDING' : String(payload.drive_kategori || 'AUTO').trim().toUpperCase();
     const preUploadedLink = String(payload.uploaded_drive_link || '').trim();
     if (preUploadedLink && preUploadedLink.indexOf('http') === 0) {
       finalLink = preUploadedLink;
@@ -19128,8 +19781,8 @@ function saveLupisRecord(payload) {
       }
     } else if (payload.fileData) {
       const isPendingHint = Boolean(
-        statusKelengkapan === 'BELUM LENGKAP' &&
-        /PENDING|REVISI|KURANG|KENDALA/i.test(noteKendala)
+        isPendingNow ||
+        (statusKelengkapan === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteKendala))
       );
       const upRes = uploadLupisPdfToDrive_(
         payload.fileData,
@@ -19138,9 +19791,10 @@ function saveLupisRecord(payload) {
         tglEntry,
         payload.fileName || (noSep + '.pdf'),
         existingLink,
-        payload.drive_kategori || 'AUTO',
+        driveKategoriReq,
         isPendingHint,
-        jenisLayanan
+        jenisLayanan,
+        tahapPending || 'Tahap_1'
       );
       finalLink = upRes.url;
       uploadedFolderPath = upRes.folderPath;
@@ -19158,26 +19812,34 @@ function saveLupisRecord(payload) {
       statusKelengkapan,
       finalLink,
       nowIso,
-      actorUsername
+      actorUsername,
+      isPendingNow ? 'Ya' : 'Tidak',
+      tahapPending,
+      alasanPending
     ];
 
     let savedRowNumber = rowNumber;
+    const normRowArr = normalizeKronisRowsWidth_([rowArr], width);
     if (rowNumber >= 2 && rowNumber <= sh.getLastRow()) {
-      sh.getRange(rowNumber, 1, 1, width).setValues([rowArr]);
+      sh.getRange(rowNumber, 1, 1, width).setValues(normRowArr);
     } else {
       const targetRow = sh.getLastRow() + 1;
-      sh.getRange(targetRow, 1, 1, width).setValues([rowArr]);
+      sh.getRange(targetRow, 1, 1, width).setValues(normRowArr);
       savedRowNumber = targetRow;
     }
-    // Format cepat hanya pada 1 baris yang baru disimpan (hemat waktu penulisan Sheet)
     try {
       sh.getRange(savedRowNumber, 2, 1, 2).setNumberFormat('@');
       sh.getRange(savedRowNumber, 5, 1, 1).setNumberFormat('@');
       sh.getRange(savedRowNumber, 6, 1, 1).setNumberFormat('#,##0');
     } catch (eFmtRowL) {}
 
+    // Sinkronkan riwayat Pending Tahap 1 / Tahap 2 (non-destruktif seperti CBGS)
+    upsertLupisPendingHistoryRow_(ss, rowArr, tahapPending || 'Tahap_1', isPendingNow);
+
     const savedItem = {
       row_number: savedRowNumber,
+      sheet_target: SHEET_LUPIS,
+      is_pending_sheet: false,
       jenis_layanan: rowArr[0],
       no_sep: rowArr[1],
       no_kartu: rowArr[2],
@@ -19186,6 +19848,9 @@ function saveLupisRecord(payload) {
       by_tagihan: rowArr[5],
       note_kendala: rowArr[6],
       status_kelengkapan: rowArr[7],
+      status_pending: rowArr[11],
+      tahap_pending: rowArr[12],
+      alasan_pending: rowArr[13],
       link_gdrive: rowArr[8],
       updated_at: rowArr[9],
       updated_by: rowArr[10]
@@ -19199,6 +19864,7 @@ function saveLupisRecord(payload) {
       folder_path: uploadedFolderPath,
       item: savedItem,
       message: (rowNumber >= 2 ? 'Data berkas LUPIS berhasil diperbarui' : 'Data berkas LUPIS baru berhasil ditambahkan') +
+        (isPendingNow ? (' [PENDING ' + (tahapPending === 'Tahap_2' ? 'Tahap 2' : 'Tahap 1') + ']') : '') +
         (uploadedFolderPath ? (' & PDF disimpan di ' + uploadedFolderPath) : '.')
     };
   } catch (eSaveL) {
@@ -19397,6 +20063,10 @@ function importLupisBatch(rowsPayload, actor) {
       if (matchIdx >= 0 && existingAllRows[matchIdx]) {
         const prevRow = existingAllRows[matchIdx];
         const prevLink = fastCellToStr_(prevRow[8]).indexOf('http') === 0 ? fastCellToStr_(prevRow[8]) : '';
+        const prevStatusPend = fastCellToStr_(prevRow[11]) || 'Tidak';
+        const prevTahapPend = fastCellToStr_(prevRow[12]) || '';
+        const prevAlasanPend = fastCellToStr_(prevRow[13]) || '';
+        const keepPending = /^YA$/i.test(prevStatusPend);
         existingAllRows[matchIdx] = [
           (jenisLayanan && jenisLayanan !== '-') ? jenisLayanan : (fastCellToStr_(prevRow[0]) || '-'),
           (noSep && noSep !== '-') ? noSep : (fastCellToStr_(prevRow[1]) || '-'),
@@ -19405,10 +20075,13 @@ function importLupisBatch(rowsPayload, actor) {
           (tglEntry && tglEntry !== '-') ? tglEntry : (normalizeKronisDateStr_(prevRow[4], noSep, '') || fastCellToStr_(prevRow[4]) || '-'),
           byTagihan > 0 ? byTagihan : (parseKronisTagihanNumber_(prevRow[5]) || 0),
           noteKendala,
-          st,
+          keepPending ? 'PENDING' : st,
           link || prevLink,
           nowIso,
-          actorUsername
+          actorUsername,
+          prevStatusPend,
+          prevTahapPend,
+          prevAlasanPend
         ];
         modifiedExisting = true;
         updatedCount++;
@@ -19429,7 +20102,10 @@ function importLupisBatch(rowsPayload, actor) {
         st,
         link,
         nowIso,
-        actorUsername
+        actorUsername,
+        'Tidak',
+        '',
+        ''
       ]);
     }
 
@@ -19461,6 +20137,176 @@ function importLupisBatch(rowsPayload, actor) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function importLupisPendingBatch(payload) {
+  return withWriteLock_('importLupisPendingBatch', function() {
+    const rowsPayload = Array.isArray(payload && payload.rowsPayload) ? payload.rowsPayload : [];
+    const actorRole = (payload && (payload.actorRole || (payload.actor && payload.actor.role))) || '';
+    const actorUsername = (payload && (payload.actorUsername || (payload.actor && payload.actor.username))) || 'lupis';
+    if (!canMutateLupisRole_(actorRole)) {
+      return { success: false, ok: false, message: 'Akses ditolak: Hanya Super Admin dan Akses LUPIS yang dapat mengimpor Pending LUPIS.' };
+    }
+    if (rowsPayload.length === 0) {
+      return { success: false, ok: false, message: 'Tidak ada baris Pending LUPIS untuk diimpor.' };
+    }
+
+    const stageCode = normalizeKronisLupisTahap_(payload && (payload.tahapPending || payload.tahap_pending), '', '');
+    const targetHistSheetName = stageCode === 'Tahap_2' ? SHEET_LUPIS_PENDING_2 : SHEET_LUPIS_PENDING;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const shMain = ensureLupisSheetExists_(ss);
+    const shHist = ensurePendingSubSheetExists_(ss, targetHistSheetName, LUPIS_HEADERS);
+    const width = LUPIS_HEADERS.length;
+    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const activeLocks = loadActiveDataLocksServer_(ss);
+
+    const lastMainRow = shMain.getLastRow();
+    let mainRows = lastMainRow > 1 ? normalizeKronisRowsWidth_(shMain.getRange(2, 1, lastMainRow - 1, width).getValues(), width) : [];
+    const mainIdxMap = {};
+    for (let i = 0; i < mainRows.length; i++) {
+      const jl = fastCellToStr_(mainRows[i][0]).toUpperCase();
+      const sp = fastCellToStr_(mainRows[i][1]).toUpperCase();
+      const nm = fastCellToStr_(mainRows[i][3]).toUpperCase();
+      const tg = fastCellToStr_(mainRows[i][4]);
+      if (sp && sp !== '-') mainIdxMap['SEP:' + sp] = i;
+      if (nm && nm !== '-' && tg && tg !== '-') mainIdxMap['COMP:' + jl + '|' + nm + '|' + tg] = i;
+    }
+
+    const lastHistRow = shHist.getLastRow();
+    let histRows = lastHistRow > 1 ? normalizeKronisRowsWidth_(shHist.getRange(2, 1, lastHistRow - 1, width).getValues(), width) : [];
+    const histIdxMap = {};
+    for (let h = 0; h < histRows.length; h++) {
+      const hsp = fastCellToStr_(histRows[h][1]).toUpperCase();
+      const hjl = fastCellToStr_(histRows[h][0]).toUpperCase();
+      const hnm = fastCellToStr_(histRows[h][3]).toUpperCase();
+      const htg = fastCellToStr_(histRows[h][4]);
+      if (hsp && hsp !== '-') histIdxMap['SEP:' + hsp] = h;
+      if (hnm && hnm !== '-' && htg && htg !== '-') histIdxMap['COMP:' + hjl + '|' + hnm + '|' + htg] = h;
+    }
+
+    const mainAppend = [];
+    const histAppend = [];
+    let matchedCount = 0;
+    let addedMainCount = 0;
+    let skippedLockedCount = 0;
+    let mainDirty = false;
+    let histDirty = false;
+
+    for (let r = 0; r < rowsPayload.length; r++) {
+      const it = rowsPayload[r] || {};
+      const jenisLayanan = String(it.jenis_layanan || it.layanan || 'Umum').trim() || 'Umum';
+      const noSep = String(it.no_sep || '').trim().toUpperCase();
+      const noKartu = String(it.no_kartu || it.no_rm || '').trim();
+      const namaPasien = String(it.nama_pasien || '').trim().toUpperCase();
+      if (!noSep && !namaPasien) continue;
+
+      let rawAlasan = String(it.alasan_pending || it.note_kendala || 'Kasus Pending LUPIS').trim();
+      if (stageCode === 'Tahap_2' && !/\[\s*PENDING\s+TAHAP\s*2\s*\]/i.test(rawAlasan)) {
+        rawAlasan = '[PENDING TAHAP 2] ' + rawAlasan;
+      }
+
+      const tglEntryIn = normalizeKronisDateStr_(it.tgl_entry || it.tgl_pelayanan, noSep, '') || '';
+      const compKey = 'COMP:' + jenisLayanan.toUpperCase() + '|' + namaPasien + '|' + tglEntryIn;
+      let matchIdx = -1;
+      if (noSep && noSep !== '-' && mainIdxMap['SEP:' + noSep] !== undefined) matchIdx = mainIdxMap['SEP:' + noSep];
+      else if (namaPasien && tglEntryIn && mainIdxMap[compKey] !== undefined) matchIdx = mainIdxMap[compKey];
+
+      const resolvedTgl = (matchIdx >= 0 && mainRows[matchIdx])
+        ? (tglEntryIn || normalizeKronisDateStr_(mainRows[matchIdx][4], noSep, '') || fastCellToStr_(mainRows[matchIdx][4]) || new Date().toISOString().slice(0, 10))
+        : (tglEntryIn || new Date().toISOString().slice(0, 10));
+      const rowYm = extractPeriodYmFromRecord_(resolvedTgl, '', '', noSep);
+      if (evaluateDataLockStatusServer_(activeLocks, 'LUPIS', rowYm, false).locked) {
+        skippedLockedCount++;
+        continue;
+      }
+
+      const tagihanIn = parseKronisTagihanNumber_(it.by_tagihan);
+      let rowOut;
+      if (matchIdx >= 0 && mainRows[matchIdx]) {
+        const prev = mainRows[matchIdx];
+        rowOut = [
+          (jenisLayanan && jenisLayanan !== '-' && jenisLayanan !== 'Umum') ? jenisLayanan : (fastCellToStr_(prev[0]) || 'Umum'),
+          (noSep && noSep !== '-') ? noSep : (fastCellToStr_(prev[1]) || '-'),
+          (noKartu && noKartu !== '-') ? noKartu : (fastCellToStr_(prev[2]) || '-'),
+          (namaPasien && namaPasien !== '-') ? namaPasien : (fastCellToStr_(prev[3]) || '-'),
+          resolvedTgl,
+          tagihanIn > 0 ? tagihanIn : (parseKronisTagihanNumber_(prev[5]) || 0),
+          fastCellToStr_(prev[6]),
+          'PENDING',
+          fastCellToStr_(prev[8]),
+          nowIso,
+          actorUsername,
+          'Ya',
+          stageCode,
+          rawAlasan
+        ];
+        mainRows[matchIdx] = rowOut;
+        mainDirty = true;
+        matchedCount++;
+      } else {
+        rowOut = [
+          jenisLayanan || 'Umum',
+          noSep || '-',
+          noKartu || '-',
+          namaPasien || '-',
+          resolvedTgl,
+          tagihanIn,
+          String(it.note_kendala || '').trim(),
+          'PENDING',
+          '',
+          nowIso,
+          actorUsername,
+          'Ya',
+          stageCode,
+          rawAlasan
+        ];
+        mainAppend.push(rowOut);
+        addedMainCount++;
+      }
+
+      const hKeySep = (rowOut[1] && rowOut[1] !== '-') ? ('SEP:' + String(rowOut[1]).toUpperCase()) : '';
+      const hKeyComp = 'COMP:' + String(rowOut[0]).toUpperCase() + '|' + String(rowOut[3]).toUpperCase() + '|' + String(rowOut[4]);
+      let hIdx = -1;
+      if (hKeySep && histIdxMap[hKeySep] !== undefined) hIdx = histIdxMap[hKeySep];
+      else if (histIdxMap[hKeyComp] !== undefined) hIdx = histIdxMap[hKeyComp];
+      if (hIdx >= 0 && histRows[hIdx]) {
+        histRows[hIdx] = rowOut.slice();
+        histDirty = true;
+      } else {
+        histAppend.push(rowOut.slice());
+        if (hKeySep) histIdxMap[hKeySep] = -2;
+        histIdxMap[hKeyComp] = -2;
+      }
+    }
+
+    if (mainDirty && mainRows.length > 0) {
+      shMain.getRange(2, 1, mainRows.length, width).setValues(normalizeKronisRowsWidth_(mainRows, width));
+    }
+    if (mainAppend.length > 0) {
+      shMain.getRange(shMain.getLastRow() + 1, 1, mainAppend.length, width).setValues(normalizeKronisRowsWidth_(mainAppend, width));
+    }
+    if (histDirty && histRows.length > 0) {
+      shHist.getRange(2, 1, histRows.length, width).setValues(normalizeKronisRowsWidth_(histRows, width));
+    }
+    if (histAppend.length > 0) {
+      shHist.getRange(shHist.getLastRow() + 1, 1, histAppend.length, width).setValues(normalizeKronisRowsWidth_(histAppend, width));
+    }
+    applyLupisColumnFormats_(shMain);
+    applyLupisColumnFormats_(shHist);
+    safeSyncKronisLupisPendingSupabase_(ss, [targetHistSheetName]);
+
+    return {
+      success: true,
+      ok: true,
+      matchedCount: matchedCount,
+      addedMainCount: addedMainCount,
+      skippedLockedCount: skippedLockedCount,
+      targetSheet: targetHistSheetName,
+      message: 'Import Pending LUPIS (' + (stageCode === 'Tahap_2' ? 'Tahap 2' : 'Tahap 1') + ') selesai: ' +
+        matchedCount + ' baris cocok ditandai PENDING, ' + addedMainCount + ' baris baru ditambahkan ke ' + targetHistSheetName +
+        (skippedLockedCount > 0 ? (' | ' + skippedLockedCount + ' dilewati (periode terkunci)') : '') + '.'
+    };
+  });
 }
 
 // Helper read-only: cari Nama Pasien & No. Kartu dari Sheet CBGS tanpa pernah menyentuh / mengubah CBGS

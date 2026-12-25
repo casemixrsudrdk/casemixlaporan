@@ -7205,9 +7205,9 @@
 
         <!-- PANEL KHUSUS AKSES KRONIS: KELENGKAPAN BERKAS OBAT KRONIS (SHEET: Obat_Kronis) -->
         <div id="panel-berkas-kronis" class="mb-4 d-none">
-          <!-- 4 Kartu Ringkasan KPI Rekap & Kelengkapan Berkas Obat Kronis -->
-          <div class="row g-2.5 mb-3">
-            <div class="col-xl-3 col-md-6">
+          <!-- 5 Kartu Ringkasan KPI Rekap, Pending & Kelengkapan Berkas Obat Kronis -->
+          <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-2.5 mb-3">
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('ALL')" title="Klik untuk menampilkan seluruh berkas Obat Kronis">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-muted" style="font-size:0.68rem;">Total Berkas Kronis</span>
@@ -7219,7 +7219,7 @@
                 <div class="small text-muted" style="font-size:0.72rem;" id="kr-stat-pdf-sub">Sudah PDF Drive: 0 · Tanpa PDF: 0</div>
               </div>
             </div>
-            <div class="col-xl-3 col-md-6">
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('ALL')" title="Total Akumulasi Biaya Tagihan (BY TAGIHAN) Obat Kronis sesuai periode">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#0284c7;">Total Biaya Tagihan</span>
@@ -7231,7 +7231,7 @@
                 <div class="small text-muted" style="font-size:0.72rem;" id="kr-stat-tagihan-avg">Rata-rata: Rp 0 / berkas</div>
               </div>
             </div>
-            <div class="col-xl-3 col-md-6">
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang sudah LENGKAP (Tanpa Kendala / Sudah PDF & Cek)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Lengkap (Sudah PDF &amp; Cek)</span>
@@ -7243,7 +7243,20 @@
                 <div class="small text-success fw-semibold" style="font-size:0.72rem;" id="kr-stat-lengkap-pct">0% berkas kronis lengkap</div>
               </div>
             </div>
-            <div class="col-xl-3 col-md-6">
+            <div class="col">
+              <div class="surface-card p-3 h-100" style="cursor:pointer; border-color:#fde68a; background:linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);" onclick="quickFilterStatusKronis('PENDING')" title="Klik untuk melihat seluruh kasus Pending Obat Kronis (Tahap 1 & Tahap 2)">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#b45309;">Kasus Pending</span>
+                  <span class="kpi-icon-sq" style="background:#fef3c7; color:#d97706; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num mt-1" style="color:#b45309;" id="kr-stat-pending">0</div>
+                <div class="small fw-semibold mono-num" style="font-size:0.71rem; color:#d97706;" id="kr-stat-pending-tagihan">Tertahan: Rp 0</div>
+                <div class="small text-muted mono-num" style="font-size:0.68rem;" id="kr-stat-pending-sub">Tahap 1: 0 · Tahap 2: 0 · Revisi: 0</div>
+              </div>
+            </div>
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusKronis('BELUM LENGKAP')" title="Klik untuk memfilter berkas Obat Kronis yang BELUM LENGKAP / Memiliki Catatan Note">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-danger" style="font-size:0.68rem;">Belum Lengkap / Ada Note</span>
@@ -7254,6 +7267,61 @@
                 <div class="fw-bold fs-4 mono-num text-danger mt-1" id="kr-stat-belum">0</div>
                 <div class="small text-danger" style="font-size:0.72rem;" id="kr-stat-belum-sub">Perlu tindak lanjut / kelengkapan berkas</div>
               </div>
+            </div>
+          </div>
+
+          <!-- Panel Analisa Alasan Pending Terbanyak Obat Kronis (Tahap 1 & Tahap 2) -->
+          <div id="kr-pending-analytics-card" class="surface-card p-3.5 mb-3" style="border:1.5px solid #fde68a; background:#ffffff;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2.5">
+              <div>
+                <div class="small text-muted fw-semibold" style="font-size:0.72rem;">Analisa Berkas Pending Obat Kronis · Tahap 1 &amp; Tahap 2</div>
+                <h6 class="fw-bold mb-0 text-dark" style="font-size:0.96rem;">Alasan Pending Terbanyak (Obat Kronis)</h6>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-1.5">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Filter Tahap Pending Kronis">
+                  <button type="button" id="kr-anp-btn-ALL" class="btn btn-sm btn-warning fw-bold px-2.5" onclick="setKronisPendingAnalyticsStage_('ALL')">Semua</button>
+                  <button type="button" id="kr-anp-btn-TAHAP_1" class="btn btn-sm btn-outline-secondary fw-semibold px-2.5" onclick="setKronisPendingAnalyticsStage_('TAHAP_1')">Tahap 1</button>
+                  <button type="button" id="kr-anp-btn-TAHAP_2" class="btn btn-sm btn-outline-secondary fw-semibold px-2.5" onclick="setKronisPendingAnalyticsStage_('TAHAP_2')">Tahap 2</button>
+                </div>
+                <button type="button" class="btn btn-sm fw-bold px-2.5" style="background:#fffbeb; border:1px solid #f59e0b; color:#b45309; font-size:0.75rem;" onclick="exportAnalitikPendingKLExcel('KRONIS')" title="Export Laporan Excel 4-Sheet Pending Obat Kronis (Ringkasan, Detail Tahap 1, Detail Tahap 2, Rekap Alasan)">
+                  <i class="fa-solid fa-chart-column me-1"></i>Export Analitik 4-Sheet
+                </button>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 rounded-3 border mb-2.5" style="background:#f8fafc; border-color:#e2e8f0;">
+              <div>
+                <div class="text-uppercase fw-bold text-muted" style="font-size:0.65rem;" id="kr-anp-summary-label">RIWAYAT PENDING KRONIS (KRONIS_PENDING + KRONIS_PENDING_TAHAP_2)</div>
+                <div class="fw-bold fs-5 mono-num" style="color:#d97706;" id="kr-anp-summary-count">0 Kasus</div>
+              </div>
+              <div class="text-end">
+                <div class="small fw-semibold mono-num text-dark" style="font-size:0.74rem;" id="kr-anp-stage-breakdown">Tahap 1: 0 · Tahap 2: 0</div>
+                <button type="button" class="btn btn-link btn-sm p-0 fw-bold text-decoration-none" style="color:#b45309; font-size:0.74rem;" onclick="openKronisPendingTableFromAnalytics_()">
+                  Buka Tabel Pending &rarr;
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive" style="max-height:220px; overflow-y:auto;">
+              <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.77rem;">
+                <thead style="background:#f8fafc;">
+                  <tr>
+                    <th>Alasan Pending</th>
+                    <th class="text-center" style="width:62px;">T1</th>
+                    <th class="text-center" style="width:62px;">T2</th>
+                    <th class="text-center" style="width:72px;">Total</th>
+                    <th class="text-end" style="width:140px;">Nilai Tagihan</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-kr-pending-reasons">
+                  <tr><td colspan="5" class="text-center text-muted py-3">Belum ada riwayat pending Obat Kronis pada filter ini.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 mt-2 border-top">
+              <small class="text-muted" style="font-size:0.71rem;"><i class="fa-solid fa-circle-info text-warning me-1"></i>Klik baris alasan untuk memfilter Tabel Obat Kronis</small>
+              <button type="button" class="btn btn-link btn-sm p-0 text-secondary fw-semibold text-decoration-none" style="font-size:0.73rem;" onclick="resetKronisPendingReasonFilter_()">Reset Alasan</button>
             </div>
           </div>
 
@@ -7269,13 +7337,16 @@
                   <span class="small text-muted mono-num" id="kr-table-count-label">(0 berkas)</span>
                 </div>
                 <small class="text-muted d-block mt-1">
-                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry Apotek Online/Obat, By Tagihan, Note</b>) · Hanya membaca sampai kolom <b>NOTE</b> &amp; <b>Tgl Entry</b> sesuai tanggal input Apotek Online.
+                  Format Rekap Kronis (<b>No Apotik, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry Apotek Online/Obat, By Tagihan, Note</b>) · Mendukung <b>Pending Tahap 1 &amp; Tahap 2</b> (Sheet <code>Kronis_Pending</code> &amp; <code>Kronis_Pending_Tahap_2</code>).
                 </small>
               </div>
 
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <button type="button" class="btn-donezo-primary py-1.5 px-3 kronis-mutasi-control" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)">
                   <i class="fa-solid fa-plus"></i> Tambah Berkas Kronis
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-3 kronis-mutasi-control" style="font-size:0.76rem; background:#fffbeb; border-color:#f59e0b; color:#b45309;" onclick="bukaModalImportPendingKL('KRONIS')" title="Import daftar berkas Pending Obat Kronis (Tahap 1 atau Tahap 2) dari Excel/CSV">
+                  <i class="fa-solid fa-file-circle-exclamation"></i> Import Pending
                 </button>
                 <label class="btn-donezo-soft fw-bold py-1.5 px-3 mb-0 kronis-mutasi-control" style="font-size:0.76rem; background:#f0fdfa; border-color:#99f6e4; color:#0f766e; cursor:pointer;" title="Import / Perbarui file Rekap Kronis (.xlsx / .xls / .csv) ke Sheet Obat_Kronis (Otomatis menimpa Tgl Entry sesuai file Excel)">
                   <i class="fa-solid fa-file-import"></i> Import Rekap Kronis
@@ -7362,22 +7433,39 @@
                   <option value="31">Tgl 31</option>
                 </select>
               </div>
-              <div class="col-xl-3 col-md-3 col-6">
-                <label class="form-label-xs">Filter Status / Note / PDF</label>
+              <div class="col-xl-3 col-md-4 col-6">
+                <label class="form-label-xs">Sumber / Tampilan Baris</label>
+                <select id="kr-filter-source" class="form-select form-select-sm fw-semibold" onchange="onChangeKronisSourceFilter_()">
+                  <option value="MAIN">Data Utama (Sheet Obat_Kronis)</option>
+                  <option value="PENDING_ALL">Semua Riwayat Pending (Tahap 1 &amp; 2)</option>
+                  <option value="PENDING_1">Pending Tahap 1 (Sheet Kronis_Pending)</option>
+                  <option value="PENDING_2">Pending Tahap 2 (Sheet Kronis_Pending_Tahap_2)</option>
+                </select>
+              </div>
+              <div class="col-xl-3 col-md-4 col-6">
+                <label class="form-label-xs">Filter Status / Pending / PDF</label>
                 <select id="kr-filter-status" class="form-select form-select-sm fw-semibold" onchange="renderObatKronisPageUI(true)">
                   <option value="ALL">Semua Status Kelengkapan</option>
                   <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
+                  <option value="PENDING">PENDING (Aktif Tahap 1 / Tahap 2)</option>
+                  <option value="REVISED_PENDING">Pernah Pending &amp; Sudah Revisi</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP / Ada Note</option>
                   <option value="ADA_NOTE">Memiliki Catatan NOTE</option>
                   <option value="SUDAH_PDF">Sudah Upload File PDF Drive</option>
                   <option value="TANPA_PDF">Belum Upload File PDF Drive</option>
                 </select>
               </div>
+              <div class="col-xl-3 col-md-4 col-6">
+                <label class="form-label-xs">Filter Alasan Pending</label>
+                <select id="kr-filter-alasan-pending" class="form-select form-select-sm fw-semibold" onchange="renderObatKronisPageUI(true)">
+                  <option value="ALL">Semua Alasan Pending</option>
+                </select>
+              </div>
               <div class="col-xl-3 col-md-12">
-                <label class="form-label-xs">Cari No Apotik / SEP / No Kartu / Nama / Note</label>
+                <label class="form-label-xs">Cari No Apotik / SEP / Kartu / Nama / Alasan</label>
                 <div class="input-group input-group-sm">
                   <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                  <input type="text" id="kr-search-input" class="form-control form-control-sm" placeholder="Ketik No Apotik, SEP, Kartu, Nama, Note..." oninput="renderObatKronisPageUI(true)">
+                  <input type="text" id="kr-search-input" class="form-control form-control-sm" placeholder="Ketik No Apotik, SEP, Nama, Alasan Pending..." oninput="renderObatKronisPageUI(true)">
                   <button type="button" class="btn btn-outline-secondary" onclick="resetFilterBerkasKronis()" title="Reset Filter Kronis">Reset</button>
                 </div>
               </div>
@@ -7448,9 +7536,9 @@
 
         <!-- PANEL KHUSUS AKSES LUPIS: KELENGKAPAN BERKAS LUPIS / LUAR PAKET INA-CBG (SHEET: LUPIS) -->
         <div id="panel-berkas-lupis" class="mb-4 d-none">
-          <!-- 4 Kartu Ringkasan KPI Rekap & Kelengkapan Berkas LUPIS -->
-          <div class="row g-2.5 mb-3">
-            <div class="col-xl-3 col-md-6">
+          <!-- 5 Kartu Ringkasan KPI Rekap, Pending & Kelengkapan Berkas LUPIS -->
+          <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-2.5 mb-3">
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('ALL')" title="Klik untuk menampilkan seluruh berkas LUPIS">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-muted" style="font-size:0.68rem;">Total Berkas LUPIS</span>
@@ -7462,7 +7550,7 @@
                 <div class="small text-muted" style="font-size:0.72rem;" id="lp-stat-pdf-sub">Sudah PDF Drive: 0 · Tanpa PDF: 0</div>
               </div>
             </div>
-            <div class="col-xl-3 col-md-6">
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('ALL')" title="Total Akumulasi Biaya Tagihan LUPIS sesuai periode">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#4338ca;">Total Biaya Tagihan</span>
@@ -7474,7 +7562,7 @@
                 <div class="small text-muted" style="font-size:0.72rem;" id="lp-stat-tagihan-avg">Rata-rata: Rp 0 / berkas</div>
               </div>
             </div>
-            <div class="col-xl-3 col-md-6">
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('LENGKAP')" title="Klik untuk memfilter berkas LUPIS yang sudah LENGKAP">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-success" style="font-size:0.68rem;">Lengkap (Sudah PDF &amp; Cek)</span>
@@ -7486,7 +7574,20 @@
                 <div class="small text-success fw-semibold" style="font-size:0.72rem;" id="lp-stat-lengkap-pct">0% berkas LUPIS lengkap</div>
               </div>
             </div>
-            <div class="col-xl-3 col-md-6">
+            <div class="col">
+              <div class="surface-card p-3 h-100" style="cursor:pointer; border-color:#fde68a; background:linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);" onclick="quickFilterStatusLupis('PENDING')" title="Klik untuk melihat seluruh kasus Pending LUPIS (Tahap 1 & Tahap 2)">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-uppercase fw-bold" style="font-size:0.68rem; color:#b45309;">Kasus Pending</span>
+                  <span class="kpi-icon-sq" style="background:#fef3c7; color:#d97706; width:30px; height:30px; border-radius:8px;">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                  </span>
+                </div>
+                <div class="fw-bold fs-4 mono-num mt-1" style="color:#b45309;" id="lp-stat-pending">0</div>
+                <div class="small fw-semibold mono-num" style="font-size:0.71rem; color:#d97706;" id="lp-stat-pending-tagihan">Tertahan: Rp 0</div>
+                <div class="small text-muted mono-num" style="font-size:0.68rem;" id="lp-stat-pending-sub">Tahap 1: 0 · Tahap 2: 0 · Revisi: 0</div>
+              </div>
+            </div>
+            <div class="col">
               <div class="surface-card p-3 h-100" style="cursor:pointer;" onclick="quickFilterStatusLupis('BELUM LENGKAP')" title="Klik untuk memfilter berkas LUPIS yang BELUM LENGKAP / Ada Note">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="text-uppercase fw-bold text-danger" style="font-size:0.68rem;">Belum Lengkap / Ada Note</span>
@@ -7497,6 +7598,61 @@
                 <div class="fw-bold fs-4 mono-num text-danger mt-1" id="lp-stat-belum">0</div>
                 <div class="small text-danger" style="font-size:0.72rem;" id="lp-stat-belum-sub">Perlu tindak lanjut / kelengkapan berkas</div>
               </div>
+            </div>
+          </div>
+
+          <!-- Panel Analisa Alasan Pending Terbanyak LUPIS (Tahap 1 & Tahap 2) -->
+          <div id="lp-pending-analytics-card" class="surface-card p-3.5 mb-3" style="border:1.5px solid #fde68a; background:#ffffff;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2.5">
+              <div>
+                <div class="small text-muted fw-semibold" style="font-size:0.72rem;">Analisa Berkas Pending LUPIS · Tahap 1 &amp; Tahap 2</div>
+                <h6 class="fw-bold mb-0 text-dark" style="font-size:0.96rem;">Alasan Pending Terbanyak (LUPIS)</h6>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-1.5">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Filter Tahap Pending LUPIS">
+                  <button type="button" id="lp-anp-btn-ALL" class="btn btn-sm btn-warning fw-bold px-2.5" onclick="setLupisPendingAnalyticsStage_('ALL')">Semua</button>
+                  <button type="button" id="lp-anp-btn-TAHAP_1" class="btn btn-sm btn-outline-secondary fw-semibold px-2.5" onclick="setLupisPendingAnalyticsStage_('TAHAP_1')">Tahap 1</button>
+                  <button type="button" id="lp-anp-btn-TAHAP_2" class="btn btn-sm btn-outline-secondary fw-semibold px-2.5" onclick="setLupisPendingAnalyticsStage_('TAHAP_2')">Tahap 2</button>
+                </div>
+                <button type="button" class="btn btn-sm fw-bold px-2.5" style="background:#fffbeb; border:1px solid #f59e0b; color:#b45309; font-size:0.75rem;" onclick="exportAnalitikPendingKLExcel('LUPIS')" title="Export Laporan Excel 4-Sheet Pending LUPIS (Ringkasan, Detail Tahap 1, Detail Tahap 2, Rekap Alasan)">
+                  <i class="fa-solid fa-chart-column me-1"></i>Export Analitik 4-Sheet
+                </button>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 rounded-3 border mb-2.5" style="background:#f8fafc; border-color:#e2e8f0;">
+              <div>
+                <div class="text-uppercase fw-bold text-muted" style="font-size:0.65rem;" id="lp-anp-summary-label">RIWAYAT PENDING LUPIS (LUPIS_PENDING + LUPIS_PENDING_TAHAP_2)</div>
+                <div class="fw-bold fs-5 mono-num" style="color:#d97706;" id="lp-anp-summary-count">0 Kasus</div>
+              </div>
+              <div class="text-end">
+                <div class="small fw-semibold mono-num text-dark" style="font-size:0.74rem;" id="lp-anp-stage-breakdown">Tahap 1: 0 · Tahap 2: 0</div>
+                <button type="button" class="btn btn-link btn-sm p-0 fw-bold text-decoration-none" style="color:#b45309; font-size:0.74rem;" onclick="openLupisPendingTableFromAnalytics_()">
+                  Buka Tabel Pending &rarr;
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive" style="max-height:220px; overflow-y:auto;">
+              <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.77rem;">
+                <thead style="background:#f8fafc;">
+                  <tr>
+                    <th>Alasan Pending</th>
+                    <th class="text-center" style="width:62px;">T1</th>
+                    <th class="text-center" style="width:62px;">T2</th>
+                    <th class="text-center" style="width:72px;">Total</th>
+                    <th class="text-end" style="width:140px;">Nilai Tagihan</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-lp-pending-reasons">
+                  <tr><td colspan="5" class="text-center text-muted py-3">Belum ada riwayat pending LUPIS pada filter ini.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 mt-2 border-top">
+              <small class="text-muted" style="font-size:0.71rem;"><i class="fa-solid fa-circle-info text-warning me-1"></i>Klik baris alasan untuk memfilter Tabel LUPIS</small>
+              <button type="button" class="btn btn-link btn-sm p-0 text-secondary fw-semibold text-decoration-none" style="font-size:0.73rem;" onclick="resetLupisPendingReasonFilter_()">Reset Alasan</button>
             </div>
           </div>
 
@@ -7512,13 +7668,16 @@
                   <span class="small text-muted mono-num" id="lp-table-count-label">(0 berkas)</span>
                 </div>
                 <small class="text-muted d-block mt-1">
-                  Sheet <b>LUPIS</b> (<b>Jenis Layanan, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note</b>) · Mencakup <b>Ambulans</b>, Alat Bantu Kesehatan, Kantong Darah, CAPD · Folder Drive <code>LUPIS / [Jenis Layanan] / [Reguler|Susulan|Pending] / YYYY / YYYY-MM / Tanggal</code> (Bebas Ukuran PDF).
+                  Sheet <b>LUPIS</b> (<b>Jenis Layanan, No.SEP/Kunjungan, No Kartu, Nama, Tgl Entry, By Tagihan, Note</b>) · Mendukung <b>Pending Tahap 1 &amp; Tahap 2</b> (Sheet <code>LUPIS_Pending</code> &amp; <code>LUPIS_Pending_Tahap_2</code>) · Folder Drive <code>LUPIS / [Jenis Layanan] / [Reguler|Susulan|Pending]</code>.
                 </small>
               </div>
 
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <button type="button" class="btn-donezo-primary py-1.5 px-3 lupis-mutasi-control" style="font-size:0.78rem; background:#4338ca; border-color:#4338ca;" onclick="bukaModalBerkasLupis(null)">
                   <i class="fa-solid fa-plus"></i> Tambah Berkas LUPIS
+                </button>
+                <button type="button" class="btn-donezo-soft fw-bold py-1.5 px-3 lupis-mutasi-control" style="font-size:0.76rem; background:#fffbeb; border-color:#f59e0b; color:#b45309;" onclick="bukaModalImportPendingKL('LUPIS')" title="Import daftar berkas Pending LUPIS (Tahap 1 atau Tahap 2) dari Excel/CSV">
+                  <i class="fa-solid fa-file-circle-exclamation"></i> Import Pending
                 </button>
                 <button type="button" class="btn-donezo-primary py-1.5 px-3 lupis-mutasi-control" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalUploadFolderLupis()" title="Upload banyak folder / banyak PDF LUPIS sekaligus (bawaan Reguler untuk arsip Mei dst., jalan paralel di latar belakang)">
                   <i class="fa-solid fa-folder-plus"></i> Upload Folder / PDF
@@ -7587,22 +7746,39 @@
                   <option value="31">Tgl 31</option>
                 </select>
               </div>
-              <div class="col-xl-3 col-md-3 col-6">
-                <label class="form-label-xs">Filter Status / Note / PDF</label>
+              <div class="col-xl-3 col-md-4 col-6">
+                <label class="form-label-xs">Sumber / Tampilan Baris</label>
+                <select id="lp-filter-source" class="form-select form-select-sm fw-semibold" onchange="onChangeLupisSourceFilter_()">
+                  <option value="MAIN">Data Utama (Sheet LUPIS)</option>
+                  <option value="PENDING_ALL">Semua Riwayat Pending (Tahap 1 &amp; 2)</option>
+                  <option value="PENDING_1">Pending Tahap 1 (Sheet LUPIS_Pending)</option>
+                  <option value="PENDING_2">Pending Tahap 2 (Sheet LUPIS_Pending_Tahap_2)</option>
+                </select>
+              </div>
+              <div class="col-xl-3 col-md-4 col-6">
+                <label class="form-label-xs">Filter Status / Pending / PDF</label>
                 <select id="lp-filter-status" class="form-select form-select-sm fw-semibold" onchange="renderLupisPageUI(true)">
                   <option value="ALL">Semua Status Kelengkapan</option>
                   <option value="LENGKAP">LENGKAP (Sudah PDF &amp; Cek)</option>
+                  <option value="PENDING">PENDING (Aktif Tahap 1 / Tahap 2)</option>
+                  <option value="REVISED_PENDING">Pernah Pending &amp; Sudah Revisi</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP / Ada Note</option>
                   <option value="ADA_NOTE">Memiliki Catatan NOTE</option>
                   <option value="SUDAH_PDF">Sudah Upload File PDF Drive</option>
                   <option value="TANPA_PDF">Belum Upload File PDF Drive</option>
                 </select>
               </div>
+              <div class="col-xl-3 col-md-4 col-6">
+                <label class="form-label-xs">Filter Alasan Pending</label>
+                <select id="lp-filter-alasan-pending" class="form-select form-select-sm fw-semibold" onchange="renderLupisPageUI(true)">
+                  <option value="ALL">Semua Alasan Pending</option>
+                </select>
+              </div>
               <div class="col-xl-3 col-md-12">
-                <label class="form-label-xs">Cari Jenis Layanan / SEP / No Kartu / Nama / Note</label>
+                <label class="form-label-xs">Cari Jenis Layanan / SEP / Nama / Alasan</label>
                 <div class="input-group input-group-sm">
                   <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                  <input type="text" id="lp-filter-search" class="form-control" placeholder="Ambulans, Kacamata, No SEP, Nama..." oninput="renderLupisPageUI(true)">
+                  <input type="text" id="lp-filter-search" class="form-control" placeholder="Ambulans, No SEP, Nama, Alasan Pending..." oninput="renderLupisPageUI(true)">
                   <button type="button" class="btn btn-outline-secondary" onclick="resetFilterBerkasLupis()" title="Reset semua filter LUPIS">
                     <i class="fa-solid fa-rotate-left"></i>
                   </button>
@@ -11272,6 +11448,7 @@
         <div class="modal-body">
           <input type="hidden" id="kr_row_number" value="">
           <input type="hidden" id="kr_existing_link" value="">
+          <input type="hidden" id="kr_sheet_target" value="Obat_Kronis">
 
           <!-- BAGIAN 1: DATA REKAP KRONIS (NO APOTIK, NO SEP/KUNJUNGAN, NO KARTU, NAMA, TGL ENTRY, BY TAGIHAN) -->
           <div class="modal-bento-card p-3 mb-3">
@@ -11309,7 +11486,49 @@
             </div>
           </div>
 
-          <!-- BAGIAN 2: NOTE, STATUS KELENGKAPAN & UPLOAD PDF KRONIS -->
+          <!-- BAGIAN 2: STATUS PENDING BPJS (TAHAP 1 & TAHAP 2 — SAMA SEPERTI CBGS) -->
+          <div class="modal-bento-card p-3 mb-3" style="border-color:#fde68a; background:#fffbeb;">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" style="border-color:#fde68a !important;">
+              <div class="fw-bold" style="font-size:0.86rem; color:#92400e;">
+                <i class="fa-solid fa-clock-rotate-left me-1.5 text-warning"></i>Status Pending BPJS (Tahap 1 &amp; Tahap 2)
+              </div>
+              <span class="small fw-semibold" style="color:#b45309;">Sheet Kronis_Pending &amp; Tahap_2</span>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label fw-bold" style="color:#92400e;">Status Pending</label>
+                <select id="kr_status_pending" class="form-select form-select-sm fw-bold" onchange="onKronisPendingToggleUI()">
+                  <option value="Tidak">Tidak (Normal / Sudah Revisi)</option>
+                  <option value="Ya">Ya (Kasus Pending BPJS)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold" style="color:#92400e;">Tahap Pending</label>
+                <select id="kr_tahap_pending" class="form-select form-select-sm fw-bold" onchange="updateKronisDrivePathPreview()" disabled>
+                  <option value="Tahap_1">Pending Tahap 1 (Kronis_Pending)</option>
+                  <option value="Tahap_2">Pending Tahap 2 (Kronis_Pending_Tahap_2)</option>
+                </select>
+              </div>
+              <div class="col-md-4 d-flex align-items-end">
+                <div class="small text-muted" style="font-size:0.71rem; line-height:1.3;">
+                  Mengubah dari <b>Ya</b> ke <b>Tidak</b> akan menandai berkas selesai revisi sambil menjaga riwayat di sheet Pending.
+                </div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label fw-bold" style="color:#92400e;">Alasan Pending BPJS</label>
+                <input type="text" id="kr_alasan_pending" class="form-control form-control-sm" placeholder="Contoh: Berkas Resep / Protokol Terapi Belum Dilampirkan, Hasil Lab LDL/Gula Belum Ada...">
+                <div class="d-flex flex-wrap gap-1.5 mt-1.5">
+                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Alasan Cepat:</span>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingKronisChip('Resep / Protokol Terapi Belum Lengkap')">+ Resep / Protokol Terapi</button>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingKronisChip('Hasil Lab Penunjang Belum Dilampirkan')">+ Hasil Lab Penunjang</button>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingKronisChip('SEP / Rujukan Tidak Sesuai')">+ SEP / Rujukan Tidak Sesuai</button>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingKronisChip('Selisih Jumlah Obat / Billing Apotek')">+ Selisih Obat / Billing</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BAGIAN 3: NOTE, STATUS KELENGKAPAN & UPLOAD PDF KRONIS -->
           <div class="modal-bento-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
               <div class="fw-bold text-dark" style="font-size:0.86rem;">
@@ -11322,20 +11541,21 @@
               <div class="col-md-6">
                 <label class="form-label fw-bold text-primary">Mode Kategori Folder Drive (Obat_Kronis)</label>
                 <select id="kr_drive_kategori" class="form-select form-select-sm fw-bold" onchange="updateKronisDrivePathPreview()">
-                  <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan)</option>
+                  <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan | Pending &rarr; Pending/Tahap)</option>
                   <option value="REGULER">Folder Reguler (Obat_Kronis / Reguler / Tahun / YYYY-MM / Tanggal)</option>
                   <option value="SUSULAN">Folder Susulan (Obat_Kronis / Susulan / Tahun / YYYY-MM / Tanggal)</option>
-                  <option value="PENDING">Folder Pending (Obat_Kronis / Pending / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="PENDING">Folder Pending (Obat_Kronis / Pending / Tahun / YYYY-MM / Tahap_1|2 / Tanggal)</option>
                 </select>
               </div>
 
               <div class="col-md-6">
                 <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
-                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="updateKronisDrivePathPreview()">
+                <select id="kr_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="onKronisStatusKelengkapanChangedUI()">
                   <option value="LENGKAP">LENGKAP (Tanpa Note / Sudah Lengkap)</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP (Ada Note / Kekurangan)</option>
+                  <option value="PENDING">PENDING (Kasus Pending BPJS Tahap 1 / Tahap 2)</option>
                 </select>
-                <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala, atau <b>LENGKAP</b> jika tanpa Note.</div>
+                <div class="form-text small">Pilih <b>PENDING</b> atau aktifkan <b>Status Pending = Ya</b> untuk mencatat riwayat Pending Tahap 1/2.</div>
               </div>
 
               <div class="col-md-12">
@@ -11396,6 +11616,7 @@
         <div class="modal-body">
           <input type="hidden" id="lp_row_number" value="">
           <input type="hidden" id="lp_existing_link" value="">
+          <input type="hidden" id="lp_sheet_target" value="LUPIS">
 
           <!-- BAGIAN 1: DATA REKAP LUPIS -->
           <div class="modal-bento-card p-3 mb-3">
@@ -11460,7 +11681,49 @@
             </div>
           </div>
 
-          <!-- BAGIAN 2: NOTE, STATUS KELENGKAPAN & UPLOAD PDF LUPIS -->
+          <!-- BAGIAN 2: STATUS PENDING BPJS LUPIS (TAHAP 1 & TAHAP 2 — SAMA SEPERTI CBGS) -->
+          <div class="modal-bento-card p-3 mb-3" style="border-color:#fde68a; background:#fffbeb;">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" style="border-color:#fde68a !important;">
+              <div class="fw-bold" style="font-size:0.86rem; color:#92400e;">
+                <i class="fa-solid fa-clock-rotate-left me-1.5 text-warning"></i>Status Pending BPJS LUPIS (Tahap 1 &amp; Tahap 2)
+              </div>
+              <span class="small fw-semibold" style="color:#b45309;">Sheet LUPIS_Pending &amp; Tahap_2</span>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label fw-bold" style="color:#92400e;">Status Pending</label>
+                <select id="lp_status_pending" class="form-select form-select-sm fw-bold" onchange="onLupisPendingToggleUI()">
+                  <option value="Tidak">Tidak (Normal / Sudah Revisi)</option>
+                  <option value="Ya">Ya (Kasus Pending BPJS)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold" style="color:#92400e;">Tahap Pending</label>
+                <select id="lp_tahap_pending" class="form-select form-select-sm fw-bold" onchange="updateLupisDrivePathPreview()" disabled>
+                  <option value="Tahap_1">Pending Tahap 1 (LUPIS_Pending)</option>
+                  <option value="Tahap_2">Pending Tahap 2 (LUPIS_Pending_Tahap_2)</option>
+                </select>
+              </div>
+              <div class="col-md-4 d-flex align-items-end">
+                <div class="small text-muted" style="font-size:0.71rem; line-height:1.3;">
+                  Mengubah dari <b>Ya</b> ke <b>Tidak</b> akan menandai berkas selesai revisi sambil menjaga riwayat di sheet Pending.
+                </div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label fw-bold" style="color:#92400e;">Alasan Pending BPJS</label>
+                <input type="text" id="lp_alasan_pending" class="form-control form-control-sm" placeholder="Contoh: Surat Rujukan Ambulans Belum Ada, Legalisir Alkes / Kuitansi Belum Lengkap...">
+                <div class="d-flex flex-wrap gap-1.5 mt-1.5">
+                  <span class="small text-muted me-1 align-self-center" style="font-size:0.7rem;">Alasan Cepat:</span>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingLupisChip('Surat Rujukan / Bukti Ambulans Belum Lengkap')">+ Surat Rujukan Ambulans</button>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingLupisChip('Resep / Legalisir Alkes Belum Ada')">+ Legalisir Alkes</button>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingLupisChip('Bukti Serah Terima / Kuitansi Belum Dilampirkan')">+ Bukti Serah Terima</button>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size:0.68rem;" onclick="pilihAlasanPendingLupisChip('Kesesuaian Tarif / Billing LUPIS')">+ Kesesuaian Tarif LUPIS</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BAGIAN 3: NOTE, STATUS KELENGKAPAN & UPLOAD PDF LUPIS -->
           <div class="modal-bento-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
               <div class="fw-bold text-dark" style="font-size:0.86rem;">
@@ -11473,20 +11736,21 @@
               <div class="col-md-6">
                 <label class="form-label fw-bold text-primary">Mode Kategori Folder Drive (LUPIS)</label>
                 <select id="lp_drive_kategori" class="form-select form-select-sm fw-bold" onchange="updateLupisDrivePathPreview()">
-                  <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan)</option>
+                  <option value="AUTO">Otomatis (Bulan Berjalan &rarr; Reguler | Lintas Bulan &rarr; Susulan | Pending &rarr; Pending/Tahap)</option>
                   <option value="REGULER">Folder Reguler (LUPIS / [Layanan] / Reguler / Tahun / YYYY-MM / Tanggal)</option>
                   <option value="SUSULAN">Folder Susulan (LUPIS / [Layanan] / Susulan / Tahun / YYYY-MM / Tanggal)</option>
-                  <option value="PENDING">Folder Pending (LUPIS / [Layanan] / Pending / Tahun / YYYY-MM / Tanggal)</option>
+                  <option value="PENDING">Folder Pending (LUPIS / [Layanan] / Pending / Tahun / YYYY-MM / Tahap_1|2 / Tanggal)</option>
                 </select>
               </div>
 
               <div class="col-md-6">
                 <label class="form-label fw-bold">Status Kelengkapan Berkas *</label>
-                <select id="lp_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="updateLupisDrivePathPreview()">
+                <select id="lp_status_kelengkapan" class="form-select form-select-sm fw-bold" onchange="onLupisStatusKelengkapanChangedUI()">
                   <option value="LENGKAP">LENGKAP (Tanpa Note / Sudah Lengkap)</option>
                   <option value="BELUM LENGKAP">BELUM LENGKAP (Ada Note / Kekurangan)</option>
+                  <option value="PENDING">PENDING (Kasus Pending BPJS Tahap 1 / Tahap 2)</option>
                 </select>
-                <div class="form-text small">Otomatis <b>BELUM LENGKAP</b> bila ada Note kendala, atau <b>LENGKAP</b> jika tanpa Note.</div>
+                <div class="form-text small">Pilih <b>PENDING</b> atau aktifkan <b>Status Pending = Ya</b> untuk mencatat riwayat Pending Tahap 1/2.</div>
               </div>
 
               <div class="col-md-12">
@@ -11523,6 +11787,93 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL / CSV KASUS PENDING OBAT KRONIS & LUPIS (TAHAP 1 & TAHAP 2) -->
+<div class="modal fade" id="modalImportPendingKL" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px; overflow:hidden;">
+      <div class="modal-header" style="background:linear-gradient(135deg, #92400e 0%, #d97706 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <span class="kpi-icon-sq me-1" style="background:rgba(255,255,255,0.2); color:#fef3c7; border-radius:50%;">
+            <i class="fa-solid fa-file-circle-exclamation"></i>
+          </span>
+          <div>
+            <h5 class="modal-title mb-0 text-white" style="font-size:1rem;" id="modalImportPendingKLTitle">Import Kasus Pending BPJS (Obat Kronis)</h5>
+            <div style="font-size:0.73rem; color:#fef3c7;" id="modalImportPendingKLSubtitle">Menandai baris di Sheet Utama menjadi PENDING sekaligus menyimpan riwayat pada Sheet Pending Tahap 1 / Tahap 2 &amp; Supabase.</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="background:#f8fafc;">
+        <input type="hidden" id="kl_imp_domain" value="KRONIS">
+
+        <div class="surface-card p-3 mb-3">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label fw-bold text-dark small mb-1">Pilih Tahap Pending Tujuan *</label>
+              <select id="kl_imp_tahap" class="form-select form-select-sm fw-bold" onchange="onChangeImportPendingKLTahap_()">
+                <option value="Tahap_1">Pending Tahap 1 (Sheet *_Pending)</option>
+                <option value="Tahap_2">Pending Tahap 2 (Sheet *_Pending_Tahap_2)</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-bold text-dark small mb-1">Alasan Pending Bawaan (Jika File Tidak Ada Kolom Alasan)</label>
+              <input type="text" id="kl_imp_default_alasan" class="form-control form-control-sm" placeholder="Contoh: Berkas Tidak Lengkap / Revisi BPJS">
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+              <label class="btn btn-sm btn-warning fw-bold flex-grow-1 mb-0" style="cursor:pointer;">
+                <i class="fa-solid fa-file-excel me-1"></i> Pilih File Excel / CSV
+                <input type="file" id="kl_imp_file_input" accept=".xlsx,.xls,.csv" class="d-none" onchange="handleFileImportPendingKL_(event)">
+              </label>
+              <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" onclick="unduhTemplatePendingKL()" title="Unduh Template Excel Pending">
+                <i class="fa-solid fa-download"></i> Template
+              </button>
+            </div>
+          </div>
+          <div class="small text-muted mt-2" id="kl_imp_hint_cols">
+            Kolom yang dikenali otomatis: <b>No.SEP / Kunjungan</b>, <b>No Apotik / Jenis Layanan</b>, <b>No Kartu</b>, <b>Nama Pasien</b>, <b>Tgl Entry</b>, <b>By Tagihan</b>, <b>Alasan Pending / Keterangan</b>.
+          </div>
+        </div>
+
+        <div id="kl_imp_preview_box" class="d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="fw-bold text-dark small" id="kl_imp_preview_summary">0 baris siap diimport</div>
+            <span class="small fw-semibold text-warning-emphasis" id="kl_imp_target_sheet_badge">Target Sheet: Kronis_Pending</span>
+          </div>
+          <div class="table-responsive surface-card" style="max-height:320px; overflow-y:auto;">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.76rem;">
+              <thead style="background:#f8fafc;">
+                <tr>
+                  <th class="text-center" style="width:42px;">NO</th>
+                  <th>STATUS MATCH</th>
+                  <th id="kl_imp_col2_head">NO APOTIK</th>
+                  <th>NO.SEP / KUNJUNGAN</th>
+                  <th>NAMA PASIEN</th>
+                  <th class="text-center">TGL ENTRY</th>
+                  <th class="text-end">BY TAGIHAN</th>
+                  <th>ALASAN PENDING</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-kl-imp-preview"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="kl_imp_empty_state" class="text-center py-4 text-muted surface-card">
+          <i class="fa-solid fa-file-arrow-up fs-2 text-warning mb-2"></i>
+          <div class="fw-bold text-dark">Belum Ada File Pending Dipilih</div>
+          <div class="small mt-1">Pilih file Excel/CSV hasil verifikasi Pending BPJS (Tahap 1 atau Tahap 2) atau unduh template terlebih dahulu.</div>
+        </div>
+      </div>
+      <div class="modal-footer d-flex justify-content-between align-items-center bg-white">
+        <button type="button" class="btn-donezo-outline" data-bs-dismiss="modal">Tutup</button>
+        <button type="button" id="btnEksekusiImportPendingKL" class="btn-donezo-primary" style="background:#d97706; border-color:#d97706;" onclick="eksekusiImportPendingKL()" disabled>
+          <i class="fa-solid fa-cloud-arrow-up me-1"></i> Import &amp; Simpan Pending
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -31418,11 +31769,253 @@
   // MODUL CLIENT AKSES KRONIS — KELENGKAPAN BERKAS OBAT KRONIS (Sheet: Obat_Kronis)
   // ============================================================================
   let _obatKronisList = [];
+  let _kronisPendingHistory = [];
   let _filteredObatKronisList = [];
   let _kronisCurrentPage = 1;
+  let _kronisPendingStageFilter = 'ALL';
   const KRONIS_PAGE_SIZE = 50;
+  const KRONIS_PENDING_LS_KEY_ = 'casemix_obat_kronis_pending_v1';
   let _isKronisLoading = false;
   let modalBerkasKronisInstance = null;
+
+  function normalizeKlTahapPendingClient_(raw, sheetTarget) {
+    const s = String(raw || '').trim().toUpperCase();
+    const sh = String(sheetTarget || '').trim().toUpperCase();
+    if (/TAHAP[_\s-]*2|^2$|\bT2\b/.test(s) || /TAHAP_2/.test(sh)) return 'Tahap_2';
+    if (/TAHAP[_\s-]*1|^1$|\bT1\b/.test(s) || /PENDING/.test(sh)) return 'Tahap_1';
+    return '';
+  }
+
+  function isKlItemPendingActiveClient_(item) {
+    if (!item) return false;
+    const st = String(item.status_kelengkapan || '').trim().toUpperCase();
+    const sp = String(item.status_pending || '').trim().toLowerCase();
+    return st === 'PENDING' || sp === 'ya' || sp === 'yes' || sp === 'true';
+  }
+
+  function getKlIdentityKeyClient_(item, domain) {
+    if (!item) return '';
+    const sep = String(item.no_sep || '').trim().toUpperCase();
+    if (sep && sep !== '-') return 'SEP:' + sep;
+    const col2 = domain === 'LUPIS'
+      ? String(item.jenis_layanan || '').trim().toUpperCase()
+      : String(item.no_apotik || '').trim().toUpperCase();
+    if (domain === 'KRONIS' && col2 && col2 !== '-') return 'APT:' + col2;
+    return 'ALT:' + col2 + '|' + String(item.nama_pasien || '').trim().toUpperCase() + '|' + String(item.tgl_entry || '').trim();
+  }
+
+  function buildKlPendingAnalyticsData_(mainList, historyList, domain, fTahun, fBulan, fHari) {
+    const mainByKey = {};
+    const periodMain = (mainList || []).filter(function(item) {
+      if (!item) return false;
+      const tgl = String(item.tgl_entry || item.tgl_pelayanan || '').trim();
+      if (fTahun && fTahun !== 'ALL' && tgl.slice(0, 4) !== fTahun) return false;
+      if (fBulan && fBulan !== 'ALL' && tgl.slice(5, 7) !== fBulan) return false;
+      if (fHari && fHari !== 'ALL' && tgl.slice(8, 10) !== fHari) return false;
+      return true;
+    });
+    (mainList || []).forEach(function(it) {
+      const k = getKlIdentityKeyClient_(it, domain);
+      if (k) mainByKey[k] = it;
+    });
+
+    const unionMap = {};
+    const addToUnion = function(rawRow, isHistorySource) {
+      if (!rawRow) return;
+      const tgl = String(rawRow.tgl_entry || rawRow.tgl_pelayanan || '').trim();
+      if (fTahun && fTahun !== 'ALL' && tgl.slice(0, 4) !== fTahun) return;
+      if (fBulan && fBulan !== 'ALL' && tgl.slice(5, 7) !== fBulan) return;
+      if (fHari && fHari !== 'ALL' && tgl.slice(8, 10) !== fHari) return;
+
+      const stage = normalizeKlTahapPendingClient_(rawRow.tahap_pending, rawRow.sheet_target) || 'Tahap_1';
+      const idKey = getKlIdentityKeyClient_(rawRow, domain);
+      if (!idKey) return;
+      const dedupKey = stage + '|' + idKey;
+      const mainRef = mainByKey[idKey] || null;
+
+      const merged = Object.assign({}, rawRow, {
+        tahap_pending: stage,
+        sheet_target: rawRow.sheet_target || (domain === 'LUPIS'
+          ? (stage === 'Tahap_2' ? 'LUPIS_Pending_Tahap_2' : 'LUPIS_Pending')
+          : (stage === 'Tahap_2' ? 'Kronis_Pending_Tahap_2' : 'Kronis_Pending')),
+        alasan_pending: String(rawRow.alasan_pending || (mainRef && mainRef.alasan_pending) || rawRow.note_kendala || '').replace(/^\[\s*PENDING\s*TAHAP\s*[12]\s*\]\s*[-:]?\s*/i, '').trim() || 'Tanpa Keterangan Alasan',
+        by_tagihan: parseKronisTagihanClient_(rawRow.by_tagihan) || (mainRef ? parseKronisTagihanClient_(mainRef.by_tagihan) : 0),
+        link_gdrive: String(rawRow.link_gdrive || (mainRef && mainRef.link_gdrive) || '').trim(),
+        is_pending_sheet: true,
+        _main_status: mainRef ? String(mainRef.status_kelengkapan || '').toUpperCase() : String(rawRow.status_kelengkapan || '').toUpperCase(),
+        _main_is_pending: mainRef ? isKlItemPendingActiveClient_(mainRef) : isKlItemPendingActiveClient_(rawRow),
+        _is_revised: mainRef ? !isKlItemPendingActiveClient_(mainRef) : !isKlItemPendingActiveClient_(rawRow)
+      });
+
+      if (!unionMap[dedupKey] || isHistorySource) {
+        unionMap[dedupKey] = merged;
+      }
+    };
+
+    (historyList || []).forEach(function(h) { addToUnion(h, true); });
+    periodMain.forEach(function(m) {
+      if (isKlItemPendingActiveClient_(m) || m.tahap_pending || m.alasan_pending) {
+        addToUnion(m, false);
+      }
+    });
+
+    const all = Object.keys(unionMap).map(function(k) { return unionMap[k]; });
+    const tahap1 = all.filter(function(r) { return r.tahap_pending === 'Tahap_1'; });
+    const tahap2 = all.filter(function(r) { return r.tahap_pending === 'Tahap_2'; });
+
+    const historyKeys = {};
+    all.forEach(function(r) {
+      const k = getKlIdentityKeyClient_(r, domain);
+      if (k) historyKeys[k] = true;
+    });
+
+    const activePendingList = [];
+    const activeSeen = {};
+    periodMain.forEach(function(m) {
+      if (isKlItemPendingActiveClient_(m)) {
+        const k = getKlIdentityKeyClient_(m, domain);
+        if (k) activeSeen[k] = true;
+        activePendingList.push(m);
+      }
+    });
+    all.forEach(function(h) {
+      const k = getKlIdentityKeyClient_(h, domain);
+      if (h._main_is_pending && k && !activeSeen[k]) {
+        activeSeen[k] = true;
+        activePendingList.push(h);
+      }
+    });
+
+    let activePendingTagihan = 0;
+    activePendingList.forEach(function(it) {
+      activePendingTagihan += parseKronisTagihanClient_(it.by_tagihan);
+    });
+
+    let revisedCount = 0;
+    const revisedSeen = {};
+    all.forEach(function(h) {
+      const k = getKlIdentityKeyClient_(h, domain);
+      if (h._is_revised && k && !revisedSeen[k]) {
+        revisedSeen[k] = true;
+        revisedCount++;
+      }
+    });
+
+    const reasonMap = {};
+    all.forEach(function(r) {
+      const reason = String(r.alasan_pending || 'Tanpa Keterangan Alasan').trim() || 'Tanpa Keterangan Alasan';
+      const normKey = reason.toLowerCase();
+      if (!reasonMap[normKey]) {
+        reasonMap[normKey] = { reason: reason, t1: 0, t2: 0, total: 0, tagihan: 0 };
+      }
+      if (r.tahap_pending === 'Tahap_2') reasonMap[normKey].t2++;
+      else reasonMap[normKey].t1++;
+      reasonMap[normKey].total++;
+      reasonMap[normKey].tagihan += parseKronisTagihanClient_(r.by_tagihan);
+    });
+
+    const reasonStats = Object.keys(reasonMap).map(function(k) { return reasonMap[k]; }).sort(function(a, b) {
+      if (b.total !== a.total) return b.total - a.total;
+      return b.tagihan - a.tagihan;
+    });
+
+    return {
+      all: all,
+      tahap1: tahap1,
+      tahap2: tahap2,
+      historyKeys: historyKeys,
+      activePendingCount: activePendingList.length,
+      activePendingTagihan: activePendingTagihan,
+      revisedCount: revisedCount,
+      reasonStats: reasonStats
+    };
+  }
+
+  function renderKlPendingAnalyticsCardUI_(domain, analytics, stageFilter, activeReason) {
+    const isLupis = domain === 'LUPIS';
+    const pfx = isLupis ? 'lp' : 'kr';
+    const stage = (stageFilter === 'TAHAP_1' || stageFilter === 'TAHAP_2') ? stageFilter : 'ALL';
+
+    ['ALL', 'TAHAP_1', 'TAHAP_2'].forEach(function(st) {
+      const btn = document.getElementById(pfx + '-anp-btn-' + st);
+      if (!btn) return;
+      if (st === stage) {
+        btn.className = 'btn btn-sm btn-warning fw-bold px-2.5';
+      } else {
+        btn.className = 'btn btn-sm btn-outline-secondary fw-semibold px-2.5';
+      }
+    });
+
+    const lblEl = document.getElementById(pfx + '-anp-summary-label');
+    const cntEl = document.getElementById(pfx + '-anp-summary-count');
+    const brkEl = document.getElementById(pfx + '-anp-stage-breakdown');
+    const tbody = document.getElementById('tbody-' + pfx + '-pending-reasons');
+
+    const activeList = stage === 'TAHAP_1'
+      ? analytics.tahap1
+      : (stage === 'TAHAP_2' ? analytics.tahap2 : analytics.all);
+
+    const sheetLabel = isLupis
+      ? (stage === 'TAHAP_1' ? 'RIWAYAT PENDING TAHAP 1 (LUPIS_PENDING)' : (stage === 'TAHAP_2' ? 'RIWAYAT PENDING TAHAP 2 (LUPIS_PENDING_TAHAP_2)' : 'RIWAYAT PENDING LUPIS (LUPIS_PENDING + LUPIS_PENDING_TAHAP_2)'))
+      : (stage === 'TAHAP_1' ? 'RIWAYAT PENDING TAHAP 1 (KRONIS_PENDING)' : (stage === 'TAHAP_2' ? 'RIWAYAT PENDING TAHAP 2 (KRONIS_PENDING_TAHAP_2)' : 'RIWAYAT PENDING KRONIS (KRONIS_PENDING + KRONIS_PENDING_TAHAP_2)'));
+
+    if (lblEl) lblEl.innerText = sheetLabel;
+    if (cntEl) cntEl.innerText = activeList.length.toLocaleString('id-ID') + ' Kasus';
+    if (brkEl) brkEl.innerText = 'Tahap 1: ' + analytics.tahap1.length.toLocaleString('id-ID') + ' · Tahap 2: ' + analytics.tahap2.length.toLocaleString('id-ID');
+
+    const selAlasan = document.getElementById(pfx + '-filter-alasan-pending');
+    if (selAlasan) {
+      const prevVal = selAlasan.value || 'ALL';
+      const opts = ['<option value="ALL">Semua Alasan Pending (' + analytics.reasonStats.length + ')</option>'];
+      analytics.reasonStats.forEach(function(rs) {
+        opts.push('<option value="' + escapeHtmlUI(rs.reason) + '">' + escapeHtmlUI(rs.reason) + ' (' + rs.total + ')</option>');
+      });
+      selAlasan.innerHTML = opts.join('');
+      if (prevVal !== 'ALL' && analytics.reasonStats.some(function(r) { return r.reason === prevVal; })) {
+        selAlasan.value = prevVal;
+      } else {
+        selAlasan.value = 'ALL';
+      }
+    }
+
+    if (!tbody) return;
+
+    const stageReasonMap = {};
+    activeList.forEach(function(r) {
+      const reason = String(r.alasan_pending || 'Tanpa Keterangan Alasan').trim() || 'Tanpa Keterangan Alasan';
+      const nk = reason.toLowerCase();
+      if (!stageReasonMap[nk]) stageReasonMap[nk] = { reason: reason, t1: 0, t2: 0, total: 0, tagihan: 0 };
+      if (r.tahap_pending === 'Tahap_2') stageReasonMap[nk].t2++;
+      else stageReasonMap[nk].t1++;
+      stageReasonMap[nk].total++;
+      stageReasonMap[nk].tagihan += parseKronisTagihanClient_(r.by_tagihan);
+    });
+    const rows = Object.keys(stageReasonMap).map(function(k) { return stageReasonMap[k]; }).sort(function(a, b) {
+      if (b.total !== a.total) return b.total - a.total;
+      return b.tagihan - a.tagihan;
+    });
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada riwayat pending ' + (isLupis ? 'LUPIS' : 'Obat Kronis') + ' pada filter ini.</td></tr>';
+      return;
+    }
+
+    const clickFnName = isLupis ? 'selectLupisPendingReasonFromAnalytics_' : 'selectKronisPendingReasonFromAnalytics_';
+    tbody.innerHTML = rows.map(function(rs) {
+      const isSelected = activeReason && activeReason !== 'ALL' && rs.reason.toLowerCase() === String(activeReason).toLowerCase();
+      const rowCls = isSelected ? 'table-warning fw-bold' : '';
+      const escapedReasonJs = String(rs.reason).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return (
+        '<tr class="' + rowCls + '" style="cursor:pointer;" onclick="' + clickFnName + '(\'' + escapedReasonJs + '\')" title="Klik untuk memfilter baris dengan alasan ini">' +
+          '<td class="fw-semibold text-dark">' + escapeHtmlUI(rs.reason) + '</td>' +
+          '<td class="text-center mono-num">' + rs.t1 + '</td>' +
+          '<td class="text-center mono-num">' + rs.t2 + '</td>' +
+          '<td class="text-center mono-num fw-bold text-warning-emphasis">' + rs.total + '</td>' +
+          '<td class="text-end mono-num fw-semibold">' + formatKronisRupiah_(rs.tagihan, true) + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
 
   function parseKronisTagihanClient_(val) {
     if (val === null || val === undefined || val === '') return 0;
@@ -31652,8 +32245,17 @@
     }
 
     const rawStatus = String(item.status_kelengkapan || '').trim().toUpperCase();
+    const rawStatusPending = String(item.status_pending || '').trim().toLowerCase();
+    const sheetTarget = String(item.sheet_target || 'Obat_Kronis').trim() || 'Obat_Kronis';
+    const isPendingSheet = Boolean(item.is_pending_sheet) || /^Kronis_Pending/i.test(sheetTarget);
+    const alasanPending = String(item.alasan_pending || '').trim();
+    const isPending = rawStatus === 'PENDING' || rawStatusPending === 'ya' || rawStatusPending === 'yes' || rawStatusPending === 'true';
+    const tahapPending = normalizeKlTahapPendingClient_(item.tahap_pending, sheetTarget) || (isPending ? 'Tahap_1' : '');
+
     let statusKelengkapan = 'LENGKAP';
-    if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
+    if (isPending) {
+      statusKelengkapan = 'PENDING';
+    } else if (rawStatus === 'LENGKAP' || rawStatus === 'SIAP KLAIM') {
       statusKelengkapan = 'LENGKAP';
     } else if (rawStatus === 'BELUM LENGKAP') {
       statusKelengkapan = 'BELUM LENGKAP';
@@ -31685,6 +32287,11 @@
       by_tagihan: byTagihan,
       note_kendala: noteKendala,
       status_kelengkapan: statusKelengkapan,
+      status_pending: isPending ? 'Ya' : 'Tidak',
+      tahap_pending: tahapPending,
+      alasan_pending: alasanPending,
+      sheet_target: sheetTarget,
+      is_pending_sheet: isPendingSheet,
       no_rm: noKartu,
       no_bpjs: noApotik,
       poli_klinik: 'TAG:' + String(byTagihan || 0),
@@ -31722,12 +32329,20 @@
           _obatKronisList = sortObatKronisListAscending_(parsed.map(normalizeKronisItemShape_).filter(Boolean));
         }
       }
+      const rawPend = safeLocalGet(KRONIS_PENDING_LS_KEY_);
+      if (rawPend) {
+        const parsedPend = JSON.parse(rawPend);
+        if (Array.isArray(parsedPend)) {
+          _kronisPendingHistory = sortObatKronisListAscending_(parsedPend.map(normalizeKronisItemShape_).filter(Boolean));
+        }
+      }
     } catch (e) {}
   }
 
   function saveKronisCacheLocal_() {
     try {
       safeLocalSet('casemix_obat_kronis_v2', JSON.stringify(_obatKronisList || []));
+      safeLocalSet(KRONIS_PENDING_LS_KEY_, JSON.stringify(_kronisPendingHistory || []));
     } catch (e) {}
   }
 
@@ -31746,8 +32361,8 @@
     const yearsMap = {};
     const curYear = String(new Date().getFullYear());
     yearsMap[curYear] = true;
-    (_obatKronisList || []).forEach(function(item) {
-      const tgl = String(item.tgl_entry || item.tgl_pelayanan || '').trim();
+    (_obatKronisList || []).concat(_kronisPendingHistory || []).forEach(function(item) {
+      const tgl = String((item && (item.tgl_entry || item.tgl_pelayanan)) || '').trim();
       if (/^\d{4}/.test(tgl)) {
         yearsMap[tgl.slice(0, 4)] = true;
       }
@@ -31793,12 +32408,15 @@
         }
         if (res && res.success && Array.isArray(res.items)) {
           _obatKronisList = sortObatKronisListAscending_(res.items.map(normalizeKronisItemShape_).filter(Boolean));
+          if (Array.isArray(res.pendingHistory)) {
+            _kronisPendingHistory = sortObatKronisListAscending_(res.pendingHistory.map(normalizeKronisItemShape_).filter(Boolean));
+          }
           saveKronisCacheLocal_();
           syncKronisYearDropdownUI_();
           updateKronisNavCountersUI_();
           renderObatKronisPageUI(false);
           if (showFeedback && typeof showToast === 'function') {
-            showToast('Data Sheet Obat_Kronis berhasil disegarkan (' + _obatKronisList.length + ' berkas).', 'success');
+            showToast('Data Obat Kronis disegarkan (' + _obatKronisList.length + ' utama · ' + _kronisPendingHistory.length + ' riwayat pending).', 'success');
           }
         } else if (showFeedback) {
           showInfoDialog((res && res.message) || 'Gagal memuat data Obat Kronis.', 'Informasi');
@@ -31826,10 +32444,82 @@
     renderObatKronisPageUI(false);
   }
 
-  function quickFilterStatusKronis(statusVal) {
+  function onChangeKronisSourceFilter_() {
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+  }
+
+  function setKronisPendingAnalyticsStage_(stage) {
+    _kronisPendingStageFilter = (stage === 'TAHAP_1' || stage === 'TAHAP_2') ? stage : 'ALL';
+    renderObatKronisPageUI(false);
+  }
+
+  function openKronisPendingTableFromAnalytics_() {
+    const selSrc = document.getElementById('kr-filter-source');
     const selSt = document.getElementById('kr-filter-status');
-    if (selSt) {
-      selSt.value = statusVal || 'ALL';
+    if (selSrc) {
+      selSrc.value = _kronisPendingStageFilter === 'TAHAP_1'
+        ? 'PENDING_1'
+        : (_kronisPendingStageFilter === 'TAHAP_2' ? 'PENDING_2' : 'PENDING_ALL');
+    }
+    if (selSt) selSt.value = 'ALL';
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+    const tbl = document.getElementById('tbody-berkas-kronis');
+    if (tbl && typeof tbl.scrollIntoView === 'function') {
+      tbl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function selectKronisPendingReasonFromAnalytics_(reason) {
+    const selSrc = document.getElementById('kr-filter-source');
+    const selSt = document.getElementById('kr-filter-status');
+    const selAlasan = document.getElementById('kr-filter-alasan-pending');
+    if (selSrc) {
+      selSrc.value = _kronisPendingStageFilter === 'TAHAP_1'
+        ? 'PENDING_1'
+        : (_kronisPendingStageFilter === 'TAHAP_2' ? 'PENDING_2' : 'PENDING_ALL');
+    }
+    if (selSt) selSt.value = 'ALL';
+    if (selAlasan) selAlasan.value = reason || 'ALL';
+    _kronisCurrentPage = 1;
+    renderObatKronisPageUI(false);
+    const tbl = document.getElementById('tbody-berkas-kronis');
+    if (tbl && typeof tbl.scrollIntoView === 'function') {
+      tbl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function resetKronisPendingReasonFilter_() {
+    const selAlasan = document.getElementById('kr-filter-alasan-pending');
+    if (selAlasan) selAlasan.value = 'ALL';
+    renderObatKronisPageUI(true);
+  }
+
+  function quickFilterStatusKronis(statusVal) {
+    const selSrc = document.getElementById('kr-filter-source');
+    const selSt = document.getElementById('kr-filter-status');
+    if (statusVal === 'PENDING') {
+      const fTahun = (document.getElementById('kr-filter-tahun') || {}).value || 'ALL';
+      const fBulan = (document.getElementById('kr-filter-bulan') || {}).value || 'ALL';
+      const fHari = (document.getElementById('kr-filter-hari') || {}).value || 'ALL';
+      const hasMainPending = (_obatKronisList || []).some(function(it) {
+        const tgl = String((it && it.tgl_entry) || '');
+        if (fTahun !== 'ALL' && tgl.slice(0, 4) !== fTahun) return false;
+        if (fBulan !== 'ALL' && tgl.slice(5, 7) !== fBulan) return false;
+        if (fHari !== 'ALL' && tgl.slice(8, 10) !== fHari) return false;
+        return isKlItemPendingActiveClient_(it);
+      });
+      if (hasMainPending) {
+        if (selSrc) selSrc.value = 'MAIN';
+        if (selSt) selSt.value = 'PENDING';
+      } else {
+        if (selSrc) selSrc.value = 'PENDING_ALL';
+        if (selSt) selSt.value = 'ALL';
+      }
+    } else {
+      if (selSrc) selSrc.value = 'MAIN';
+      if (selSt) selSt.value = statusVal || 'ALL';
     }
     _kronisCurrentPage = 1;
     renderObatKronisPageUI(false);
@@ -31858,7 +32548,9 @@
     if (document.getElementById('kr-filter-tahun')) document.getElementById('kr-filter-tahun').value = 'ALL';
     if (document.getElementById('kr-filter-bulan')) document.getElementById('kr-filter-bulan').value = 'ALL';
     if (document.getElementById('kr-filter-hari')) document.getElementById('kr-filter-hari').value = 'ALL';
+    if (document.getElementById('kr-filter-source')) document.getElementById('kr-filter-source').value = 'MAIN';
     if (document.getElementById('kr-filter-status')) document.getElementById('kr-filter-status').value = 'ALL';
+    if (document.getElementById('kr-filter-alasan-pending')) document.getElementById('kr-filter-alasan-pending').value = 'ALL';
     if (document.getElementById('kr-search-input')) document.getElementById('kr-search-input').value = '';
     if (document.getElementById('topSearchInput') && activeMainPage === 'KRONIS') {
       document.getElementById('topSearchInput').value = '';
@@ -31938,7 +32630,9 @@
     const fTahun = (document.getElementById('kr-filter-tahun') && document.getElementById('kr-filter-tahun').value) || 'ALL';
     const fBulan = (document.getElementById('kr-filter-bulan') && document.getElementById('kr-filter-bulan').value) || 'ALL';
     const fHari = (document.getElementById('kr-filter-hari') && document.getElementById('kr-filter-hari').value) || 'ALL';
+    const fSource = (document.getElementById('kr-filter-source') && document.getElementById('kr-filter-source').value) || 'MAIN';
     const fStatus = (document.getElementById('kr-filter-status') && document.getElementById('kr-filter-status').value) || 'ALL';
+    const fAlasanBefore = (document.getElementById('kr-filter-alasan-pending') && document.getElementById('kr-filter-alasan-pending').value) || 'ALL';
     const qRaw = (document.getElementById('kr-search-input') && document.getElementById('kr-search-input').value) || '';
     const q = qRaw.trim().toLowerCase();
 
@@ -31958,6 +32652,10 @@
       return true;
     });
 
+    const pendAnalytics = buildKlPendingAnalyticsData_(_obatKronisList, _kronisPendingHistory, 'KRONIS', fTahun, fBulan, fHari);
+    renderKlPendingAnalyticsCardUI_('KRONIS', pendAnalytics, _kronisPendingStageFilter, fAlasanBefore);
+    const fAlasan = (document.getElementById('kr-filter-alasan-pending') && document.getElementById('kr-filter-alasan-pending').value) || 'ALL';
+
     const totalPeriod = periodMatched.length;
     let countLengkap = 0;
     let countBelum = 0;
@@ -31966,12 +32664,13 @@
     let totalTagihanPeriod = 0;
 
     periodMatched.forEach(function(item) {
-      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const isPending = isKlItemPendingActiveClient_(item);
+      const isLengkap = !isPending && String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
       const hasNote = Boolean(String(item.note_kendala || '').trim());
       const tag = parseKronisTagihanClient_(item.by_tagihan);
       if (isLengkap) countLengkap++;
-      else countBelum++;
+      else if (!isPending) countBelum++;
       if (hasPdf) countPdf++;
       if (hasNote) countWithNote++;
       totalTagihanPeriod += tag;
@@ -31983,6 +32682,9 @@
     const elTagihanAvg = document.getElementById('kr-stat-tagihan-avg');
     const elLengkap = document.getElementById('kr-stat-lengkap');
     const elLengkapPct = document.getElementById('kr-stat-lengkap-pct');
+    const elPending = document.getElementById('kr-stat-pending');
+    const elPendingTagihan = document.getElementById('kr-stat-pending-tagihan');
+    const elPendingSub = document.getElementById('kr-stat-pending-sub');
     const elBelum = document.getElementById('kr-stat-belum');
     const elBelumSub = document.getElementById('kr-stat-belum-sub');
 
@@ -32000,20 +32702,41 @@
       const pct = totalPeriod > 0 ? Math.round((countLengkap / totalPeriod) * 100) : 0;
       elLengkapPct.innerText = pct + '% berkas kronis lengkap';
     }
+    if (elPending) elPending.innerText = pendAnalytics.activePendingCount.toLocaleString('id-ID');
+    if (elPendingTagihan) elPendingTagihan.innerText = 'Tertahan: ' + formatKronisRupiah_(pendAnalytics.activePendingTagihan, true);
+    if (elPendingSub) {
+      elPendingSub.innerText = 'Tahap 1: ' + pendAnalytics.tahap1.length + ' · Tahap 2: ' + pendAnalytics.tahap2.length + ' · Revisi: ' + pendAnalytics.revisedCount;
+    }
     if (elBelum) elBelum.innerText = countBelum.toLocaleString('id-ID');
     if (elBelumSub) {
       elBelumSub.innerText = countWithNote + ' berkas memiliki catatan NOTE';
     }
 
-    _filteredObatKronisList = periodMatched.filter(function(item) {
-      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+    let sourceRows = periodMatched;
+    if (fSource === 'PENDING_ALL') sourceRows = pendAnalytics.all;
+    else if (fSource === 'PENDING_1') sourceRows = pendAnalytics.tahap1;
+    else if (fSource === 'PENDING_2') sourceRows = pendAnalytics.tahap2;
+
+    _filteredObatKronisList = sourceRows.filter(function(item) {
+      const isPending = isKlItemPendingActiveClient_(item);
+      const isLengkap = !isPending && String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const idKey = getKlIdentityKeyClient_(item, 'KRONIS');
+      const isRevised = !isPending && Boolean(item._is_revised || item.alasan_pending || item.tahap_pending || (idKey && pendAnalytics.historyKeys[idKey]));
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
       const hasNote = Boolean(String(item.note_kendala || '').trim());
+
       if (fStatus === 'LENGKAP' && !isLengkap) return false;
-      if (fStatus === 'BELUM LENGKAP' && isLengkap) return false;
+      if (fStatus === 'PENDING' && !isPending) return false;
+      if (fStatus === 'REVISED_PENDING' && !isRevised) return false;
+      if (fStatus === 'BELUM LENGKAP' && (isLengkap || isPending)) return false;
       if (fStatus === 'ADA_NOTE' && !hasNote) return false;
       if (fStatus === 'SUDAH_PDF' && !hasPdf) return false;
       if (fStatus === 'TANPA_PDF' && hasPdf) return false;
+
+      if (fAlasan !== 'ALL') {
+        const itemAlasan = String(item.alasan_pending || '').trim().toLowerCase();
+        if (itemAlasan !== String(fAlasan).trim().toLowerCase()) return false;
+      }
 
       if (q) {
         const hay = [
@@ -32025,7 +32748,9 @@
           formatKronisDateDisplay_(item.tgl_entry),
           item.by_tagihan,
           item.note_kendala,
-          item.status_kelengkapan
+          item.status_kelengkapan,
+          item.tahap_pending,
+          item.alasan_pending
         ].join(' ').toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
@@ -32033,15 +32758,19 @@
     });
 
     const lblCount = document.getElementById('kr-table-count-label');
-    if (lblCount) lblCount.innerText = '(' + _filteredObatKronisList.length.toLocaleString('id-ID') + ' berkas)';
+    if (lblCount) {
+      const srcNote = fSource === 'MAIN' ? '' : (' · ' + (fSource === 'PENDING_1' ? 'Pending Tahap 1' : (fSource === 'PENDING_2' ? 'Pending Tahap 2' : 'Riwayat Pending T1+T2')));
+      lblCount.innerText = '(' + _filteredObatKronisList.length.toLocaleString('id-ID') + ' berkas' + srcNote + ')';
+    }
 
-    renderObatKronisTableRows_();
+    renderObatKronisTableRows_(pendAnalytics.historyKeys);
   }
 
-  function renderObatKronisTableRows_() {
+  function renderObatKronisTableRows_(pendingHistoryKeys) {
     const tbody = document.getElementById('tbody-berkas-kronis');
     const tfoot = document.getElementById('tfoot-berkas-kronis');
     if (!tbody) return;
+    const histKeys = pendingHistoryKeys || {};
 
     const total = _filteredObatKronisList.length;
     const totalPages = Math.max(1, Math.ceil(total / KRONIS_PAGE_SIZE));
@@ -32073,7 +32802,7 @@
         '<tr><td colspan="10" class="text-center py-5">' +
           '<div class="text-muted mb-2"><i class="fa-solid fa-file-prescription fs-3" style="color:#0d9488;"></i></div>' +
           '<div class="fw-bold text-dark">Belum Ada Data Rekap Kelengkapan Berkas Obat Kronis pada Filter Ini</div>' +
-          '<div class="small text-muted mt-1">Gunakan tombol <b>Import Rekap Kronis</b> untuk mengunggah file Excel/CSV (seperti <code>KRONIS NOVEMBER.xlsx</code>) atau klik <b>Tambah Berkas Kronis</b>.</div>' +
+          '<div class="small text-muted mt-1">Gunakan tombol <b>Import Rekap Kronis</b>, <b>Import Pending</b>, atau klik <b>Tambah Berkas Kronis</b>.</div>' +
           (canMutate
             ? '<button type="button" class="btn-donezo-primary py-1.5 px-3 mt-3" style="font-size:0.78rem; background:#0f766e; border-color:#0f766e;" onclick="bukaModalBerkasKronis(null)"><i class="fa-solid fa-plus"></i> Tambah Berkas Kronis</button>'
             : '') +
@@ -32083,32 +32812,49 @@
 
     let totalFilteredTagihan = 0;
     let totalFilteredLengkap = 0;
+    let totalFilteredPending = 0;
     _filteredObatKronisList.forEach(function(item) {
       totalFilteredTagihan += parseKronisTagihanClient_(item.by_tagihan);
-      if (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP') totalFilteredLengkap++;
+      if (isKlItemPendingActiveClient_(item)) totalFilteredPending++;
+      else if (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP') totalFilteredLengkap++;
     });
 
     const canMutate = canMutateKronisUI_();
     tbody.innerHTML = slice.map(function(item, idx) {
       const rowNo = startIdx + idx + 1;
-      const isLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const isPending = isKlItemPendingActiveClient_(item);
+      const isLengkap = !isPending && String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+      const idKey = getKlIdentityKeyClient_(item, 'KRONIS');
+      const isRevised = !isPending && Boolean(item._is_revised || item.alasan_pending || item.tahap_pending || (idKey && histKeys[idKey]));
       const hasPdf = Boolean(item.link_gdrive && String(item.link_gdrive).trim().startsWith('http'));
       const noteKendala = String(item.note_kendala || '').trim();
+      const alasanPending = String(item.alasan_pending || '').trim();
+      const tahapLabel = item.tahap_pending === 'Tahap_2' ? 'Tahap 2' : (item.tahap_pending === 'Tahap_1' ? 'Tahap 1' : '');
       const tagihanNum = parseKronisTagihanClient_(item.by_tagihan);
 
       let noteCellHtml = '';
+      if (alasanPending) {
+        noteCellHtml += '<div class="fw-bold mb-0.5" style="font-size:0.75rem; color:#b45309;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Pending' + (tahapLabel ? (' ' + tahapLabel) : '') + ': ' + escapeHtmlUI(alasanPending) + '</div>';
+      }
       if (noteKendala) {
-        noteCellHtml += '<div class="fw-semibold text-danger" style="font-size:0.76rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + escapeHtmlUI(noteKendala) + '</div>';
-      } else {
+        noteCellHtml += '<div class="fw-semibold text-danger" style="font-size:0.74rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + escapeHtmlUI(noteKendala) + '</div>';
+      } else if (!alasanPending) {
         noteCellHtml += '<div class="text-success fw-semibold" style="font-size:0.75rem;"><i class="fa-solid fa-check me-1"></i>Tanpa Catatan Kendala</div>';
       }
       if (item.updated_by) {
         noteCellHtml += '<div class="text-muted mt-0.5" style="font-size:0.65rem;">Oleh: ' + escapeHtmlUI(item.updated_by) + (item.updated_at ? ' · ' + escapeHtmlUI(item.updated_at) : '') + '</div>';
       }
 
-      const statusBadgeHtml = isLengkap
-        ? '<span class="d-inline-flex align-items-center gap-1 fw-bold text-success" style="font-size:0.74rem;"><i class="fa-solid fa-circle-check"></i>LENGKAP</span>'
-        : '<span class="d-inline-flex align-items-center gap-1 fw-bold text-danger" style="font-size:0.74rem;"><i class="fa-solid fa-circle-xmark"></i>BELUM LENGKAP</span>';
+      let statusBadgeHtml = '';
+      if (isPending) {
+        statusBadgeHtml = '<span class="d-inline-flex align-items-center gap-1 fw-bold px-2 py-0.5 rounded" style="font-size:0.72rem; background:#fef3c7; color:#b45309; border:1px solid #f59e0b;"><i class="fa-solid fa-clock-rotate-left"></i>PENDING ' + (item.tahap_pending === 'Tahap_2' ? 'T2' : 'T1') + '</span>';
+      } else if (isLengkap) {
+        statusBadgeHtml = '<span class="d-inline-flex align-items-center gap-1 fw-bold text-success" style="font-size:0.74rem;"><i class="fa-solid fa-circle-check"></i>LENGKAP</span>' +
+          (isRevised ? '<div class="fw-semibold mt-0.5" style="font-size:0.66rem; color:#b45309;"><i class="fa-solid fa-rotate-left me-1"></i>Revisi Pending' + (tahapLabel ? (' (' + tahapLabel + ')') : '') + '</div>' : '');
+      } else {
+        statusBadgeHtml = '<span class="d-inline-flex align-items-center gap-1 fw-bold text-danger" style="font-size:0.74rem;"><i class="fa-solid fa-circle-xmark"></i>BELUM LENGKAP</span>' +
+          (isRevised ? '<div class="fw-semibold mt-0.5" style="font-size:0.66rem; color:#b45309;">Riwayat Pending' + (tahapLabel ? (' (' + tahapLabel + ')') : '') + '</div>' : '');
+      }
 
       const pdfBtnHtml = hasPdf
         ? '<a href="' + escapeHtmlUI(item.link_gdrive) + '" target="_blank" rel="noopener" class="btn btn-sm fw-bold py-0 px-2" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.68rem;" title="Lihat File PDF Berkas Kronis di Google Drive"><i class="fa-solid fa-file-pdf text-danger me-1"></i>Lihat PDF</a>'
@@ -32117,15 +32863,18 @@
             : '<span class="text-muted" style="font-size:0.68rem;">Tanpa PDF</span>');
 
       const toggleStatusBtnHtml = canMutate
-        ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-semibold" style="font-size:0.65rem; border:1px solid ' + (isLengkap ? '#cbd5e1' : '#86efac') + '; background:' + (isLengkap ? '#f8fafc' : '#f0fdf4') + '; color:' + (isLengkap ? '#475569' : '#15803d') + ';" onclick="toggleCepatStatusBerkasKronis(' + idx + ')" title="Ubah cepat status Lengkap / Belum Lengkap">' +
-            (isLengkap ? 'Set Belum' : 'Set Lengkap') +
+        ? '<button type="button" class="btn btn-sm py-0 px-1.5 fw-semibold" style="font-size:0.65rem; border:1px solid ' + (isLengkap ? '#cbd5e1' : '#86efac') + '; background:' + (isLengkap ? '#f8fafc' : '#f0fdf4') + '; color:' + (isLengkap ? '#475569' : '#15803d') + ';" onclick="toggleCepatStatusBerkasKronis(' + idx + ')" title="' + (isPending ? 'Selesaikan revisi & tandai Lengkap' : 'Ubah cepat status Lengkap / Belum Lengkap') + '">' +
+            (isPending ? 'Selesai Revisi' : (isLengkap ? 'Set Belum' : 'Set Lengkap')) +
           '</button>'
         : '';
 
       const actionCellHtml = canMutate
         ? '<div class="d-inline-flex align-items-center gap-1">' +
-            '<button type="button" class="btn btn-sm fw-bold py-1 px-2" style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Edit Data Kronis, Note, Tindak Lanjut & Upload PDF">' +
+            '<button type="button" class="btn btn-sm fw-bold py-1 px-2" style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ')" title="Edit Data Kronis, Status Pending, Note & Upload PDF">' +
               '<i class="fa-solid fa-pen-to-square me-1"></i>Kelola' +
+            '</button>' +
+            '<button type="button" class="btn btn-sm py-1 px-1.5" style="background:#fffbeb; color:#b45309; border:1px solid #f59e0b; font-size:0.72rem;" onclick="bukaModalBerkasKronis(' + idx + ', true)" title="Tandai / Edit Pending Tahap 1 atau Tahap 2">' +
+              '<i class="fa-solid fa-clock-rotate-left"></i>' +
             '</button>' +
             '<button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.72rem;" onclick="hapusBarisBerkasKronis(' + idx + ')" title="Hapus Baris dari Sheet Obat_Kronis">' +
               '<i class="fa-regular fa-trash-can"></i>' +
@@ -32133,7 +32882,9 @@
           '</div>'
         : '<span class="text-muted small">Lihat Saja</span>';
 
-      const rowBgStyle = (!isLengkap && noteKendala) ? ' style="background:rgba(254,242,242,0.45);"' : '';
+      const rowBgStyle = isPending
+        ? ' style="background:rgba(255,251,235,0.85);"'
+        : ((!isLengkap && noteKendala) ? ' style="background:rgba(254,242,242,0.45);"' : '');
 
       return (
         '<tr' + rowBgStyle + '>' +
@@ -32161,7 +32912,8 @@
           '<td class="text-end mono-num fw-bold py-2" style="color:#0f766e; font-size:0.88rem;">' + formatKronisRupiah_(totalFilteredTagihan, true) + '</td>' +
           '<td colspan="3" class="py-2 small fw-semibold text-secondary">' +
             '<span class="text-success me-2"><i class="fa-solid fa-circle-check me-1"></i>Lengkap: ' + totalFilteredLengkap.toLocaleString('id-ID') + '</span>' +
-            '<span class="text-danger"><i class="fa-solid fa-circle-exclamation me-1"></i>Belum Lengkap: ' + Math.max(0, total - totalFilteredLengkap).toLocaleString('id-ID') + '</span>' +
+            '<span class="me-2" style="color:#b45309;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Pending: ' + totalFilteredPending.toLocaleString('id-ID') + '</span>' +
+            '<span class="text-danger"><i class="fa-solid fa-circle-exclamation me-1"></i>Belum: ' + Math.max(0, total - totalFilteredLengkap - totalFilteredPending).toLocaleString('id-ID') + '</span>' +
           '</td>' +
         '</tr>';
     }
@@ -32172,12 +32924,74 @@
     renderObatKronisTableRows_();
   }
 
+  function onKronisPendingToggleUI() {
+    const spEl = document.getElementById('kr_status_pending');
+    const tpEl = document.getElementById('kr_tahap_pending');
+    const stEl = document.getElementById('kr_status_kelengkapan');
+    const katEl = document.getElementById('kr_drive_kategori');
+    const noteEl = document.getElementById('kr_note_kendala');
+    const isPend = spEl && spEl.value === 'Ya';
+    if (tpEl) {
+      tpEl.disabled = !isPend;
+      if (isPend && !tpEl.value) tpEl.value = 'Tahap_1';
+    }
+    if (stEl) {
+      if (isPend) {
+        stEl.value = 'PENDING';
+      } else if (stEl.value === 'PENDING') {
+        stEl.value = (noteEl && noteEl.value.trim()) ? 'BELUM LENGKAP' : 'LENGKAP';
+      }
+    }
+    if (katEl) {
+      if (isPend) katEl.value = 'PENDING';
+      else if (katEl.value === 'PENDING') katEl.value = 'AUTO';
+    }
+    updateKronisDrivePathPreview();
+  }
+
+  function onKronisStatusKelengkapanChangedUI() {
+    const stEl = document.getElementById('kr_status_kelengkapan');
+    const spEl = document.getElementById('kr_status_pending');
+    const tpEl = document.getElementById('kr_tahap_pending');
+    const katEl = document.getElementById('kr_drive_kategori');
+    const isPend = stEl && stEl.value === 'PENDING';
+    if (spEl) spEl.value = isPend ? 'Ya' : 'Tidak';
+    if (tpEl) {
+      tpEl.disabled = !isPend;
+      if (isPend && !tpEl.value) tpEl.value = 'Tahap_1';
+    }
+    if (katEl) {
+      if (isPend) katEl.value = 'PENDING';
+      else if (katEl.value === 'PENDING') katEl.value = 'AUTO';
+    }
+    updateKronisDrivePathPreview();
+  }
+
+  function pilihAlasanPendingKronisChip(label) {
+    const spEl = document.getElementById('kr_status_pending');
+    if (spEl && spEl.value !== 'Ya') {
+      spEl.value = 'Ya';
+      onKronisPendingToggleUI();
+    }
+    const inp = document.getElementById('kr_alasan_pending');
+    if (!inp) return;
+    const cur = inp.value.trim();
+    if (!cur) inp.value = label;
+    else if (cur.toLowerCase().indexOf(label.toLowerCase()) === -1) inp.value = cur + ', ' + label;
+    inp.focus();
+  }
+
   function onKronisNoteInputChangedUI() {
     const noteEl = document.getElementById('kr_note_kendala');
     const stEl = document.getElementById('kr_status_kelengkapan');
+    const spEl = document.getElementById('kr_status_pending');
     if (!noteEl || !stEl) return;
-    const hasNote = Boolean(noteEl.value.trim());
-    stEl.value = hasNote ? 'BELUM LENGKAP' : 'LENGKAP';
+    if (spEl && spEl.value === 'Ya') {
+      stEl.value = 'PENDING';
+    } else {
+      const hasNote = Boolean(noteEl.value.trim());
+      stEl.value = hasNote ? 'BELUM LENGKAP' : 'LENGKAP';
+    }
     updateKronisDrivePathPreview();
   }
 
@@ -32205,11 +33019,13 @@
     const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
     const katSel = (document.getElementById('kr_drive_kategori') && document.getElementById('kr_drive_kategori').value) || 'AUTO';
     const stVal = (document.getElementById('kr_status_kelengkapan') && document.getElementById('kr_status_kelengkapan').value) || 'LENGKAP';
+    const spVal = (document.getElementById('kr_status_pending') && document.getElementById('kr_status_pending').value) || 'Tidak';
+    const tpVal = (document.getElementById('kr_tahap_pending') && document.getElementById('kr_tahap_pending').value) || 'Tahap_1';
     const noteVal = (document.getElementById('kr_note_kendala') && document.getElementById('kr_note_kendala').value.trim()) || '';
 
     const nowYm = new Date().toISOString().slice(0, 7);
     const isCrossMonth = Boolean(ym && nowYm && ym < nowYm);
-    const isPendHint = Boolean(stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal));
+    const isPendHint = Boolean(spVal === 'Ya' || stVal === 'PENDING' || (stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal)));
 
     let folderKat = 'Reguler';
     let autoNote = '';
@@ -32229,30 +33045,47 @@
       }
     }
 
+    const tahapSeg = folderKat === 'Pending' ? (' / ' + (tpVal === 'Tahap_2' ? 'Tahap_2' : 'Tahap_1')) : '';
     const fileInput = document.getElementById('kr_file_upload');
     const hasNewFile = fileInput && fileInput.files && fileInput.files.length > 0;
     const cleanSep = fileId.replace(/[^a-zA-Z0-9_-]/g, '') || 'BERKAS_KRONIS';
     previewEl.innerHTML =
       '<i class="fa-brands fa-google-drive text-success me-1"></i>Tujuan Folder Drive' + escapeHtmlUI(autoNote) + ': <b>Obat_Kronis / ' +
-      escapeHtmlUI(folderKat) + ' / ' + escapeHtmlUI(tahun) + ' / ' + escapeHtmlUI(ym) + ' / ' + escapeHtmlUI(tgl) + ' / ' + escapeHtmlUI(cleanSep) + '.pdf</b>' +
+      escapeHtmlUI(folderKat) + ' / ' + escapeHtmlUI(tahun) + ' / ' + escapeHtmlUI(ym) + escapeHtmlUI(tahapSeg) + ' / ' + escapeHtmlUI(tgl) + ' / ' + escapeHtmlUI(cleanSep) + '.pdf</b>' +
       (hasNewFile ? ' <span class="text-success fw-bold ms-1">(Siap Upload: ' + escapeHtmlUI(fileInput.files[0].name) + ')</span>' : '');
   }
 
-  function bukaModalBerkasKronis(sliceIdx) {
+  function bukaModalBerkasKronis(sliceIdx, focusPending) {
     if (!canMutateKronisUI_()) {
       showInfoDialog('Role Anda hanya memiliki akses lihat (Read-Only) pada halaman Kelengkapan Berkas Obat Kronis.', 'Akses Dibatasi');
       return;
     }
     initAllModalsSafely();
     const startIdx = (_kronisCurrentPage - 1) * KRONIS_PAGE_SIZE;
-    const item = (sliceIdx !== null && sliceIdx !== undefined) ? _filteredObatKronisList[startIdx + sliceIdx] : null;
+    const rawItem = (sliceIdx !== null && sliceIdx !== undefined) ? _filteredObatKronisList[startIdx + sliceIdx] : null;
+    // Jika dibuka dari tampilan sheet Pending, cari baris utama agar row_number mengarah ke Sheet Obat_Kronis
+    let item = rawItem;
+    if (rawItem && rawItem.is_pending_sheet) {
+      const k = getKlIdentityKeyClient_(rawItem, 'KRONIS');
+      const mainMatch = (_obatKronisList || []).find(function(m) { return getKlIdentityKeyClient_(m, 'KRONIS') === k; });
+      if (mainMatch) {
+        item = Object.assign({}, mainMatch, {
+          status_pending: rawItem.status_pending || mainMatch.status_pending,
+          tahap_pending: rawItem.tahap_pending || mainMatch.tahap_pending,
+          alasan_pending: rawItem.alasan_pending || mainMatch.alasan_pending
+        });
+      }
+    }
 
     const form = document.getElementById('formBerkasKronis');
     if (form) form.reset();
 
     const todayIso = new Date().toISOString().slice(0, 10);
-    document.getElementById('kr_row_number').value = item ? (item.row_number || '') : '';
+    document.getElementById('kr_row_number').value = item && !item.is_pending_sheet ? (item.row_number || '') : '';
     document.getElementById('kr_existing_link').value = item ? (item.link_gdrive || '') : '';
+    if (document.getElementById('kr_sheet_target')) {
+      document.getElementById('kr_sheet_target').value = 'Obat_Kronis';
+    }
     document.getElementById('kr_no_apotik').value = item && item.no_apotik && item.no_apotik !== '-' ? item.no_apotik : '';
     document.getElementById('kr_no_sep').value = item && item.no_sep && item.no_sep !== '-' ? item.no_sep : '';
     document.getElementById('kr_no_kartu').value = item && item.no_kartu && item.no_kartu !== '-' ? item.no_kartu : '';
@@ -32262,17 +33095,29 @@
     const tagNum = item ? parseKronisTagihanClient_(item.by_tagihan) : 0;
     document.getElementById('kr_by_tagihan').value = tagNum > 0 ? tagNum.toLocaleString('id-ID') : '';
     document.getElementById('kr_note_kendala').value = item ? (item.note_kendala || '') : '';
-    document.getElementById('kr_status_kelengkapan').value = item
-      ? (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP' ? 'LENGKAP' : 'BELUM LENGKAP')
-      : 'LENGKAP';
+
+    const isItemPend = Boolean(item && isKlItemPendingActiveClient_(item)) || Boolean(focusPending);
+    const spEl = document.getElementById('kr_status_pending');
+    const tpEl = document.getElementById('kr_tahap_pending');
+    const alEl = document.getElementById('kr_alasan_pending');
+    if (spEl) spEl.value = isItemPend ? 'Ya' : 'Tidak';
+    if (tpEl) {
+      tpEl.value = (item && item.tahap_pending === 'Tahap_2') ? 'Tahap_2' : 'Tahap_1';
+      tpEl.disabled = !isItemPend;
+    }
+    if (alEl) alEl.value = item ? (item.alasan_pending || '') : '';
+
+    document.getElementById('kr_status_kelengkapan').value = isItemPend
+      ? 'PENDING'
+      : (item ? (String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP' ? 'LENGKAP' : 'BELUM LENGKAP') : 'LENGKAP');
     if (document.getElementById('kr_drive_kategori')) {
-      document.getElementById('kr_drive_kategori').value = 'AUTO';
+      document.getElementById('kr_drive_kategori').value = isItemPend ? 'PENDING' : 'AUTO';
     }
 
     const titleEl = document.getElementById('modalBerkasKronisTitle');
     if (titleEl) {
       titleEl.innerText = item
-        ? ('Kelola Berkas Kronis: ' + (item.nama_pasien || item.no_sep))
+        ? ((focusPending ? 'Kelola Pending Kronis: ' : 'Kelola Berkas Kronis: ') + (item.nama_pasien || item.no_sep))
         : 'Tambah Data & Berkas Obat Kronis';
     }
 
@@ -32291,6 +33136,9 @@
     if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
       modalBerkasKronisInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
       modalBerkasKronisInstance.show();
+      if (focusPending && alEl) {
+        setTimeout(function() { alEl.focus(); }, 250);
+      }
     }
   }
 
@@ -32310,7 +33158,14 @@
     const tglEntry = document.getElementById('kr_tgl_entry').value.trim() || new Date().toISOString().slice(0, 10);
     const byTagihan = parseKronisTagihanClient_(document.getElementById('kr_by_tagihan').value);
     const noteKendala = document.getElementById('kr_note_kendala').value.trim();
-    const statusKelengkapan = document.getElementById('kr_status_kelengkapan').value;
+    const statusPending = (document.getElementById('kr_status_pending') && document.getElementById('kr_status_pending').value) || 'Tidak';
+    const tahapPending = statusPending === 'Ya'
+      ? ((document.getElementById('kr_tahap_pending') && document.getElementById('kr_tahap_pending').value) || 'Tahap_1')
+      : ((document.getElementById('kr_tahap_pending') && document.getElementById('kr_tahap_pending').value) || '');
+    const alasanPending = (document.getElementById('kr_alasan_pending') && document.getElementById('kr_alasan_pending').value.trim()) || '';
+    const statusKelengkapan = statusPending === 'Ya'
+      ? 'PENDING'
+      : document.getElementById('kr_status_kelengkapan').value;
     const driveKategori = (document.getElementById('kr_drive_kategori') && document.getElementById('kr_drive_kategori').value) || 'AUTO';
 
     if (!noSep && !namaPasien && !noApotik) {
@@ -32331,6 +33186,9 @@
       by_tagihan: byTagihan,
       note_kendala: noteKendala,
       status_kelengkapan: statusKelengkapan,
+      status_pending: statusPending,
+      tahap_pending: statusPending === 'Ya' ? tahapPending : '',
+      alasan_pending: alasanPending,
       drive_kategori: driveKategori,
       // Properti kompatibilitas penuh 11-kolom
       tgl_pelayanan: tglEntry,
@@ -32353,6 +33211,9 @@
         updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
         updated_by: payload.actorUsername
       }));
+      if (statusPending === 'Ya') {
+        upsertKlPendingHistoryLocal_('KRONIS', localSaved);
+      }
       upsertKronisLocalItem_(localSaved, rowNumber, noSep, noApotik);
       const modalElLocal = document.getElementById('modalBerkasKronis');
       if (modalElLocal && typeof bootstrap !== 'undefined') {
@@ -32382,10 +33243,14 @@
     const item = _filteredObatKronisList[startIdx + sliceIdx];
     if (!item) return;
 
-    const curLengkap = String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
+    const wasPending = isKlItemPendingActiveClient_(item);
+    const curLengkap = !wasPending && String(item.status_kelengkapan || '').toUpperCase() === 'LENGKAP';
     const nextStatus = curLengkap ? 'BELUM LENGKAP' : 'LENGKAP';
 
     item.status_kelengkapan = nextStatus;
+    if (wasPending) {
+      item.status_pending = 'Tidak';
+    }
     item.updated_by = currentUser ? currentUser.username : 'kronis';
     saveKronisCacheLocal_();
     renderObatKronisPageUI(false);
@@ -32397,13 +33262,14 @@
             Object.assign(item, normalizeKronisItemShape_(res.item));
             saveKronisCacheLocal_();
             renderObatKronisPageUI(false);
+            if (wasPending) loadObatKronisFromServer(false);
           }
           if (typeof showToast === 'function') {
             showToast('Status berkas ' + (item.nama_pasien || item.no_sep) + ' diubah ke ' + nextStatus + '.', 'success');
           }
         })
         .saveObatKronisRecord({
-          row_number: item.row_number,
+          row_number: item.is_pending_sheet ? 0 : item.row_number,
           no_apotik: item.no_apotik,
           no_sep: item.no_sep,
           no_kartu: item.no_kartu,
@@ -32412,6 +33278,9 @@
           by_tagihan: item.by_tagihan,
           note_kendala: item.note_kendala,
           status_kelengkapan: nextStatus,
+          status_pending: 'Tidak',
+          tahap_pending: item.tahap_pending || '',
+          alasan_pending: item.alasan_pending || '',
           tgl_pelayanan: item.tgl_entry,
           no_rm: item.no_kartu,
           no_bpjs: item.no_apotik,
@@ -32975,10 +33844,13 @@
   // Kolom: Jenis_Layanan, No_SEP, No_Kartu, Nama_Pasien, Tgl_Entry, By_Tagihan, Note_Kendala, Status_Kelengkapan, Link_GDrive
   // ============================================================================
   let _lupisList = [];
+  let _lupisPendingHistory = [];
   let _lupisFiltered = [];
   let _lupisCurrentPage = 1;
+  let _lupisPendingStageFilter = 'ALL';
   const LUPIS_PAGE_SIZE_ = 50;
   const LUPIS_LS_KEY_ = 'casemix_lupis_cache_v1';
+  const LUPIS_PENDING_LS_KEY_ = 'casemix_lupis_pending_cache_v1';
   let modalBerkasLupisInst = null;
 
   function normalizeLupisItemShape_(item) {
@@ -32991,9 +33863,19 @@
     const byTagihan = parseKronisTagihanClient_(it.by_tagihan);
     const noteKendala = String(it.note_kendala !== undefined ? it.note_kendala : (it.keterangan_berkas || '')).trim();
     const rawSt = String(it.status_kelengkapan || '').trim().toUpperCase();
-    const statusKelengkapan = (rawSt === 'BELUM LENGKAP')
-      ? 'BELUM LENGKAP'
-      : (rawSt === 'LENGKAP' ? 'LENGKAP' : (noteKendala ? 'BELUM LENGKAP' : 'LENGKAP'));
+    const rawSp = String(it.status_pending || '').trim().toLowerCase();
+    const sheetTarget = String(it.sheet_target || 'LUPIS').trim() || 'LUPIS';
+    const isPendingSheet = Boolean(it.is_pending_sheet) || /^LUPIS_Pending/i.test(sheetTarget);
+    const alasanPending = String(it.alasan_pending || '').trim();
+    const isPending = rawSt === 'PENDING' || rawSp === 'ya' || rawSp === 'yes' || rawSp === 'true';
+    const tahapPending = normalizeKlTahapPendingClient_(it.tahap_pending, sheetTarget) || (isPending ? 'Tahap_1' : '');
+
+    let statusKelengkapan = 'LENGKAP';
+    if (isPending) statusKelengkapan = 'PENDING';
+    else if (rawSt === 'BELUM LENGKAP') statusKelengkapan = 'BELUM LENGKAP';
+    else if (rawSt === 'LENGKAP') statusKelengkapan = 'LENGKAP';
+    else statusKelengkapan = noteKendala ? 'BELUM LENGKAP' : 'LENGKAP';
+
     const linkGdrive = String(it.link_gdrive || '').trim();
     return {
       row_number: Number(it.row_number) || 0,
@@ -33005,6 +33887,11 @@
       by_tagihan: byTagihan,
       note_kendala: noteKendala,
       status_kelengkapan: statusKelengkapan,
+      status_pending: isPending ? 'Ya' : 'Tidak',
+      tahap_pending: tahapPending,
+      alasan_pending: alasanPending,
+      sheet_target: sheetTarget,
+      is_pending_sheet: isPendingSheet,
       link_gdrive: linkGdrive,
       updated_at: String(it.updated_at || '').trim(),
       updated_by: String(it.updated_by || '').trim()
@@ -33026,11 +33913,19 @@
   function loadLupisCacheLocal_() {
     try {
       const raw = localStorage.getItem(LUPIS_LS_KEY_);
-      if (!raw) return;
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr)) {
-        _lupisList = sortLupisListAscending_(arr.map(normalizeLupisItemShape_));
-        updateLupisNavCountersUI_();
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          _lupisList = sortLupisListAscending_(arr.map(normalizeLupisItemShape_));
+          updateLupisNavCountersUI_();
+        }
+      }
+      const rawPend = localStorage.getItem(LUPIS_PENDING_LS_KEY_);
+      if (rawPend) {
+        const arrP = JSON.parse(rawPend);
+        if (Array.isArray(arrP)) {
+          _lupisPendingHistory = sortLupisListAscending_(arrP.map(normalizeLupisItemShape_));
+        }
       }
     } catch (e) {}
   }
@@ -33038,6 +33933,7 @@
   function saveLupisCacheLocal_() {
     try {
       localStorage.setItem(LUPIS_LS_KEY_, JSON.stringify(_lupisList || []));
+      localStorage.setItem(LUPIS_PENDING_LS_KEY_, JSON.stringify(_lupisPendingHistory || []));
     } catch (e) {}
   }
 
@@ -33054,8 +33950,8 @@
     if (!sel) return;
     const prev = sel.value || 'ALL';
     const yearsMap = {};
-    (_lupisList || []).forEach(function(it) {
-      const m = String(it.tgl_entry || '').match(/^(\d{4})-/);
+    (_lupisList || []).concat(_lupisPendingHistory || []).forEach(function(it) {
+      const m = String((it && it.tgl_entry) || '').match(/^(\d{4})-/);
       if (m) yearsMap[m[1]] = true;
     });
     const curYear = String(new Date().getFullYear());
@@ -33125,12 +34021,15 @@
         }
         if (res && res.success && Array.isArray(res.items)) {
           _lupisList = sortLupisListAscending_(res.items.map(normalizeLupisItemShape_));
+          if (Array.isArray(res.pendingHistory)) {
+            _lupisPendingHistory = sortLupisListAscending_(res.pendingHistory.map(normalizeLupisItemShape_));
+          }
           saveLupisCacheLocal_();
           updateLupisNavCountersUI_();
           syncLupisYearDropdownUI_();
           if (activeMainPage === 'LUPIS') renderLupisPageUI(false);
           if (showFeedback) {
-            showInfoDialog('Berhasil memuat ' + _lupisList.length + ' berkas LUPIS terbaru dari Sheet LUPIS.', 'Data LUPIS Disegarkan');
+            showInfoDialog('Berhasil memuat ' + _lupisList.length + ' berkas LUPIS dan ' + _lupisPendingHistory.length + ' riwayat pending terbaru.', 'Data LUPIS Disegarkan');
           }
         } else if (showFeedback) {
           showInfoDialog((res && res.message) || 'Gagal memuat data Sheet LUPIS.', 'Info LUPIS');
@@ -33151,9 +34050,80 @@
     renderLupisPageUI(true);
   }
 
+  function onChangeLupisSourceFilter_() {
+    renderLupisPageUI(true);
+  }
+
+  function setLupisPendingAnalyticsStage_(stage) {
+    _lupisPendingStageFilter = (stage === 'TAHAP_1' || stage === 'TAHAP_2') ? stage : 'ALL';
+    renderLupisPageUI(false);
+  }
+
+  function openLupisPendingTableFromAnalytics_() {
+    const selSrc = document.getElementById('lp-filter-source');
+    const selSt = document.getElementById('lp-filter-status');
+    if (selSrc) {
+      selSrc.value = _lupisPendingStageFilter === 'TAHAP_1'
+        ? 'PENDING_1'
+        : (_lupisPendingStageFilter === 'TAHAP_2' ? 'PENDING_2' : 'PENDING_ALL');
+    }
+    if (selSt) selSt.value = 'ALL';
+    renderLupisPageUI(true);
+    const tbl = document.getElementById('tbody-berkas-lupis');
+    if (tbl && typeof tbl.scrollIntoView === 'function') {
+      tbl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function selectLupisPendingReasonFromAnalytics_(reason) {
+    const selSrc = document.getElementById('lp-filter-source');
+    const selSt = document.getElementById('lp-filter-status');
+    const selAlasan = document.getElementById('lp-filter-alasan-pending');
+    if (selSrc) {
+      selSrc.value = _lupisPendingStageFilter === 'TAHAP_1'
+        ? 'PENDING_1'
+        : (_lupisPendingStageFilter === 'TAHAP_2' ? 'PENDING_2' : 'PENDING_ALL');
+    }
+    if (selSt) selSt.value = 'ALL';
+    if (selAlasan) selAlasan.value = reason || 'ALL';
+    renderLupisPageUI(true);
+    const tbl = document.getElementById('tbody-berkas-lupis');
+    if (tbl && typeof tbl.scrollIntoView === 'function') {
+      tbl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function resetLupisPendingReasonFilter_() {
+    const selAlasan = document.getElementById('lp-filter-alasan-pending');
+    if (selAlasan) selAlasan.value = 'ALL';
+    renderLupisPageUI(true);
+  }
+
   function quickFilterStatusLupis(statusVal) {
-    const sel = document.getElementById('lp-filter-status');
-    if (sel) sel.value = statusVal || 'ALL';
+    const selSrc = document.getElementById('lp-filter-source');
+    const selSt = document.getElementById('lp-filter-status');
+    if (statusVal === 'PENDING') {
+      const fTahun = (document.getElementById('lp-filter-tahun') || {}).value || 'ALL';
+      const fBulan = (document.getElementById('lp-filter-bulan') || {}).value || 'ALL';
+      const fHari = (document.getElementById('lp-filter-hari') || {}).value || 'ALL';
+      const hasMainPending = (_lupisList || []).some(function(it) {
+        const tgl = String((it && it.tgl_entry) || '');
+        if (fTahun !== 'ALL' && tgl.slice(0, 4) !== fTahun) return false;
+        if (fBulan !== 'ALL' && tgl.slice(5, 7) !== fBulan) return false;
+        if (fHari !== 'ALL' && tgl.slice(8, 10) !== fHari) return false;
+        return isKlItemPendingActiveClient_(it);
+      });
+      if (hasMainPending) {
+        if (selSrc) selSrc.value = 'MAIN';
+        if (selSt) selSt.value = 'PENDING';
+      } else {
+        if (selSrc) selSrc.value = 'PENDING_ALL';
+        if (selSt) selSt.value = 'ALL';
+      }
+    } else {
+      if (selSrc) selSrc.value = 'MAIN';
+      if (selSt) selSt.value = statusVal || 'ALL';
+    }
     renderLupisPageUI(true);
   }
 
@@ -33176,10 +34146,12 @@
   }
 
   function resetFilterBerkasLupis() {
-    ['lp-filter-tahun', 'lp-filter-bulan', 'lp-filter-hari', 'lp-filter-status'].forEach(function(id) {
+    ['lp-filter-tahun', 'lp-filter-bulan', 'lp-filter-hari', 'lp-filter-status', 'lp-filter-alasan-pending'].forEach(function(id) {
       const el = document.getElementById(id);
       if (el) el.value = 'ALL';
     });
+    const selSrc = document.getElementById('lp-filter-source');
+    if (selSrc) selSrc.value = 'MAIN';
     const inp = document.getElementById('lp-filter-search');
     if (inp) inp.value = '';
     renderLupisPageUI(true);
@@ -33233,7 +34205,9 @@
     const fTahun = (document.getElementById('lp-filter-tahun') || {}).value || 'ALL';
     const fBulan = (document.getElementById('lp-filter-bulan') || {}).value || 'ALL';
     const fHari = (document.getElementById('lp-filter-hari') || {}).value || 'ALL';
+    const fSource = (document.getElementById('lp-filter-source') || {}).value || 'MAIN';
     const fStatus = (document.getElementById('lp-filter-status') || {}).value || 'ALL';
+    const fAlasanBefore = (document.getElementById('lp-filter-alasan-pending') || {}).value || 'ALL';
     const fSearch = String((document.getElementById('lp-filter-search') || {}).value || '').trim().toLowerCase();
 
     const ymMatched = (_lupisList || []).filter(function(it) {
@@ -33245,56 +34219,87 @@
 
     renderLupisDailyRekapStrip_(ymMatched, fHari);
 
-    _lupisFiltered = ymMatched.filter(function(it) {
+    const periodMatched = ymMatched.filter(function(it) {
       const d = String(it.tgl_entry || '');
       if (fHari !== 'ALL' && d.slice(8, 10) !== fHari) return false;
+      return true;
+    });
 
-      if (fStatus === 'LENGKAP' && it.status_kelengkapan !== 'LENGKAP') return false;
-      if (fStatus === 'BELUM LENGKAP' && it.status_kelengkapan === 'LENGKAP') return false;
+    const pendAnalytics = buildKlPendingAnalyticsData_(_lupisList, _lupisPendingHistory, 'LUPIS', fTahun, fBulan, fHari);
+    renderKlPendingAnalyticsCardUI_('LUPIS', pendAnalytics, _lupisPendingStageFilter, fAlasanBefore);
+    const fAlasan = (document.getElementById('lp-filter-alasan-pending') || {}).value || 'ALL';
+
+    let totalTagihanPeriod = 0;
+    let countLengkap = 0;
+    let countBelum = 0;
+    let countPdf = 0;
+    periodMatched.forEach(function(it) {
+      totalTagihanPeriod += parseKronisTagihanClient_(it.by_tagihan);
+      const isPend = isKlItemPendingActiveClient_(it);
+      if (!isPend && it.status_kelengkapan === 'LENGKAP') countLengkap++;
+      else if (!isPend) countBelum++;
+      if (it.link_gdrive && it.link_gdrive.indexOf('http') === 0) countPdf++;
+    });
+
+    const totalPeriod = periodMatched.length;
+    const pctLengkap = totalPeriod > 0 ? Math.round((countLengkap / totalPeriod) * 100) : 0;
+    const avgTagihan = totalPeriod > 0 ? Math.round(totalTagihanPeriod / totalPeriod) : 0;
+
+    const setTxt = function(id, v) { const el = document.getElementById(id); if (el) el.innerText = v; };
+    setTxt('lp-stat-total', totalPeriod.toLocaleString('id-ID'));
+    setTxt('lp-stat-pdf-sub', 'Sudah PDF Drive: ' + countPdf + ' · Tanpa PDF: ' + Math.max(0, totalPeriod - countPdf));
+    setTxt('lp-stat-tagihan', formatKronisRupiah_(totalTagihanPeriod, true));
+    setTxt('lp-stat-tagihan-avg', 'Rata-rata: ' + formatKronisRupiah_(avgTagihan, true) + ' / berkas');
+    setTxt('lp-stat-lengkap', countLengkap.toLocaleString('id-ID'));
+    setTxt('lp-stat-lengkap-pct', pctLengkap + '% berkas LUPIS lengkap');
+    setTxt('lp-stat-pending', pendAnalytics.activePendingCount.toLocaleString('id-ID'));
+    setTxt('lp-stat-pending-tagihan', 'Tertahan: ' + formatKronisRupiah_(pendAnalytics.activePendingTagihan, true));
+    setTxt('lp-stat-pending-sub', 'Tahap 1: ' + pendAnalytics.tahap1.length + ' · Tahap 2: ' + pendAnalytics.tahap2.length + ' · Revisi: ' + pendAnalytics.revisedCount);
+    setTxt('lp-stat-belum', countBelum.toLocaleString('id-ID'));
+    setTxt('lp-stat-belum-sub', countBelum > 0 ? 'Perlu tindak lanjut / kelengkapan berkas' : 'Seluruh berkas LUPIS non-pending lengkap');
+
+    let sourceRows = periodMatched;
+    if (fSource === 'PENDING_ALL') sourceRows = pendAnalytics.all;
+    else if (fSource === 'PENDING_1') sourceRows = pendAnalytics.tahap1;
+    else if (fSource === 'PENDING_2') sourceRows = pendAnalytics.tahap2;
+
+    _lupisFiltered = sourceRows.filter(function(it) {
+      const isPending = isKlItemPendingActiveClient_(it);
+      const isLengkap = !isPending && it.status_kelengkapan === 'LENGKAP';
+      const idKey = getKlIdentityKeyClient_(it, 'LUPIS');
+      const isRevised = !isPending && Boolean(it._is_revised || it.alasan_pending || it.tahap_pending || (idKey && pendAnalytics.historyKeys[idKey]));
+
+      if (fStatus === 'LENGKAP' && !isLengkap) return false;
+      if (fStatus === 'PENDING' && !isPending) return false;
+      if (fStatus === 'REVISED_PENDING' && !isRevised) return false;
+      if (fStatus === 'BELUM LENGKAP' && (isLengkap || isPending)) return false;
       if (fStatus === 'ADA_NOTE' && !it.note_kendala) return false;
       if (fStatus === 'SUDAH_PDF' && !(it.link_gdrive && it.link_gdrive.indexOf('http') === 0)) return false;
       if (fStatus === 'TANPA_PDF' && (it.link_gdrive && it.link_gdrive.indexOf('http') === 0)) return false;
 
+      if (fAlasan !== 'ALL') {
+        const itAlasan = String(it.alasan_pending || '').trim().toLowerCase();
+        if (itAlasan !== String(fAlasan).trim().toLowerCase()) return false;
+      }
+
       if (fSearch) {
-        const hay = [it.jenis_layanan, it.no_sep, it.no_kartu, it.nama_pasien, it.tgl_entry, it.note_kendala].join(' ').toLowerCase();
+        const hay = [it.jenis_layanan, it.no_sep, it.no_kartu, it.nama_pasien, it.tgl_entry, it.note_kendala, it.tahap_pending, it.alasan_pending].join(' ').toLowerCase();
         if (hay.indexOf(fSearch) === -1) return false;
       }
       return true;
     });
 
-    let totalTagihan = 0;
-    let countLengkap = 0;
-    let countBelum = 0;
-    let countPdf = 0;
-    _lupisFiltered.forEach(function(it) {
-      totalTagihan += parseKronisTagihanClient_(it.by_tagihan);
-      if (it.status_kelengkapan === 'LENGKAP') countLengkap++;
-      else countBelum++;
-      if (it.link_gdrive && it.link_gdrive.indexOf('http') === 0) countPdf++;
-    });
+    const srcNote = fSource === 'MAIN' ? '' : (' · ' + (fSource === 'PENDING_1' ? 'Pending Tahap 1' : (fSource === 'PENDING_2' ? 'Pending Tahap 2' : 'Riwayat Pending T1+T2')));
+    setTxt('lp-table-count-label', '(' + _lupisFiltered.length.toLocaleString('id-ID') + ' berkas' + srcNote + ')');
 
-    const total = _lupisFiltered.length;
-    const pctLengkap = total > 0 ? Math.round((countLengkap / total) * 100) : 0;
-    const avgTagihan = total > 0 ? Math.round(totalTagihan / total) : 0;
-
-    const setTxt = function(id, v) { const el = document.getElementById(id); if (el) el.innerText = v; };
-    setTxt('lp-stat-total', total.toLocaleString('id-ID'));
-    setTxt('lp-stat-pdf-sub', 'Sudah PDF Drive: ' + countPdf + ' · Tanpa PDF: ' + (total - countPdf));
-    setTxt('lp-stat-tagihan', formatKronisRupiah_(totalTagihan, true));
-    setTxt('lp-stat-tagihan-avg', 'Rata-rata: ' + formatKronisRupiah_(avgTagihan, true) + ' / berkas');
-    setTxt('lp-stat-lengkap', countLengkap.toLocaleString('id-ID'));
-    setTxt('lp-stat-lengkap-pct', pctLengkap + '% berkas LUPIS lengkap');
-    setTxt('lp-stat-belum', countBelum.toLocaleString('id-ID'));
-    setTxt('lp-stat-belum-sub', countBelum > 0 ? 'Perlu tindak lanjut / kelengkapan berkas' : 'Seluruh berkas LUPIS pada filter ini lengkap');
-    setTxt('lp-table-count-label', '(' + total.toLocaleString('id-ID') + ' berkas)');
-
-    renderLupisTableRows_();
+    renderLupisTableRows_(pendAnalytics.historyKeys);
   }
 
-  function renderLupisTableRows_() {
+  function renderLupisTableRows_(pendingHistoryKeys) {
     const tbody = document.getElementById('tbody-berkas-lupis');
     const tfoot = document.getElementById('tfoot-berkas-lupis');
     if (!tbody) return;
+    const histKeys = pendingHistoryKeys || {};
 
     const canMutate = canMutateLupisUI_();
     const total = _lupisFiltered.length;
@@ -33335,14 +34340,39 @@
       const globalIdx = startIdx + i;
       const tagVal = parseKronisTagihanClient_(it.by_tagihan);
       pageTagihanSum += tagVal;
-      const isLengkap = it.status_kelengkapan === 'LENGKAP';
+      const isPending = isKlItemPendingActiveClient_(it);
+      const isLengkap = !isPending && it.status_kelengkapan === 'LENGKAP';
+      const idKey = getKlIdentityKeyClient_(it, 'LUPIS');
+      const isRevised = !isPending && Boolean(it._is_revised || it.alasan_pending || it.tahap_pending || (idKey && histKeys[idKey]));
       const hasPdf = Boolean(it.link_gdrive && it.link_gdrive.indexOf('http') === 0);
+      const alasanPending = String(it.alasan_pending || '').trim();
+      const tahapLabel = it.tahap_pending === 'Tahap_2' ? 'Tahap 2' : (it.tahap_pending === 'Tahap_1' ? 'Tahap 1' : '');
 
-      const statusBtnHtml = canMutate
-        ? ('<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold ' + (isLengkap ? 'btn-success' : 'btn-danger') + '" style="font-size:0.7rem;" onclick="toggleCepatStatusBerkasLupis(' + globalIdx + ')" title="Klik untuk ubah cepat status Lengkap / Belum Lengkap">' +
+      let statusBtnHtml = '';
+      if (isPending) {
+        statusBtnHtml = canMutate
+          ? ('<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold" style="font-size:0.7rem; background:#fef3c7; color:#b45309; border:1px solid #f59e0b;" onclick="toggleCepatStatusBerkasLupis(' + globalIdx + ')" title="Klik untuk selesaikan revisi Pending menjadi LENGKAP"><i class="fa-solid fa-clock-rotate-left me-1"></i>PENDING ' + (it.tahap_pending === 'Tahap_2' ? 'T2' : 'T1') + '</button>')
+          : ('<span class="fw-bold px-2 py-0.5 rounded" style="font-size:0.7rem; background:#fef3c7; color:#b45309; border:1px solid #f59e0b;">PENDING ' + (it.tahap_pending === 'Tahap_2' ? 'T2' : 'T1') + '</span>');
+      } else if (canMutate) {
+        statusBtnHtml = '<button type="button" class="btn btn-sm py-0.5 px-2 fw-bold ' + (isLengkap ? 'btn-success' : 'btn-danger') + '" style="font-size:0.7rem;" onclick="toggleCepatStatusBerkasLupis(' + globalIdx + ')" title="Klik untuk ubah cepat status Lengkap / Belum Lengkap">' +
             (isLengkap ? '<i class="fa-solid fa-check me-1"></i>LENGKAP' : '<i class="fa-solid fa-triangle-exclamation me-1"></i>BELUM LENGKAP') +
-          '</button>')
-        : ('<span class="fw-bold ' + (isLengkap ? 'text-success' : 'text-danger') + '" style="font-size:0.72rem;">' + (isLengkap ? 'LENGKAP' : 'BELUM LENGKAP') + '</span>');
+          '</button>';
+      } else {
+        statusBtnHtml = '<span class="fw-bold ' + (isLengkap ? 'text-success' : 'text-danger') + '" style="font-size:0.72rem;">' + (isLengkap ? 'LENGKAP' : 'BELUM LENGKAP') + '</span>';
+      }
+      if (!isPending && isRevised) {
+        statusBtnHtml += '<div class="fw-semibold mt-0.5" style="font-size:0.65rem; color:#b45309;"><i class="fa-solid fa-rotate-left me-1"></i>Revisi Pending' + (tahapLabel ? (' (' + tahapLabel + ')') : '') + '</div>';
+      }
+
+      let noteHtml = '';
+      if (alasanPending) {
+        noteHtml += '<div class="fw-bold mb-0.5" style="font-size:0.74rem; color:#b45309;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Pending' + (tahapLabel ? (' ' + tahapLabel) : '') + ': ' + escapeHtmlUI(alasanPending) + '</div>';
+      }
+      if (it.note_kendala) {
+        noteHtml += '<div class="text-danger fw-semibold" style="font-size:0.74rem;">' + escapeHtmlUI(it.note_kendala) + '</div>';
+      } else if (!alasanPending) {
+        noteHtml += '<span class="text-muted">-</span>';
+      }
 
       const pdfHtml = hasPdf
         ? ('<a href="' + escapeHtmlUI(it.link_gdrive) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-0 px-2 mt-1 d-inline-flex align-items-center gap-1" style="font-size:0.69rem;"><i class="fa-solid fa-file-pdf"></i> Buka PDF</a>')
@@ -33350,13 +34380,15 @@
 
       const actionHtml = canMutate
         ? ('<div class="d-inline-flex gap-1">' +
-            '<button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2" onclick="bukaModalBerkasLupis(' + globalIdx + ')" title="Edit / Upload PDF LUPIS"><i class="fa-solid fa-pen-to-square"></i></button>' +
+            '<button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2" onclick="bukaModalBerkasLupis(' + globalIdx + ')" title="Edit / Status Pending / Upload PDF LUPIS"><i class="fa-solid fa-pen-to-square"></i></button>' +
+            '<button type="button" class="btn btn-sm py-0.5 px-2" style="background:#fffbeb; color:#b45309; border:1px solid #f59e0b;" onclick="bukaModalBerkasLupis(' + globalIdx + ', true)" title="Tandai / Edit Pending Tahap 1 atau Tahap 2"><i class="fa-solid fa-clock-rotate-left"></i></button>' +
             '<button type="button" class="btn btn-sm btn-outline-danger py-0.5 px-2" onclick="hapusBarisBerkasLupis(' + globalIdx + ')" title="Hapus Baris LUPIS"><i class="fa-regular fa-trash-can"></i></button>' +
           '</div>')
         : '<span class="small text-muted">Read-Only</span>';
 
+      const rowStyle = isPending ? ' style="background:rgba(255,251,235,0.85);"' : '';
       return (
-        '<tr>' +
+        '<tr' + rowStyle + '>' +
           '<td class="text-center mono-num text-muted">' + (globalIdx + 1) + '</td>' +
           '<td class="fw-bold" style="color:#3730a3;">' + escapeHtmlUI(it.jenis_layanan) + '</td>' +
           '<td class="mono-num fw-semibold">' + escapeHtmlUI(it.no_sep) + '</td>' +
@@ -33364,7 +34396,7 @@
           '<td class="fw-semibold text-dark">' + escapeHtmlUI(it.nama_pasien) + '</td>' +
           '<td class="text-center mono-num">' + escapeHtmlUI(formatKronisDateDisplay_(it.tgl_entry)) + '</td>' +
           '<td class="text-end mono-num fw-bold">' + formatKronisRupiah_(tagVal, true) + '</td>' +
-          '<td class="' + (it.note_kendala ? 'text-danger fw-semibold' : 'text-muted') + '" style="font-size:0.76rem;">' + (it.note_kendala ? escapeHtmlUI(it.note_kendala) : '-') + '</td>' +
+          '<td style="font-size:0.76rem;">' + noteHtml + '</td>' +
           '<td class="text-center"><div>' + statusBtnHtml + '</div>' + pdfHtml + '</td>' +
           '<td class="text-center">' + actionHtml + '</td>' +
         '</tr>'
@@ -33395,11 +34427,70 @@
     }
   }
 
+  function onLupisPendingToggleUI() {
+    const spEl = document.getElementById('lp_status_pending');
+    const tpEl = document.getElementById('lp_tahap_pending');
+    const stEl = document.getElementById('lp_status_kelengkapan');
+    const katEl = document.getElementById('lp_drive_kategori');
+    const noteEl = document.getElementById('lp_note_kendala');
+    const isPend = spEl && spEl.value === 'Ya';
+    if (tpEl) {
+      tpEl.disabled = !isPend;
+      if (isPend && !tpEl.value) tpEl.value = 'Tahap_1';
+    }
+    if (stEl) {
+      if (isPend) stEl.value = 'PENDING';
+      else if (stEl.value === 'PENDING') stEl.value = (noteEl && noteEl.value.trim()) ? 'BELUM LENGKAP' : 'LENGKAP';
+    }
+    if (katEl) {
+      if (isPend) katEl.value = 'PENDING';
+      else if (katEl.value === 'PENDING') katEl.value = 'AUTO';
+    }
+    updateLupisDrivePathPreview();
+  }
+
+  function onLupisStatusKelengkapanChangedUI() {
+    const stEl = document.getElementById('lp_status_kelengkapan');
+    const spEl = document.getElementById('lp_status_pending');
+    const tpEl = document.getElementById('lp_tahap_pending');
+    const katEl = document.getElementById('lp_drive_kategori');
+    const isPend = stEl && stEl.value === 'PENDING';
+    if (spEl) spEl.value = isPend ? 'Ya' : 'Tidak';
+    if (tpEl) {
+      tpEl.disabled = !isPend;
+      if (isPend && !tpEl.value) tpEl.value = 'Tahap_1';
+    }
+    if (katEl) {
+      if (isPend) katEl.value = 'PENDING';
+      else if (katEl.value === 'PENDING') katEl.value = 'AUTO';
+    }
+    updateLupisDrivePathPreview();
+  }
+
+  function pilihAlasanPendingLupisChip(label) {
+    const spEl = document.getElementById('lp_status_pending');
+    if (spEl && spEl.value !== 'Ya') {
+      spEl.value = 'Ya';
+      onLupisPendingToggleUI();
+    }
+    const inp = document.getElementById('lp_alasan_pending');
+    if (!inp) return;
+    const cur = inp.value.trim();
+    if (!cur) inp.value = label;
+    else if (cur.toLowerCase().indexOf(label.toLowerCase()) === -1) inp.value = cur + ', ' + label;
+    inp.focus();
+  }
+
   function onLupisNoteInputChangedUI() {
     const noteEl = document.getElementById('lp_note_kendala');
     const stEl = document.getElementById('lp_status_kelengkapan');
+    const spEl = document.getElementById('lp_status_pending');
     if (!noteEl || !stEl) return;
-    stEl.value = String(noteEl.value || '').trim() ? 'BELUM LENGKAP' : 'LENGKAP';
+    if (spEl && spEl.value === 'Ya') {
+      stEl.value = 'PENDING';
+    } else {
+      stEl.value = String(noteEl.value || '').trim() ? 'BELUM LENGKAP' : 'LENGKAP';
+    }
     updateLupisDrivePathPreview();
   }
 
@@ -33438,6 +34529,8 @@
     const tgl = String((document.getElementById('lp_tgl_entry') || {}).value || '').trim() || new Date().toISOString().slice(0, 10);
     const katMode = String((document.getElementById('lp_drive_kategori') || {}).value || 'AUTO').toUpperCase();
     const stVal = String((document.getElementById('lp_status_kelengkapan') || {}).value || 'LENGKAP').toUpperCase();
+    const spVal = String((document.getElementById('lp_status_pending') || {}).value || 'Tidak');
+    const tpVal = String((document.getElementById('lp_tahap_pending') || {}).value || 'Tahap_1');
     const noteVal = String((document.getElementById('lp_note_kendala') || {}).value || '');
     const tahun = /^\d{4}/.test(tgl) ? tgl.slice(0, 4) : String(new Date().getFullYear());
     const ym = /^\d{4}-\d{2}/.test(tgl) ? tgl.slice(0, 7) : (tahun + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
@@ -33448,13 +34541,14 @@
     else if (katMode === 'SUSULAN') folderKat = 'Susulan';
     else if (katMode === 'REGULER') folderKat = 'Reguler';
     else {
-      if (stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal)) folderKat = 'Pending';
+      if (spVal === 'Ya' || stVal === 'PENDING' || (stVal === 'BELUM LENGKAP' && /PENDING|REVISI|KURANG|KENDALA/i.test(noteVal))) folderKat = 'Pending';
       else if (ym < nowYm) folderKat = 'Susulan';
     }
-    previewEl.innerHTML = 'Folder Drive: <b>LUPIS / ' + escapeHtmlUI(jenisLayanan) + ' / ' + folderKat + ' / ' + tahun + ' / ' + ym + ' / ' + tgl + ' / ' + escapeHtmlUI(noSep) + '.pdf</b>';
+    const tahapSeg = folderKat === 'Pending' ? (' / ' + (tpVal === 'Tahap_2' ? 'Tahap_2' : 'Tahap_1')) : '';
+    previewEl.innerHTML = 'Folder Drive: <b>LUPIS / ' + escapeHtmlUI(jenisLayanan) + ' / ' + folderKat + ' / ' + tahun + ' / ' + ym + tahapSeg + ' / ' + tgl + ' / ' + escapeHtmlUI(noSep) + '.pdf</b>';
   }
 
-  function bukaModalBerkasLupis(filteredIdx) {
+  function bukaModalBerkasLupis(filteredIdx, focusPending) {
     if (!canMutateLupisUI_()) {
       showInfoDialog('Akses ditolak: Hanya Super Admin dan role Akses LUPIS yang dapat menambah/mengedit data LUPIS.', 'Akses Dibatasi');
       return;
@@ -33463,15 +34557,34 @@
     if (!el) return;
     if (!modalBerkasLupisInst) modalBerkasLupisInst = new bootstrap.Modal(el);
 
-    const item = (filteredIdx !== null && filteredIdx !== undefined && _lupisFiltered[filteredIdx])
+    const rawItem = (filteredIdx !== null && filteredIdx !== undefined && _lupisFiltered[filteredIdx])
       ? _lupisFiltered[filteredIdx]
       : null;
+    let item = rawItem;
+    if (rawItem && rawItem.is_pending_sheet) {
+      const k = getKlIdentityKeyClient_(rawItem, 'LUPIS');
+      const mainMatch = (_lupisList || []).find(function(m) { return getKlIdentityKeyClient_(m, 'LUPIS') === k; });
+      if (mainMatch) {
+        item = Object.assign({}, mainMatch, {
+          status_pending: rawItem.status_pending || mainMatch.status_pending,
+          tahap_pending: rawItem.tahap_pending || mainMatch.tahap_pending,
+          alasan_pending: rawItem.alasan_pending || mainMatch.alasan_pending
+        });
+      }
+    }
 
     const titleEl = document.getElementById('modalBerkasLupisTitle');
-    if (titleEl) titleEl.innerText = item ? 'Edit Kelengkapan Berkas LUPIS' : 'Tambah Berkas LUPIS Baru';
+    if (titleEl) {
+      titleEl.innerText = item
+        ? (focusPending ? 'Kelola Pending LUPIS' : 'Edit Kelengkapan Berkas LUPIS')
+        : 'Tambah Berkas LUPIS Baru';
+    }
 
-    document.getElementById('lp_row_number').value = item ? String(item.row_number || '') : '';
+    document.getElementById('lp_row_number').value = (item && !item.is_pending_sheet) ? String(item.row_number || '') : '';
     document.getElementById('lp_existing_link').value = item ? String(item.link_gdrive || '') : '';
+    if (document.getElementById('lp_sheet_target')) {
+      document.getElementById('lp_sheet_target').value = 'LUPIS';
+    }
     document.getElementById('lp_jenis_layanan').value = item && item.jenis_layanan !== '-' ? item.jenis_layanan : '';
     document.getElementById('lp_no_sep').value = item && item.no_sep !== '-' ? item.no_sep : '';
     document.getElementById('lp_no_kartu').value = item && item.no_kartu !== '-' ? item.no_kartu : '';
@@ -33479,8 +34592,20 @@
     document.getElementById('lp_tgl_entry').value = (item && /^\d{4}-\d{2}-\d{2}$/.test(item.tgl_entry)) ? item.tgl_entry : new Date().toISOString().slice(0, 10);
     document.getElementById('lp_by_tagihan').value = (item && item.by_tagihan > 0) ? Number(item.by_tagihan).toLocaleString('id-ID') : '';
     document.getElementById('lp_note_kendala').value = item ? String(item.note_kendala || '') : '';
-    document.getElementById('lp_status_kelengkapan').value = item ? (item.status_kelengkapan || 'LENGKAP') : 'LENGKAP';
-    document.getElementById('lp_drive_kategori').value = 'AUTO';
+
+    const isItemPend = Boolean(item && isKlItemPendingActiveClient_(item)) || Boolean(focusPending);
+    const spEl = document.getElementById('lp_status_pending');
+    const tpEl = document.getElementById('lp_tahap_pending');
+    const alEl = document.getElementById('lp_alasan_pending');
+    if (spEl) spEl.value = isItemPend ? 'Ya' : 'Tidak';
+    if (tpEl) {
+      tpEl.value = (item && item.tahap_pending === 'Tahap_2') ? 'Tahap_2' : 'Tahap_1';
+      tpEl.disabled = !isItemPend;
+    }
+    if (alEl) alEl.value = item ? String(item.alasan_pending || '') : '';
+
+    document.getElementById('lp_status_kelengkapan').value = isItemPend ? 'PENDING' : (item ? (item.status_kelengkapan || 'LENGKAP') : 'LENGKAP');
+    document.getElementById('lp_drive_kategori').value = isItemPend ? 'PENDING' : 'AUTO';
     const fileInp = document.getElementById('lp_file_upload');
     if (fileInp) fileInp.value = '';
     const infoEl = document.getElementById('lp_current_file_info');
@@ -33491,6 +34616,9 @@
     }
     updateLupisDrivePathPreview();
     modalBerkasLupisInst.show();
+    if (focusPending && alEl) {
+      setTimeout(function() { alEl.focus(); }, 250);
+    }
   }
 
   const CLINICAL_BG_MAX_CONCURRENT_ = 3;
@@ -33641,8 +34769,10 @@
         let uploadedDirect = false;
         const mimeType = fileObj.type || 'application/pdf';
         const isPendingHint = Boolean(
-          String(payload.status_kelengkapan || '').toUpperCase() === 'BELUM LENGKAP' &&
-          /PENDING|REVISI|KURANG|KENDALA/i.test(String(payload.note_kendala || ''))
+          String(payload.status_pending || '').toLowerCase() === 'ya' ||
+          String(payload.status_kelengkapan || '').toUpperCase() === 'PENDING' ||
+          (String(payload.status_kelengkapan || '').toUpperCase() === 'BELUM LENGKAP' &&
+          /PENDING|REVISI|KURANG|KENDALA/i.test(String(payload.note_kendala || '')))
         );
 
         job.status = 'uploading';
@@ -33661,6 +34791,7 @@
           tglEntry: payload.tgl_entry,
           driveKategori: payload.drive_kategori || 'AUTO',
           isPendingHint: isPendingHint,
+          tahapPending: payload.tahap_pending || '',
           origin: window.location.origin
         };
 
@@ -33750,15 +34881,27 @@
 
         if (isLupis) {
           if (saveRes.item) {
+            if (isKlItemPendingActiveClient_(saveRes.item)) {
+              upsertKlPendingHistoryLocal_('LUPIS', normalizeLupisItemShape_(saveRes.item));
+            }
             upsertLupisLocalItem_(saveRes.item, payload.row_number, payload.no_sep);
           } else {
             loadLupisFromServer(false);
           }
+          if (payload.status_pending === 'Ya' || payload.tahap_pending) {
+            setTimeout(function() { loadLupisFromServer(false); }, 800);
+          }
         } else {
           if (saveRes.item) {
+            if (isKlItemPendingActiveClient_(saveRes.item)) {
+              upsertKlPendingHistoryLocal_('KRONIS', normalizeKronisItemShape_(saveRes.item));
+            }
             upsertKronisLocalItem_(saveRes.item, payload.row_number, payload.no_sep, payload.no_apotik);
           } else {
             loadObatKronisFromServer(false);
+          }
+          if (payload.status_pending === 'Ya' || payload.tahap_pending) {
+            setTimeout(function() { loadObatKronisFromServer(false); }, 800);
           }
         }
 
@@ -33788,6 +34931,15 @@
       return;
     }
 
+    const statusPending = (document.getElementById('lp_status_pending') && document.getElementById('lp_status_pending').value) || 'Tidak';
+    const tahapPending = statusPending === 'Ya'
+      ? ((document.getElementById('lp_tahap_pending') && document.getElementById('lp_tahap_pending').value) || 'Tahap_1')
+      : '';
+    const alasanPending = (document.getElementById('lp_alasan_pending') && document.getElementById('lp_alasan_pending').value.trim()) || '';
+    const statusKelengkapan = statusPending === 'Ya'
+      ? 'PENDING'
+      : String(document.getElementById('lp_status_kelengkapan').value || 'LENGKAP').trim();
+
     const payload = {
       row_number: Number(document.getElementById('lp_row_number').value) || 0,
       existing_link: String(document.getElementById('lp_existing_link').value || '').trim(),
@@ -33798,7 +34950,10 @@
       tgl_entry: String(document.getElementById('lp_tgl_entry').value || '').trim() || new Date().toISOString().slice(0, 10),
       by_tagihan: parseKronisTagihanClient_(document.getElementById('lp_by_tagihan').value),
       note_kendala: String(document.getElementById('lp_note_kendala').value || '').trim(),
-      status_kelengkapan: String(document.getElementById('lp_status_kelengkapan').value || 'LENGKAP').trim(),
+      status_kelengkapan: statusKelengkapan,
+      status_pending: statusPending,
+      tahap_pending: tahapPending,
+      alasan_pending: alasanPending,
       drive_kategori: String(document.getElementById('lp_drive_kategori').value || 'AUTO').trim(),
       actorRole: currentUser ? currentUser.role : '',
       actorUsername: currentUser ? currentUser.username : 'lupis'
@@ -33820,6 +34975,9 @@
         updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
         updated_by: payload.actorUsername
       }));
+      if (statusPending === 'Ya') {
+        upsertKlPendingHistoryLocal_('LUPIS', localSaved);
+      }
       upsertLupisLocalItem_(localSaved, payload.row_number, payload.no_sep);
       if (modalBerkasLupisInst) modalBerkasLupisInst.hide();
       if (typeof showToast === 'function') {
@@ -33842,12 +35000,16 @@
     }
     const item = _lupisFiltered[filteredIdx];
     if (!item) return;
-    const nextStatus = item.status_kelengkapan === 'LENGKAP' ? 'BELUM LENGKAP' : 'LENGKAP';
+    const wasPending = isKlItemPendingActiveClient_(item);
+    const nextStatus = (!wasPending && item.status_kelengkapan === 'LENGKAP') ? 'BELUM LENGKAP' : 'LENGKAP';
+    const confirmMsg = wasPending
+      ? ('Selesaikan revisi Pending berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') dan ubah status menjadi LENGKAP? (Riwayat pending tetap tersimpan)')
+      : ('Ubah status kelengkapan berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') menjadi ' + nextStatus + '?');
     showConfirmDialog(
-      'Ubah status kelengkapan berkas LUPIS "' + item.jenis_layanan + ' · ' + item.no_sep + '" (' + item.nama_pasien + ') menjadi ' + nextStatus + '?',
+      confirmMsg,
       function() {
         runGasLupisCall_('saveLupisRecord', {
-          row_number: item.row_number,
+          row_number: item.is_pending_sheet ? 0 : item.row_number,
           existing_link: item.link_gdrive,
           jenis_layanan: item.jenis_layanan,
           no_sep: item.no_sep,
@@ -33857,6 +35019,9 @@
           by_tagihan: item.by_tagihan,
           note_kendala: nextStatus === 'LENGKAP' ? '' : item.note_kendala,
           status_kelengkapan: nextStatus,
+          status_pending: 'Tidak',
+          tahap_pending: item.tahap_pending || '',
+          alasan_pending: item.alasan_pending || '',
           actorRole: currentUser ? currentUser.role : '',
           actorUsername: currentUser ? currentUser.username : 'lupis'
         }, 'SAVE').then(function(res) {
@@ -33870,6 +35035,453 @@
         });
       }
     );
+  }
+
+  // ============================================================================
+  // SHARED PENDING IMPORT (EXCEL / CSV) & EXPORT ANALITIK 4-SHEET (KRONIS & LUPIS)
+  // ============================================================================
+  let _klImportPendingRows = [];
+  let modalImportPendingKLInst = null;
+
+  function upsertKlPendingHistoryLocal_(domain, item) {
+    if (!item) return;
+    const isLupis = domain === 'LUPIS';
+    const stage = normalizeKlTahapPendingClient_(item.tahap_pending, item.sheet_target) || 'Tahap_1';
+    const sheetName = isLupis
+      ? (stage === 'Tahap_2' ? 'LUPIS_Pending_Tahap_2' : 'LUPIS_Pending')
+      : (stage === 'Tahap_2' ? 'Kronis_Pending_Tahap_2' : 'Kronis_Pending');
+    const histItem = Object.assign({}, item, {
+      status_pending: 'Ya',
+      status_kelengkapan: 'PENDING',
+      tahap_pending: stage,
+      sheet_target: sheetName,
+      is_pending_sheet: true
+    });
+    const list = isLupis ? _lupisPendingHistory : _kronisPendingHistory;
+    const idKey = stage + '|' + getKlIdentityKeyClient_(histItem, domain);
+    let replaced = false;
+    for (let i = 0; i < list.length; i++) {
+      const exKey = (normalizeKlTahapPendingClient_(list[i].tahap_pending, list[i].sheet_target) || 'Tahap_1') + '|' + getKlIdentityKeyClient_(list[i], domain);
+      if (exKey === idKey) {
+        list[i] = histItem;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) list.push(histItem);
+    if (isLupis) saveLupisCacheLocal_();
+    else saveKronisCacheLocal_();
+  }
+
+  function bukaModalImportPendingKL(domain) {
+    const dom = String(domain || 'KRONIS').toUpperCase() === 'LUPIS' ? 'LUPIS' : 'KRONIS';
+    const canMutate = dom === 'LUPIS' ? canMutateLupisUI_() : canMutateKronisUI_();
+    if (!canMutate) {
+      showInfoDialog('Akses ditolak: Role Anda tidak memiliki izin mengimpor data Pending ' + (dom === 'LUPIS' ? 'LUPIS' : 'Obat Kronis') + '.', 'Akses Dibatasi');
+      return;
+    }
+
+    _klImportPendingRows = [];
+    const domInp = document.getElementById('kl_imp_domain');
+    if (domInp) domInp.value = dom;
+
+    const titleEl = document.getElementById('modalImportPendingKLTitle');
+    const subEl = document.getElementById('modalImportPendingKLSubtitle');
+    const col2Head = document.getElementById('kl_imp_col2_head');
+    const hintEl = document.getElementById('kl_imp_hint_cols');
+    const tahapSel = document.getElementById('kl_imp_tahap');
+    if (titleEl) titleEl.innerText = 'Import Kasus Pending BPJS (' + (dom === 'LUPIS' ? 'LUPIS' : 'Obat Kronis') + ')';
+    if (subEl) {
+      subEl.innerText = dom === 'LUPIS'
+        ? 'Menandai baris di Sheet LUPIS menjadi PENDING sekaligus menyimpan riwayat pada Sheet LUPIS_Pending / LUPIS_Pending_Tahap_2 & Supabase.'
+        : 'Menandai baris di Sheet Obat_Kronis menjadi PENDING sekaligus menyimpan riwayat pada Sheet Kronis_Pending / Kronis_Pending_Tahap_2 & Supabase.';
+    }
+    if (col2Head) col2Head.innerText = dom === 'LUPIS' ? 'JENIS LAYANAN' : 'NO APOTIK';
+    if (hintEl) {
+      hintEl.innerHTML = dom === 'LUPIS'
+        ? 'Kolom yang dikenali otomatis: <b>No.SEP / Kunjungan</b>, <b>Jenis Layanan</b>, <b>No Kartu</b>, <b>Nama Pasien</b>, <b>Tgl Entry</b>, <b>By Tagihan</b>, <b>Alasan Pending / Keterangan</b>.'
+        : 'Kolom yang dikenali otomatis: <b>No.SEP / Kunjungan</b>, <b>No Apotik</b>, <b>No Kartu</b>, <b>Nama Pasien</b>, <b>Tgl Entry</b>, <b>By Tagihan</b>, <b>Alasan Pending / Keterangan</b>.';
+    }
+    if (tahapSel) {
+      tahapSel.innerHTML = dom === 'LUPIS'
+        ? '<option value="Tahap_1">Pending Tahap 1 (Sheet LUPIS_Pending)</option><option value="Tahap_2">Pending Tahap 2 (Sheet LUPIS_Pending_Tahap_2)</option>'
+        : '<option value="Tahap_1">Pending Tahap 1 (Sheet Kronis_Pending)</option><option value="Tahap_2">Pending Tahap 2 (Sheet Kronis_Pending_Tahap_2)</option>';
+      tahapSel.value = 'Tahap_1';
+    }
+
+    const defAl = document.getElementById('kl_imp_default_alasan');
+    if (defAl) defAl.value = '';
+    const fileInp = document.getElementById('kl_imp_file_input');
+    if (fileInp) fileInp.value = '';
+    const prevBox = document.getElementById('kl_imp_preview_box');
+    const emptyBox = document.getElementById('kl_imp_empty_state');
+    const btnGo = document.getElementById('btnEksekusiImportPendingKL');
+    if (prevBox) prevBox.classList.add('d-none');
+    if (emptyBox) emptyBox.classList.remove('d-none');
+    if (btnGo) btnGo.disabled = true;
+
+    onChangeImportPendingKLTahap_();
+
+    const el = document.getElementById('modalImportPendingKL');
+    if (el && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+      modalImportPendingKLInst = bootstrap.Modal.getOrCreateInstance(el);
+      modalImportPendingKLInst.show();
+    }
+  }
+
+  function onChangeImportPendingKLTahap_() {
+    const dom = (document.getElementById('kl_imp_domain') || {}).value || 'KRONIS';
+    const tahap = (document.getElementById('kl_imp_tahap') || {}).value || 'Tahap_1';
+    const badge = document.getElementById('kl_imp_target_sheet_badge');
+    const targetSheet = dom === 'LUPIS'
+      ? (tahap === 'Tahap_2' ? 'LUPIS_Pending_Tahap_2' : 'LUPIS_Pending')
+      : (tahap === 'Tahap_2' ? 'Kronis_Pending_Tahap_2' : 'Kronis_Pending');
+    if (badge) badge.innerText = 'Target Sheet: ' + targetSheet;
+  }
+
+  function unduhTemplatePendingKL() {
+    if (typeof XLSX === 'undefined') {
+      showInfoDialog('Pustaka SheetJS (XLSX) belum siap.', 'Error');
+      return;
+    }
+    const dom = (document.getElementById('kl_imp_domain') || {}).value || 'KRONIS';
+    const wb = XLSX.utils.book_new();
+    if (dom === 'LUPIS') {
+      const aoa = [
+        ['JENIS LAYANAN', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA PASIEN', 'TGL ENTRY', 'BY TAGIHAN', 'ALASAN PENDING'],
+        ['Ambulans', '0131R0411126V000101', '0001466507349', 'TN CONTOH PASIEN AMBULANS', '2026-11-05', 450000, 'Surat Rujukan / Bukti Ambulans Belum Lengkap'],
+        ['Kacamata', '0131R0411126V000102', '0002899123456', 'NY CONTOH PASIEN KACAMATA', '2026-11-06', 300000, 'Resep / Legalisir Alkes Belum Ada']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [{ wch: 22 }, { wch: 24 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 14 }, { wch: 42 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Pending_LUPIS');
+      XLSX.writeFile(wb, 'Template_Import_Pending_LUPIS.xlsx');
+    } else {
+      const aoa = [
+        ['NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA PASIEN', 'TGL ENTRY', 'BY TAGIHAN', 'ALASAN PENDING'],
+        ['0131A05311260000006', '0131R0411126V000046', '1466507349', 'HAMIDAH', '2026-11-02', 218351, 'Resep / Protokol Terapi Belum Lengkap'],
+        ['0131A05311260000007', '0131R0411126V000076', '488092195', 'DASIM', '2026-11-02', 461013, 'Hasil Lab Penunjang Belum Dilampirkan']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [{ wch: 24 }, { wch: 24 }, { wch: 18 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 42 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Pending_Kronis');
+      XLSX.writeFile(wb, 'Template_Import_Pending_Obat_Kronis.xlsx');
+    }
+  }
+
+  function handleFileImportPendingKL_(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    if (typeof XLSX === 'undefined') {
+      showInfoDialog('Pustaka SheetJS (XLSX) belum dimuat.', 'Error');
+      return;
+    }
+
+    const dom = (document.getElementById('kl_imp_domain') || {}).value || 'KRONIS';
+    const defaultAlasan = String((document.getElementById('kl_imp_default_alasan') || {}).value || '').trim();
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const wb = XLSX.read(data, { type: 'array', cellDates: false });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+        if (!aoa || aoa.length < 2) {
+          showInfoDialog('File Excel/CSV kosong atau tidak memiliki baris data.', 'File Kosong');
+          return;
+        }
+
+        let headerRowIdx = 0;
+        const colMap = { col2: -1, sep: -1, kartu: -1, nama: -1, tgl: -1, tagihan: -1, alasan: -1, note: -1 };
+        for (let r = 0; r < Math.min(12, aoa.length); r++) {
+          const row = aoa[r] || [];
+          let hits = 0;
+          const tmp = { col2: -1, sep: -1, kartu: -1, nama: -1, tgl: -1, tagihan: -1, alasan: -1, note: -1 };
+          for (let c = 0; c < row.length; c++) {
+            const h = String(row[c] || '').trim().toUpperCase().replace(/\s+/g, ' ');
+            if (!h) continue;
+            if (tmp.sep === -1 && /SEP|KUNJUNGAN/.test(h)) { tmp.sep = c; hits++; }
+            else if (dom === 'LUPIS' && tmp.col2 === -1 && /JENIS|LAYANAN|ALKES|LUPIS|ITEM/.test(h)) { tmp.col2 = c; hits++; }
+            else if (dom === 'KRONIS' && tmp.col2 === -1 && /APOTIK|APOTEK|RESEP/.test(h)) { tmp.col2 = c; hits++; }
+            else if (tmp.kartu === -1 && /KARTU|BPJS|PESERTA|NO_RM/.test(h)) { tmp.kartu = c; hits++; }
+            else if (tmp.nama === -1 && /NAMA/.test(h)) { tmp.nama = c; hits++; }
+            else if (tmp.tgl === -1 && /TGL|TANGGAL|ENTRY|PELAYANAN/.test(h)) { tmp.tgl = c; hits++; }
+            else if (tmp.tagihan === -1 && /TAGIHAN|BIAYA|TARIF|NOMINAL|RP/.test(h)) { tmp.tagihan = c; hits++; }
+            else if (tmp.alasan === -1 && /ALASAN|PENDING|KETERANGAN|SEBAB|DESKRIPSI|URAIAN/.test(h)) { tmp.alasan = c; hits++; }
+            else if (tmp.note === -1 && /NOTE|CATATAN|KENDALA/.test(h)) { tmp.note = c; hits++; }
+          }
+          if (hits >= 2 || tmp.sep !== -1) {
+            headerRowIdx = r;
+            Object.assign(colMap, tmp);
+            break;
+          }
+        }
+
+        const existingList = dom === 'LUPIS' ? (_lupisList || []) : (_obatKronisList || []);
+        const bySep = {};
+        const byApotik = {};
+        existingList.forEach(function(ex) {
+          const sp = String((ex && ex.no_sep) || '').trim().toUpperCase();
+          if (sp && sp !== '-') bySep[sp] = ex;
+          if (dom === 'KRONIS') {
+            const ap = String((ex && ex.no_apotik) || '').trim().toUpperCase();
+            if (ap && ap !== '-') byApotik[ap] = ex;
+          }
+        });
+
+        const parsed = [];
+        for (let r = headerRowIdx + 1; r < aoa.length; r++) {
+          const row = aoa[r] || [];
+          const sep = colMap.sep >= 0 ? String(row[colMap.sep] || '').trim().toUpperCase() : '';
+          const col2 = colMap.col2 >= 0 ? String(row[colMap.col2] || '').trim() : '';
+          const nama = colMap.nama >= 0 ? String(row[colMap.nama] || '').trim().toUpperCase() : '';
+          if (!sep && !col2 && !nama) continue;
+          if (/^TOTAL\b|^JUMLAH\b/i.test(nama) || /^TOTAL\b|^JUMLAH\b/i.test(sep)) continue;
+
+          const matched = (sep && bySep[sep]) || (dom === 'KRONIS' && col2 && byApotik[col2.toUpperCase()]) || null;
+          const rawTgl = colMap.tgl >= 0 ? row[colMap.tgl] : '';
+          const tglEntry = normalizeKronisDateClient_(rawTgl, sep, dom === 'KRONIS' ? col2 : '') || (matched ? matched.tgl_entry : new Date().toISOString().slice(0, 10));
+          const tagihan = colMap.tagihan >= 0 ? parseKronisTagihanClient_(row[colMap.tagihan]) : (matched ? parseKronisTagihanClient_(matched.by_tagihan) : 0);
+          const kartu = colMap.kartu >= 0 ? String(row[colMap.kartu] || '').trim() : (matched ? matched.no_kartu : '');
+          const alasanRaw = (colMap.alasan >= 0 ? String(row[colMap.alasan] || '').trim() : '') || (colMap.note >= 0 ? String(row[colMap.note] || '').trim() : '') || defaultAlasan || 'Kasus Pending BPJS';
+
+          const rec = {
+            no_sep: sep || (matched ? matched.no_sep : '-'),
+            no_kartu: kartu || '-',
+            nama_pasien: nama || (matched ? matched.nama_pasien : '-'),
+            tgl_entry: tglEntry,
+            by_tagihan: tagihan || (matched ? parseKronisTagihanClient_(matched.by_tagihan) : 0),
+            alasan_pending: alasanRaw,
+            note_kendala: colMap.note >= 0 ? String(row[colMap.note] || '').trim() : (matched ? matched.note_kendala : ''),
+            _matched: Boolean(matched)
+          };
+          if (dom === 'LUPIS') {
+            rec.jenis_layanan = col2 || (matched ? matched.jenis_layanan : 'Umum');
+          } else {
+            rec.no_apotik = (col2 ? col2.toUpperCase() : '') || (matched ? matched.no_apotik : '-');
+          }
+          parsed.push(rec);
+        }
+
+        if (parsed.length === 0) {
+          showInfoDialog('Tidak ada baris Pending yang valid ditemukan pada file "' + file.name + '". Pastikan minimal ada kolom No.SEP / Nama Pasien.', 'Tidak Ada Data');
+          return;
+        }
+
+        _klImportPendingRows = parsed;
+        renderImportPendingKLPreview_(dom);
+      } catch (err) {
+        showInfoDialog('Gagal membaca file Pending Excel/CSV: ' + (err && err.message ? err.message : String(err)), 'Error Baca File');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderImportPendingKLPreview_(dom) {
+    const prevBox = document.getElementById('kl_imp_preview_box');
+    const emptyBox = document.getElementById('kl_imp_empty_state');
+    const summaryEl = document.getElementById('kl_imp_preview_summary');
+    const tbody = document.getElementById('tbody-kl-imp-preview');
+    const btnGo = document.getElementById('btnEksekusiImportPendingKL');
+
+    const matchedCnt = _klImportPendingRows.filter(function(r) { return r._matched; }).length;
+    const newCnt = _klImportPendingRows.length - matchedCnt;
+    if (prevBox) prevBox.classList.remove('d-none');
+    if (emptyBox) emptyBox.classList.add('d-none');
+    if (summaryEl) {
+      summaryEl.innerHTML = 'Siap import <b>' + _klImportPendingRows.length + '</b> baris Pending · <span class="text-success">Match Utama: ' + matchedCnt + '</span> · <span class="text-primary">Baris Baru: ' + newCnt + '</span>';
+    }
+    if (btnGo) btnGo.disabled = (_klImportPendingRows.length === 0);
+
+    if (tbody) {
+      tbody.innerHTML = _klImportPendingRows.slice(0, 150).map(function(r, idx) {
+        const badge = r._matched
+          ? '<span class="fw-bold text-success">Update Utama</span>'
+          : '<span class="fw-bold text-primary">Baris Baru</span>';
+        const col2Val = dom === 'LUPIS' ? r.jenis_layanan : r.no_apotik;
+        return (
+          '<tr>' +
+            '<td class="text-center mono-num text-muted">' + (idx + 1) + '</td>' +
+            '<td>' + badge + '</td>' +
+            '<td class="mono-num fw-semibold">' + escapeHtmlUI(col2Val || '-') + '</td>' +
+            '<td class="mono-num fw-bold">' + escapeHtmlUI(r.no_sep || '-') + '</td>' +
+            '<td class="fw-semibold">' + escapeHtmlUI(r.nama_pasien || '-') + '</td>' +
+            '<td class="text-center mono-num">' + escapeHtmlUI(formatKronisDateDisplay_(r.tgl_entry)) + '</td>' +
+            '<td class="text-end mono-num fw-bold">' + formatKronisRupiah_(r.by_tagihan, true) + '</td>' +
+            '<td class="fw-semibold" style="color:#b45309;">' + escapeHtmlUI(r.alasan_pending || '-') + '</td>' +
+          '</tr>'
+        );
+      }).join('') + (_klImportPendingRows.length > 150 ? '<tr><td colspan="8" class="text-center text-muted small py-2">...dan ' + (_klImportPendingRows.length - 150) + ' baris lainnya akan ikut diimport.</td></tr>' : '');
+    }
+  }
+
+  async function eksekusiImportPendingKL() {
+    if (!_klImportPendingRows || _klImportPendingRows.length === 0) return;
+    const dom = (document.getElementById('kl_imp_domain') || {}).value || 'KRONIS';
+    const tahap = (document.getElementById('kl_imp_tahap') || {}).value || 'Tahap_1';
+    const defaultAlasan = String((document.getElementById('kl_imp_default_alasan') || {}).value || '').trim();
+    const btnGo = document.getElementById('btnEksekusiImportPendingKL');
+
+    const payload = {
+      tahap_pending: tahap,
+      default_alasan: defaultAlasan,
+      items: _klImportPendingRows,
+      actorRole: currentUser ? currentUser.role : (dom === 'LUPIS' ? 'Akses LUPIS' : 'Akses Kronis'),
+      actorUsername: currentUser ? currentUser.username : (dom === 'LUPIS' ? 'lupis' : 'kronis')
+    };
+
+    // Mode pratinjau lokal
+    if (typeof google === 'undefined' || !google || !google.script || !google.script.run) {
+      _klImportPendingRows.forEach(function(r) {
+        const savedObj = Object.assign({}, r, {
+          status_kelengkapan: 'PENDING',
+          status_pending: 'Ya',
+          tahap_pending: tahap,
+          alasan_pending: r.alasan_pending || defaultAlasan || 'Kasus Pending BPJS',
+          updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+          updated_by: payload.actorUsername
+        });
+        if (dom === 'LUPIS') {
+          const normL = normalizeLupisItemShape_(savedObj);
+          upsertKlPendingHistoryLocal_('LUPIS', normL);
+          upsertLupisLocalItem_(normL, 0, normL.no_sep);
+        } else {
+          const normK = normalizeKronisItemShape_(savedObj);
+          upsertKlPendingHistoryLocal_('KRONIS', normK);
+          upsertKronisLocalItem_(normK, 0, normK.no_sep, normK.no_apotik);
+        }
+      });
+      if (modalImportPendingKLInst) modalImportPendingKLInst.hide();
+      if (typeof showToast === 'function') showToast('Import ' + _klImportPendingRows.length + ' kasus Pending ' + dom + ' berhasil disimpan pada pratinjau lokal.', 'success');
+      return;
+    }
+
+    if (btnGo) {
+      btnGo.disabled = true;
+      btnGo.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan ' + _klImportPendingRows.length + ' baris...';
+    }
+
+    try {
+      let res = null;
+      if (dom === 'LUPIS') {
+        res = await runGasLupisCall_('importLupisPendingBatch', payload, 'IMPORT_PENDING');
+      } else {
+        try {
+          res = await runGasArsipCall_('importObatKronisPendingBatch', payload);
+        } catch (errK) {
+          if (!isMissingLupisServerFnErr_(errK)) throw errK;
+          res = await runGasArsipCall_('saveObatKronisRecord', Object.assign({}, payload, { _kronisAction: 'IMPORT_PENDING' }));
+        }
+      }
+
+      if (btnGo) {
+        btnGo.disabled = false;
+        btnGo.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Import &amp; Simpan Pending';
+      }
+
+      if (res && res.success) {
+        if (modalImportPendingKLInst) modalImportPendingKLInst.hide();
+        if (dom === 'LUPIS') loadLupisFromServer(false);
+        else loadObatKronisFromServer(false);
+        showInfoDialog(res.message || ('Berhasil mengimpor ' + _klImportPendingRows.length + ' kasus Pending.'), 'Import Pending Berhasil');
+      } else {
+        showInfoDialog((res && res.message) || 'Gagal mengimpor data Pending.', 'Import Pending Gagal');
+      }
+    } catch (err) {
+      if (btnGo) {
+        btnGo.disabled = false;
+        btnGo.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Import &amp; Simpan Pending';
+      }
+      showInfoDialog('Error saat mengimpor Pending: ' + (err && err.message ? err.message : String(err)), 'Error Import Pending');
+    }
+  }
+
+  function exportAnalitikPendingKLExcel(domain) {
+    if (typeof XLSX === 'undefined') {
+      showInfoDialog('Pustaka SheetJS (XLSX) belum siap.', 'Error');
+      return;
+    }
+    const dom = String(domain || 'KRONIS').toUpperCase() === 'LUPIS' ? 'LUPIS' : 'KRONIS';
+    const isLupis = dom === 'LUPIS';
+    const pfx = isLupis ? 'lp' : 'kr';
+    const fTahun = (document.getElementById(pfx + '-filter-tahun') || {}).value || 'ALL';
+    const fBulan = (document.getElementById(pfx + '-filter-bulan') || {}).value || 'ALL';
+    const fHari = (document.getElementById(pfx + '-filter-hari') || {}).value || 'ALL';
+
+    const mainList = isLupis ? _lupisList : _obatKronisList;
+    const histList = isLupis ? _lupisPendingHistory : _kronisPendingHistory;
+    const analytics = buildKlPendingAnalyticsData_(mainList, histList, dom, fTahun, fBulan, fHari);
+
+    if (analytics.all.length === 0) {
+      showInfoDialog('Belum ada data riwayat Pending ' + (isLupis ? 'LUPIS' : 'Obat Kronis') + ' pada periode filter ini untuk diekspor.', 'Data Pending Kosong');
+      return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    const periodeLabel = [fTahun === 'ALL' ? 'Semua Tahun' : fTahun, fBulan === 'ALL' ? 'Semua Bulan' : ('Bulan ' + fBulan), fHari === 'ALL' ? 'Semua Tgl' : ('Tgl ' + fHari)].join(' / ');
+
+    // Sheet 1: Ringkasan
+    const sumAoa = [
+      ['LAPORAN ANALITIK PENDING BPJS — ' + (isLupis ? 'LUPIS (LUAR PAKET INA-CBG)' : 'OBAT KRONIS')],
+      ['Periode Filter', periodeLabel],
+      ['Tanggal Export', new Date().toISOString().slice(0, 19).replace('T', ' ')],
+      [''],
+      ['INDIKATOR', 'NILAI'],
+      ['Kasus Pending Aktif Saat Ini', analytics.activePendingCount],
+      ['Total Nilai Tagihan Tertahan (Rp)', analytics.activePendingTagihan],
+      ['Total Riwayat Pending Tahap 1', analytics.tahap1.length],
+      ['Total Riwayat Pending Tahap 2', analytics.tahap2.length],
+      ['Total Kasus Sudah Revisi', analytics.revisedCount],
+      ['Jumlah Variasi Alasan Pending', analytics.reasonStats.length]
+    ];
+    const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+    wsSum['!cols'] = [{ wch: 36 }, { wch: 28 }];
+    XLSX.utils.book_append_sheet(wb, wsSum, 'Ringkasan_Pending');
+
+    const mapDetailRows = function(rows) {
+      const header = isLupis
+        ? ['NO', 'JENIS LAYANAN', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA PASIEN', 'TGL ENTRY', 'BY TAGIHAN', 'TAHAP PENDING', 'ALASAN PENDING', 'STATUS SAAT INI', 'LINK PDF DRIVE']
+        : ['NO', 'NO APOTIK', 'NO.SEP/KUNJUNGAN', 'NO KARTU', 'NAMA PASIEN', 'TGL ENTRY', 'BY TAGIHAN', 'TAHAP PENDING', 'ALASAN PENDING', 'STATUS SAAT INI', 'LINK PDF DRIVE'];
+      const out = [header];
+      rows.forEach(function(r, idx) {
+        out.push([
+          idx + 1,
+          isLupis ? (r.jenis_layanan || '-') : (r.no_apotik || '-'),
+          r.no_sep || '-',
+          r.no_kartu || '-',
+          r.nama_pasien || '-',
+          r.tgl_entry || '-',
+          parseKronisTagihanClient_(r.by_tagihan),
+          r.tahap_pending || 'Tahap_1',
+          r.alasan_pending || '-',
+          r._main_status || r.status_kelengkapan || 'PENDING',
+          r.link_gdrive || ''
+        ]);
+      });
+      return out;
+    };
+
+    // Sheet 2: Detail Tahap 1
+    const wsT1 = XLSX.utils.aoa_to_sheet(mapDetailRows(analytics.tahap1));
+    wsT1['!cols'] = [{ wch: 6 }, { wch: 22 }, { wch: 24 }, { wch: 16 }, { wch: 26 }, { wch: 13 }, { wch: 15 }, { wch: 14 }, { wch: 36 }, { wch: 16 }, { wch: 38 }];
+    XLSX.utils.book_append_sheet(wb, wsT1, 'Detail_Tahap_1');
+
+    // Sheet 3: Detail Tahap 2
+    const wsT2 = XLSX.utils.aoa_to_sheet(mapDetailRows(analytics.tahap2));
+    wsT2['!cols'] = [{ wch: 6 }, { wch: 22 }, { wch: 24 }, { wch: 16 }, { wch: 26 }, { wch: 13 }, { wch: 15 }, { wch: 14 }, { wch: 36 }, { wch: 16 }, { wch: 38 }];
+    XLSX.utils.book_append_sheet(wb, wsT2, 'Detail_Tahap_2');
+
+    // Sheet 4: Rekap Alasan Pending
+    const reasonAoa = [['NO', 'ALASAN PENDING', 'TAHAP 1', 'TAHAP 2', 'TOTAL KASUS', 'TOTAL NILAI TAGIHAN (Rp)']];
+    analytics.reasonStats.forEach(function(rs, idx) {
+      reasonAoa.push([idx + 1, rs.reason, rs.t1, rs.t2, rs.total, rs.tagihan]);
+    });
+    const wsReasons = XLSX.utils.aoa_to_sheet(reasonAoa);
+    wsReasons['!cols'] = [{ wch: 6 }, { wch: 44 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 24 }];
+    XLSX.utils.book_append_sheet(wb, wsReasons, 'Rekap_Alasan_Pending');
+
+    const fname = 'Analitik_Pending_' + (isLupis ? 'LUPIS' : 'Obat_Kronis') + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    XLSX.writeFile(wb, fname);
   }
 
   function hapusBarisBerkasLupis(filteredIdx) {
