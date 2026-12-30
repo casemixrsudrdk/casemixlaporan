@@ -589,6 +589,7 @@ const LOGO_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1m6UTpXBjf
 // Folder Google Drive KHUSUS Arsip Surat Pengajuan (CBGS, LUPIS, Kronis):
 // Terpisah dari DRIVE_FOLDER_URL (klaim pasien CBGS/Kronis/LUPIS) dan LOGO_DRIVE_FOLDER_URL
 const ARSIP_SURAT_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1La_CX4qBHsuuHgMlhYsnnSqBXzQLIop1?usp=drive_link';
+const ARSIP_SURAT_SUBFOLDER_NAME = 'Arsip Surat';
 
 function getTargetDriveFolderId() {
   const match = DRIVE_FOLDER_URL.match(/[-\w]{25,}/);
@@ -613,14 +614,18 @@ function getArsipSuratDriveFolderUrl() {
   const folderId = getTargetArsipSuratDriveFolderId_();
   if (folderId) {
     try {
-      const f = DriveApp.getFolderById(folderId);
-      if (f && !f.isTrashed()) {
+      const parentFolder = DriveApp.getFolderById(folderId);
+      if (parentFolder && !parentFolder.isTrashed()) {
+        const sub = (typeof findDirectSubfolderByNameCI_ === 'function')
+          ? findDirectSubfolderByNameCI_(parentFolder, ARSIP_SURAT_SUBFOLDER_NAME)
+          : null;
+        const activeFolder = sub || parentFolder;
         return {
           success: true,
           ok: true,
-          id: f.getId(),
-          name: f.getName(),
-          url: f.getUrl() || ARSIP_SURAT_DRIVE_FOLDER_URL
+          id: activeFolder.getId(),
+          name: sub ? (parentFolder.getName() + ' / ' + sub.getName()) : parentFolder.getName(),
+          url: activeFolder.getUrl() || ARSIP_SURAT_DRIVE_FOLDER_URL
         };
       }
     } catch (eArsipUrl) {}
@@ -22145,13 +22150,18 @@ function getOrCreateSubFolderByNameGAS_(parentFolder, name) {
   return it.hasNext() ? it.next() : parentFolder.createFolder(cleanName);
 }
 
-function getOrCreateArsipSuratRootFolderGAS_() {
+function getOrCreateArsipSuratRootFolderGAS_(noCreate) {
   const targetId = getTargetArsipSuratDriveFolderId_();
   if (targetId) {
     try {
-      const targetFolder = DriveApp.getFolderById(targetId);
-      if (targetFolder && !targetFolder.isTrashed()) {
-        return targetFolder;
+      const targetParent = DriveApp.getFolderById(targetId);
+      if (targetParent && !targetParent.isTrashed()) {
+        const existingSub = (typeof findDirectSubfolderByNameCI_ === 'function')
+          ? findDirectSubfolderByNameCI_(targetParent, ARSIP_SURAT_SUBFOLDER_NAME)
+          : null;
+        if (existingSub) return existingSub;
+        if (noCreate) return null;
+        return targetParent.createFolder(ARSIP_SURAT_SUBFOLDER_NAME);
       }
     } catch (eArsipTarget) {
       throw new Error(
@@ -22167,6 +22177,11 @@ function getOrCreateArsipSuratRootFolderGAS_() {
   if (!fallbackRoot) {
     const dbFolders = DriveApp.getFoldersByName('DATABASE_BERKAS_KLAIM_BPJS');
     fallbackRoot = dbFolders.hasNext() ? dbFolders.next() : DriveApp.createFolder('DATABASE_BERKAS_KLAIM_BPJS');
+  }
+  if (noCreate) {
+    return (typeof findDirectSubfolderByNameCI_ === 'function')
+      ? findDirectSubfolderByNameCI_(fallbackRoot, 'ARSIP_SURAT_PENGAJUAN')
+      : null;
   }
   return getOrCreateSubFolderByNameGAS_(fallbackRoot, 'ARSIP_SURAT_PENGAJUAN');
 }
@@ -22925,10 +22940,10 @@ function migrateArsipSuratDriveFolder(payload) {
       };
     }
 
-    let targetRoot = null;
+    let targetParent = null;
     try {
-      targetRoot = DriveApp.getFolderById(targetRootId);
-      if (!targetRoot || targetRoot.isTrashed()) {
+      targetParent = DriveApp.getFolderById(targetRootId);
+      if (!targetParent || targetParent.isTrashed()) {
         throw new Error('Folder tujuan berada di tempat sampah (Trashed).');
       }
     } catch (eTarget) {
@@ -22938,6 +22953,19 @@ function migrateArsipSuratDriveFolder(payload) {
         message: 'Tidak dapat mengakses folder tujuan baru (' + targetRootId + '). Pastikan akun deployment Google Apps Script memiliki izin Editor pada folder tersebut. Detail: ' + eTarget.message
       };
     }
+
+    // Pastikan seluruh arsip surat masuk ke subfolder khusus "Arsip Surat" di dalam folder tujuan
+    let targetRoot = findDirectSubfolderByNameCI_(targetParent, ARSIP_SURAT_SUBFOLDER_NAME);
+    let willCreateSubfolder = false;
+    if (!targetRoot) {
+      if (dryRun) {
+        willCreateSubfolder = true;
+      } else {
+        targetRoot = targetParent.createFolder(ARSIP_SURAT_SUBFOLDER_NAME);
+      }
+    }
+    const effectiveTargetId = targetRoot ? targetRoot.getId() : '';
+    const displayTargetName = targetParent.getName() + ' / ' + ARSIP_SURAT_SUBFOLDER_NAME;
 
     const stats = {
       hasMore: false,
@@ -22957,8 +22985,14 @@ function migrateArsipSuratDriveFolder(payload) {
       logs: []
     };
 
-    // FASE A: Deteksi dan pindah/gabung folder lama ARSIP_SURAT_PENGAJUAN
-    const legacyFolders = collectLegacyArsipSuratFoldersGAS_(targetRootId);
+    if (willCreateSubfolder) {
+      stats.logs.push('Subfolder baru "' + ARSIP_SURAT_SUBFOLDER_NAME + '" akan dibuat otomatis di dalam "' + targetParent.getName() + '" saat migrasi dimulai.');
+    } else if (!dryRun && targetRoot) {
+      stats.logs.push('Folder tujuan aktif: ' + displayTargetName + ' (' + targetRoot.getId() + ')');
+    }
+
+    // FASE A: Deteksi dan pindah/gabung folder lama ARSIP_SURAT_PENGAJUAN ke dalam subfolder "Arsip Surat"
+    const legacyFolders = collectLegacyArsipSuratFoldersGAS_(effectiveTargetId || targetRootId);
     for (let i = 0; i < legacyFolders.length; i++) {
       if (Date.now() >= deadlineMs) {
         stats.hasMore = true;
@@ -23017,7 +23051,7 @@ function migrateArsipSuratDriveFolder(payload) {
               stats.skipped++;
               continue;
             }
-            if (isDriveItemInsideRootGAS_(driveFile, targetRootId, 10)) {
+            if (effectiveTargetId && isDriveItemInsideRootGAS_(driveFile, effectiveTargetId, 10)) {
               stats.alreadyInTarget++;
               continue;
             }
@@ -23026,7 +23060,7 @@ function migrateArsipSuratDriveFolder(payload) {
             const pTahun = String(row[5] || '').trim() || String(row[3] || '').slice(0, 4) || String(new Date().getFullYear());
             const layanan = normalizeArsipLayananGAS_(row[6]);
             const labelSurat = String(row[13] || driveFile.getName() || row[2] || fileId).trim();
-            const targetPathStr = pTahun + ' / ' + pBulan + ' / ' + layanan;
+            const targetPathStr = ARSIP_SURAT_SUBFOLDER_NAME + ' / ' + pTahun + ' / ' + pBulan + ' / ' + layanan;
 
             if (dryRun) {
               stats.sheetFilesPending++;
@@ -23066,11 +23100,11 @@ function migrateArsipSuratDriveFolder(payload) {
     const totalMovedNow = stats.movedFolders + stats.mergedFolders + stats.movedFiles;
     const summaryMsg = dryRun
       ? (totalPending > 0
-          ? ('Pratinjau selesai: ditemukan ' + (stats.pendingFolders + stats.pendingMergeFolders) + ' folder dan ' + (stats.pendingFiles + stats.sheetFilesPending) + ' file surat yang siap dipindahkan ke folder tujuan baru (' + stats.alreadyInTarget + ' file sudah berada di folder baru).')
-          : ('Seluruh berkas Arsip Surat sudah berada di folder tujuan baru (' + stats.alreadyInTarget + ' file terverifikasi, 0 tersisa di lokasi lama).'))
+          ? ('Pratinjau selesai: ditemukan ' + (stats.pendingFolders + stats.pendingMergeFolders) + ' folder dan ' + (stats.pendingFiles + stats.sheetFilesPending) + ' file surat yang siap dipindahkan ke "' + displayTargetName + '" (' + stats.alreadyInTarget + ' file sudah berada di folder tujuan).')
+          : ('Seluruh berkas Arsip Surat sudah berada di "' + displayTargetName + '" (' + stats.alreadyInTarget + ' file terverifikasi, 0 tersisa di lokasi lama).'))
       : (stats.hasMore
           ? ('Batch migrasi selesai sementara (' + totalMovedNow + ' item diproses). Melanjutkan batch berikutnya...')
-          : ('Migrasi Arsip Surat selesai! ' + stats.movedFolders + ' folder dipindah, ' + stats.mergedFolders + ' folder digabung, ' + stats.movedFiles + ' file dipindah, ' + stats.alreadyInTarget + ' sudah di folder tujuan. Semua Link Drive tetap utuh.'));
+          : ('Migrasi ke "' + displayTargetName + '" selesai! ' + stats.movedFolders + ' folder dipindah, ' + stats.mergedFolders + ' folder digabung, ' + stats.movedFiles + ' file dipindah, ' + stats.alreadyInTarget + ' sudah di folder tujuan. Semua Link Drive tetap utuh.'));
 
     return {
       success: true,
@@ -23078,9 +23112,13 @@ function migrateArsipSuratDriveFolder(payload) {
       dryRun: dryRun,
       hasMore: stats.hasMore,
       targetFolder: {
-        id: targetRoot.getId(),
-        name: targetRoot.getName(),
-        url: targetRoot.getUrl() || ARSIP_SURAT_DRIVE_FOLDER_URL
+        id: effectiveTargetId || targetParent.getId(),
+        parentId: targetParent.getId(),
+        name: displayTargetName,
+        subfolderName: ARSIP_SURAT_SUBFOLDER_NAME,
+        subfolderCreated: Boolean(!dryRun && targetRoot),
+        willCreateSubfolder: willCreateSubfolder,
+        url: (targetRoot ? targetRoot.getUrl() : targetParent.getUrl()) || ARSIP_SURAT_DRIVE_FOLDER_URL
       },
       legacyFolders: legacyFolders.map(function(l) {
         return { id: l.id, name: l.name, url: l.url, sourceLabel: l.sourceLabel };

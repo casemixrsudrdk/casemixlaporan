@@ -8340,7 +8340,7 @@
                 </span>
                 <div>
                   <h6 id="arsip-form-title" class="fw-bold text-dark mb-0">Upload &amp; Catat Arsip Surat Pengajuan / BAHV</h6>
-                  <div class="small text-muted">PDF tersimpan otomatis ke Folder Drive Arsip Surat (<code>1La_CX4qB...</code>): <code>Tahun / Bulan / CBGS | LUPIS | Kronis</code></div>
+                  <div class="small text-muted">PDF tersimpan otomatis ke Folder Drive: <code>1. Project Pelaporan / Arsip Surat / Tahun / Bulan / CBGS | LUPIS | Kronis</code></div>
                 </div>
               </div>
               <button type="button" id="btn-toggle-arsip-form" class="btn-donezo-soft fw-bold" onclick="toggleArsipSuratFormCard()">
@@ -8639,7 +8639,7 @@
 
         <!-- MODAL MIGRASI FOLDER GOOGLE DRIVE KHUSUS ARSIP SURAT PENGAJUAN (SUPER ADMIN) -->
         <div class="modal fade" id="modal-migrasi-arsip-drive" tabindex="-1" aria-hidden="true">
-          <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+          <div class="modal-dialog modal-xl modal-dialog-scrollable" style="margin-top:1rem;">
             <div class="modal-content" style="border-radius:18px; overflow:hidden;">
               <div class="modal-header py-3 px-4" style="background:linear-gradient(135deg,#f8fafc 0%,#eef8fa 100%); border-bottom:1px solid #e2e8f0;">
                 <div>
@@ -8662,12 +8662,12 @@
                       <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                           <div class="text-muted fw-semibold" style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.04em;">Folder Tujuan Baru (Khusus Arsip Surat)</div>
-                          <div class="fw-bold text-dark mt-1" id="mig-arsip-target-name">Folder Arsip Surat Pengajuan</div>
+                          <div class="fw-bold text-dark mt-1" id="mig-arsip-target-name">1. Project Pelaporan / Arsip Surat</div>
                           <div class="small text-muted mt-1">
-                            ID Folder: <code id="mig-arsip-target-id">1La_CX4qBHsuuHgMlhYsnnSqBXzQLIop1</code>
+                            ID Folder Induk: <code id="mig-arsip-target-id">1La_CX4qBHsuuHgMlhYsnnSqBXzQLIop1</code>
                           </div>
                           <div class="small text-muted mt-1">
-                            Struktur otomatis: <code>Tahun / Bulan / CBGS | LUPIS | Kronis</code>
+                            Struktur otomatis: <code>Arsip Surat / Tahun / Bulan / CBGS | LUPIS | Kronis</code>
                           </div>
                         </div>
                         <a id="mig-arsip-target-link" href="https://drive.google.com/drive/folders/1La_CX4qBHsuuHgMlhYsnnSqBXzQLIop1?usp=drive_link" target="_blank" rel="noopener noreferrer" class="btn-donezo-soft fw-bold" style="text-decoration:none; white-space:nowrap;">
@@ -8705,6 +8705,21 @@
                   </div>
                   <div id="mig-arsip-legacy-list" class="small text-muted">
                     Klik <strong>Cek &amp; Pratinjau Arsip Lama</strong> untuk memeriksa folder lama <code>ARSIP_SURAT_PENGAJUAN</code> dan seluruh tautan file pada Sheet <code>Arsip_Surat_Pengajuan</code>.
+                  </div>
+                  <!-- Konfirmasi Inline (Anti Modal-Bertumpuk) -->
+                  <div id="mig-arsip-confirm-bar" class="d-none mt-3 p-3 rounded-3" style="background:#fffbeb; border:1px solid #f59e0b;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                      <div class="small" style="color:#78350f;">
+                        <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+                        <strong>Konfirmasi Migrasi:</strong> Sistem akan membuat/menggunakan subfolder <code>Arsip Surat</code> di dalam folder tujuan lalu memindahkan (<strong>Move</strong>) seluruh berkas Arsip Surat lama ke dalamnya. Semua Link Drive di Sheet tetap aktif. Folder CBGS/Kronis/LUPIS tidak diubah.
+                      </div>
+                      <div class="d-flex gap-2">
+                        <button type="button" class="btn-donezo-soft fw-bold" onclick="batalKonfirmasiMigrasiArsipDrive_()">Batal</button>
+                        <button type="button" class="btn-donezo-primary fw-bold" onclick="mulaiEksekusiMigrasiArsipDriveConfirmed_()">
+                          <i class="fa-solid fa-check"></i> Ya, Pindahkan Sekarang
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -41441,7 +41456,12 @@
     }
   }
 
-  async function eksekusiMigrasiArsipDrive() {
+  function batalKonfirmasiMigrasiArsipDrive_() {
+    const bar = document.getElementById('mig-arsip-confirm-bar');
+    if (bar) bar.classList.add('d-none');
+  }
+
+  function eksekusiMigrasiArsipDrive() {
     if (_arsipDriveMigRunning) return;
     if (!isSuperAdminUser_()) {
       if (typeof showInfoDialog === 'function') {
@@ -41449,16 +41469,27 @@
       }
       return;
     }
-    const okConfirm = typeof showConfirmDialog === 'function'
-      ? await showConfirmDialog(
-          'Semua berkas & subfolder Arsip Surat lama akan dipindahkan (Move) ke folder tujuan baru (1La_CX4qB...). ID file & Link Drive di Sheet tetap sama. Folder klaim CBGS/Kronis/LUPIS tidak ikut dipindahkan. Lanjutkan?',
-          'Konfirmasi Migrasi Arsip Surat'
-        )
-      : true;
-    if (!okConfirm) return;
+    const confirmBar = document.getElementById('mig-arsip-confirm-bar');
+    if (confirmBar) {
+      confirmBar.classList.remove('d-none');
+      try { confirmBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (eScr) {}
+      return;
+    }
+    mulaiEksekusiMigrasiArsipDriveConfirmed_();
+  }
+
+  async function mulaiEksekusiMigrasiArsipDriveConfirmed_() {
+    if (_arsipDriveMigRunning) return;
+    batalKonfirmasiMigrasiArsipDrive_();
+    if (!isSuperAdminUser_()) {
+      if (typeof showInfoDialog === 'function') {
+        showInfoDialog('Akses ditolak: hanya Super Admin yang dapat menjalankan migrasi folder Drive.', 'Khusus Super Admin');
+      }
+      return;
+    }
 
     const accTotals = { folders: 0, merged: 0, files: 0, already: 0, errors: 0 };
-    const accLogs = ['[' + new Date().toLocaleTimeString('id-ID') + '] Memulai migrasi Arsip Surat (metode Move)...'];
+    const accLogs = ['[' + new Date().toLocaleTimeString('id-ID') + '] Memulai migrasi Arsip Surat ke subfolder "Arsip Surat" (metode Move)...'];
     let batchNo = 0;
     let lastRes = null;
 
